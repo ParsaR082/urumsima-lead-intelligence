@@ -71,3 +71,4 @@ describe("Phase 2 - Canonical Source Registry Catalog", () => {
     expect(arbeitnow?.domain).toBe("employment");
   });
 });
+

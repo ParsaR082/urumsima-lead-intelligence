@@ -51,3 +51,4 @@ describe("V2 Provider Adapters Unit Tests", () => {
     expect(health.testedAt).toBeInstanceOf(Date);
   });
 });
+

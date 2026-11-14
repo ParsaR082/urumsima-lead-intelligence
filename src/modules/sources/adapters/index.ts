@@ -33,3 +33,4 @@ export function listBusinessAdapters(): BusinessProviderAdapter[] {
 export function listProjectAdapters(): ProjectProviderAdapter[] {
   return Object.values(projectAdapters);
 }
+

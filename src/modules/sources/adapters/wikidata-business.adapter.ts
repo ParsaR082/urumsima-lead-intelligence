@@ -82,3 +82,4 @@ export class WikidataBusinessAdapter implements BusinessProviderAdapter {
     }
   }
 }
+

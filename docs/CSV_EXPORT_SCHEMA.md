@@ -58,3 +58,4 @@
 | 29 | `توضیح امتیاز (Score Explanation)` | String | `...` | Transparent score rationale |
 | 30 | `منبع اصلی (Primary Source)` | String | `OpenStreetMap` | Ingestion source origin |
 | 31 | `تاریخ کشف (Created At)` | ISO Date | `2026-11-14T...` | Initial discovery timestamp |
+

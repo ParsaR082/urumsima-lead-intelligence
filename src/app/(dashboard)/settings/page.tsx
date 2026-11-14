@@ -301,13 +301,13 @@ export default function SettingsPage() {
           برای تهیه پشتیبان کامل از اطلاعات سرنخ‌ها و ممیزی‌ها در محیط ویندوز پاورشل (PowerShell)، دستور زیر را اجرا کنید:
         </p>
         <pre className="p-3 bg-slate-950 rounded-xl font-mono text-[11px] text-emerald-400 ltr overflow-x-auto">
-          & 'C:\Program Files\PostgreSQL\18\bin\pg_dump.exe' -h 127.0.0.1 -p 5432 -U postgres -F c -b -v -f 'urumsima_backup.dump' urumsima_leads
+          {`& 'C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe' -h 127.0.0.1 -p 5432 -U postgres -F c -b -v -f 'urumsima_backup.dump' urumsima_leads`}
         </pre>
         <p className="text-slate-400 leading-relaxed">
           جهت بازگردانی فایل پشتیبان:
         </p>
         <pre className="p-3 bg-slate-950 rounded-xl font-mono text-[11px] text-emerald-400 ltr overflow-x-auto">
-          & 'C:\Program Files\PostgreSQL\18\bin\pg_restore.exe' -h 127.0.0.1 -p 5432 -U postgres -d urumsima_leads -v 'urumsima_backup.dump'
+          {`& 'C:\\Program Files\\PostgreSQL\\18\\bin\\pg_restore.exe' -h 127.0.0.1 -p 5432 -U postgres -d urumsima_leads -v 'urumsima_backup.dump'`}
         </pre>
       </div>
     </div>

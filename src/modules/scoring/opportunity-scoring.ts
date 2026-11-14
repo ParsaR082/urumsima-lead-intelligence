@@ -67,6 +67,15 @@ export function calculateBusinessOpportunityScore(input: BusinessScoreInput): Bu
     }
   }
 
+  // Contactability & Legitimacy Guard:
+  // Missing a website alone must NEVER automatically produce an excellent score if the business is uncontactable.
+  const hasAnyContact = !!(input.hasPhone || input.hasEmail || input.hasSocialChannels);
+  if (!hasAnyContact) {
+    serviceFit = Math.min(serviceFit, 40);
+    websiteImprovementOpportunity = Math.min(websiteImprovementOpportunity, 45);
+    reasons.push("فاقد هرگونه کانال ارتباطی مستقیم (تلفن، ایمیل، یا شبکه‌های اجتماعی)؛ اولویت تماس پایین");
+  }
+
   // 3. Business Legitimacy & Activity (15% weight)
   let legitimacy = 40;
   if (input.hasAddress) {

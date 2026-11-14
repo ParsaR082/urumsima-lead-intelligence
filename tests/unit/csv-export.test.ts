@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeCsvCell } from "../../src/app/api/opportunities/export/route";
+import { sanitizeCsvCell } from "../../src/lib/csv/sanitizer";
 
 describe("CSV Export & Security Unit Tests (Phase 12 / Section 37)", () => {
   it("escapes cells containing commas, quotes, and newlines safely", () => {
@@ -33,3 +33,4 @@ describe("CSV Export & Security Unit Tests (Phase 12 / Section 37)", () => {
     expect(sanitizeCsvCell(undefined)).toBe("");
   });
 });
+

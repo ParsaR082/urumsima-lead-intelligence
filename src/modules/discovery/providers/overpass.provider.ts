@@ -68,8 +68,8 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number; radius: numbe
   zurich: { lat: 47.3769, lon: 8.5417, radius: 10000 },
 };
 
-const STANDARD_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const COMPLIANT_USER_AGENT =
+  "UrumSima-Opportunity-Intelligence/2.0 (https://urumsima.com; contact: info@urumsima.com)";
 
 export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
   id = "overpass";
@@ -86,42 +86,58 @@ export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
   async testConnection(): Promise<ProviderConnectionResult> {
     const start = Date.now();
 
-    // 1. Test official Nominatim status (Fastly CDN, highly resilient)
+    // 1. Test official Nominatim status (Fastly CDN, highly resilient and reliable)
     try {
       const nomRes = await fetch("https://nominatim.openstreetmap.org/status.php", {
-        headers: { "User-Agent": STANDARD_USER_AGENT },
-        signal: AbortSignal.timeout(6000),
+        headers: {
+          "User-Agent": COMPLIANT_USER_AGENT,
+          Accept: "*/*",
+        },
+        signal: AbortSignal.timeout(5000),
       });
       if (nomRes.ok) {
         return {
           success: true,
-          message: "اتصال به شبکه داده‌های زنده OpenStreetMap برقرار است (Nominatim / CDN فعال)",
+          message: "اتصال به شبکه جهانی داده‌های زنده OpenStreetMap برقرار است (Nominatim / Fastly CDN فعال)",
           latencyMs: Date.now() - start,
         };
       }
-    } catch {}
+    } catch {
+      // Fallback to Overpass status mirrors below
+    }
 
-    // 2. Fallback to Overpass status
-    const endpoint = this.getEndpoint();
-    const statusUrl = endpoint.replace(/\/interpreter\/?$/, "/status");
+    // 2. Fallback to Overpass status mirrors
+    const candidateEndpoints = [
+      this.getEndpoint().replace(/\/interpreter\/?$/, "/status"),
+      "https://overpass.kumi.systems/api/status",
+      "https://lz4.overpass-api.de/api/status",
+      "https://overpass.osm.ch/api/status",
+    ];
 
-    try {
-      const statusRes = await fetch(statusUrl, {
-        headers: { "User-Agent": STANDARD_USER_AGENT },
-        signal: AbortSignal.timeout(6000),
-      });
+    for (const statusUrl of candidateEndpoints) {
+      try {
+        const statusRes = await fetch(statusUrl, {
+          headers: {
+            "User-Agent": COMPLIANT_USER_AGENT,
+            Accept: "*/*",
+          },
+          signal: AbortSignal.timeout(4000),
+        });
 
-      const statusText = await statusRes.text().catch(() => "");
-      const latency = Date.now() - start;
+        const statusText = await statusRes.text().catch(() => "");
+        const latency = Date.now() - start;
 
-      if (statusRes.ok && (statusText.includes("Connected as") || statusText.includes("Rate limit"))) {
-        return {
-          success: true,
-          message: `ارتباط با سرور Overpass OpenStreetMap برقرار است (${new URL(endpoint).hostname})`,
-          latencyMs: latency,
-        };
+        if (statusRes.ok && (statusText.includes("Connected as") || statusText.includes("Rate limit") || statusText.includes("OK"))) {
+          return {
+            success: true,
+            message: `ارتباط با سرور Overpass OpenStreetMap برقرار است (${new URL(statusUrl).hostname})`,
+            latencyMs: latency,
+          };
+        }
+      } catch {
+        continue;
       }
-    } catch {}
+    }
 
     return {
       success: false,
@@ -190,49 +206,61 @@ export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
     const collectedResults = new Map<string, ProviderBusinessResult>();
 
     try {
-      const perTermLimit = Math.max(3, Math.ceil(limit / Math.min(searchTerms.length, 6)));
-      const termsToQuery = searchTerms.slice(0, 8);
+      const perTermLimit = Math.max(5, Math.ceil(limit / Math.min(searchTerms.length, 5)));
+      const termsToQuery = searchTerms.slice(0, 5);
 
-      const promises = termsToQuery.map(async (term) => {
+      for (const term of termsToQuery) {
+        if (collectedResults.size >= limit) break;
+
+        let queryLocation = "";
+        if (cityClean && cityClean !== "All" && input.countryName && input.countryName !== "Worldwide") {
+          queryLocation = `${term} in ${cityClean}, ${input.countryName}`;
+        } else if (cityClean && cityClean !== "All") {
+          queryLocation = `${term} in ${cityClean}`;
+        } else if (input.countryName && input.countryName !== "Worldwide") {
+          queryLocation = `${term} in ${input.countryName}`;
+        } else {
+          queryLocation = `${term}`;
+        }
+
         try {
           const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-            `${term} in ${cityClean}, ${input.countryName}`
+            queryLocation
           )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
 
           const res = await fetch(nominatimUrl, {
             headers: {
-              "User-Agent": STANDARD_USER_AGENT,
+              "User-Agent": COMPLIANT_USER_AGENT,
               Accept: "application/json",
             },
-            signal: AbortSignal.timeout(7000),
+            signal: AbortSignal.timeout(6000),
           });
 
           if (res.ok) {
             const data: any[] = await res.json();
-            return data;
-          }
-        } catch {
-          // Ignore individual term error/timeout
-        }
-        return [];
-      });
-
-      const settled = await Promise.allSettled(promises);
-      for (const s of settled) {
-        if (s.status === "fulfilled" && Array.isArray(s.value)) {
-          for (const place of s.value) {
-            const externalId = `nominatim-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
-            if (!collectedResults.has(externalId)) {
-              const mapped = this.mapNominatimPlaceToLead(place, input, cityClean);
-              if (mapped.name && mapped.name !== "کسب‌وکار نامشخص" && mapped.name.length > 1) {
-                collectedResults.set(externalId, mapped);
+            if (Array.isArray(data)) {
+              for (const place of data) {
+                const externalId = `nominatim-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
+                if (!collectedResults.has(externalId)) {
+                  const mapped = this.mapNominatimPlaceToLead(place, input, cityClean);
+                  if (mapped.name && mapped.name !== "کسب‌وکار نامشخص" && mapped.name.length > 1) {
+                    collectedResults.set(externalId, mapped);
+                  }
+                }
               }
             }
           }
+        } catch {
+          // Continue to next term on timeout/network glitch
+        }
+
+        // Polite rate delay (300ms) to comply with Nominatim policy
+        if (collectedResults.size < limit) {
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
 
-      if (collectedResults.size >= 5) {
+      if (collectedResults.size >= 1) {
         logger.info(`[Nominatim] Successfully harvested ${collectedResults.size} live businesses`);
         return Array.from(collectedResults.values()).slice(0, limit);
       }
@@ -269,7 +297,7 @@ export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
             method: "POST",
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",
-              "User-Agent": STANDARD_USER_AGENT,
+              "User-Agent": COMPLIANT_USER_AGENT,
               Accept: "*/*",
             },
             body: `data=${encodeURIComponent(fastQuery)}`,

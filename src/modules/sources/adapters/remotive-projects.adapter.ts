@@ -3,6 +3,8 @@ import { ProviderSearchOptions, NormalizedProjectResult, SourceHealthCheckResult
 import { testSourceConnection } from "../health";
 import logger from "@/lib/logger";
 
+const COMPLIANT_UA = "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urumsima.com)";
+
 export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
   id = "PRJ-F04";
   displayName = "Remotive Remote Opportunities API";
@@ -23,7 +25,7 @@ export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
       const url = `https://remotive.com/api/remote-jobs?limit=${limit}`;
       const res = await fetch(url, {
         headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          "User-Agent": COMPLIANT_UA,
           Accept: "application/json",
         },
         signal: AbortSignal.timeout(8000),
@@ -39,6 +41,13 @@ export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
       const results: NormalizedProjectResult[] = jobs.map((job: any) => {
         const salary = job.salary || "";
         const budgetType = salary.includes("$") || salary.includes("€") ? "FIXED" : "NOT_DISCLOSED";
+        const jobTypeStr = (job.job_type || "").toLowerCase();
+        const isContractOrFreelance =
+          jobTypeStr.includes("contract") ||
+          jobTypeStr.includes("freelance") ||
+          jobTypeStr.includes("project");
+        const isEmploymentSignal = !isContractOrFreelance;
+        const projectType = isContractOrFreelance ? "FREELANCE_CONTRACT" : "EMPLOYMENT_SIGNAL";
 
         return {
           sourceId: this.id,
@@ -48,7 +57,7 @@ export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
           originalUrl: job.url,
           fullDescription: (job.description || "").replace(/<[^>]*>/g, "").slice(0, 1000),
           category: job.category || "Software Development",
-          projectType: "Remote Project / Contracting Signal",
+          projectType,
           budgetType: budgetType as any,
           clientDisplayName: job.company_name || "Confidential Client",
           clientLocation: job.candidate_required_location || "Worldwide",
@@ -56,7 +65,7 @@ export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
           postedDate: job.publication_date ? new Date(job.publication_date) : new Date(),
           listingStatus: "OPEN" as const,
           requiredSkills: Array.isArray(job.tags) ? job.tags : ["Web Development", "TypeScript", "React"],
-          isEmploymentSignal: true,
+          isEmploymentSignal,
           provenance: {
             title: "remotive.job.title",
             canonicalUrl: "remotive.job.url",
@@ -77,3 +86,4 @@ export class RemotiveProjectsAdapter implements ProjectProviderAdapter {
     }
   }
 }
+

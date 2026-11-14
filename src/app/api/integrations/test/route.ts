@@ -46,8 +46,8 @@ export async function POST(request: Request) {
       }
 
       const configuredModel = getGeminiModel();
-      const modelsToTry = [configuredModel, "gemini-3.5-flash", "gemini-3-flash-preview"].filter(
-        (v, i, a) => a.indexOf(v) === i
+      const modelsToTry = [configuredModel, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview"].filter(
+        (v, i, a) => v && a.indexOf(v) === i
       );
 
       const start = Date.now();
@@ -69,17 +69,14 @@ export async function POST(request: Request) {
           });
         } catch (err: any) {
           lastErr = err;
-          // If it's a 503 high demand or 404, continue to next fallback model
-          if (err.message?.includes("503") || err.message?.includes("high demand") || err.message?.includes("404")) {
-            continue;
-          }
-          break;
+          // Cascade to next candidate model
+          continue;
         }
       }
 
       let errorMsg = lastErr?.message || "خطای ناشناخته در ارتباط با Gemini";
       if (errorMsg.includes("503") || errorMsg.includes("high demand")) {
-        errorMsg = "ارتباط با سرور گوگل برقرار است، اما سرورهای گوگل موقتاً با بار ترافیکی بالا (503 High Demand) مواجه هستند. لطفاً لحظاتی دیگر مجدداً تست کنید.";
+        errorMsg = "ارتباط با سرور گوگل برقرار است، اما سرورهای مدل انتخابی موقتاً با بار ترافیکی بالا (503 High Demand) مواجه هستند. لطفاً لحظاتی دیگر مجدداً تلاش کنید.";
       }
 
       return NextResponse.json({

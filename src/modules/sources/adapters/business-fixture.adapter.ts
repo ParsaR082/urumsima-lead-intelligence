@@ -80,3 +80,4 @@ export class BusinessFixtureAdapter implements BusinessProviderAdapter {
     ];
   }
 }
+

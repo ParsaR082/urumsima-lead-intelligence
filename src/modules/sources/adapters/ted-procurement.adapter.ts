@@ -85,3 +85,4 @@ export class TedProcurementAdapter implements ProjectProviderAdapter {
     }
   }
 }
+

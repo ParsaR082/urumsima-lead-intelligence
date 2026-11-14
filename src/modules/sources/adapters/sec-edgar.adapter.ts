@@ -63,3 +63,4 @@ export class SecEdgarBusinessAdapter implements BusinessProviderAdapter {
     }
   }
 }
+

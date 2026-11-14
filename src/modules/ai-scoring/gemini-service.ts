@@ -42,8 +42,14 @@ export function isGeminiConfigured(): boolean {
 }
 
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL || "gemini-3.5-flash";
+  return process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 }
+
+export const SUPPORTED_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3-flash-preview",
+];
 
 export function generateInputFingerprint(payload: Record<string, any>): string {
   const serialized = JSON.stringify(payload, Object.keys(payload).sort());
@@ -191,8 +197,8 @@ Return a single JSON object matching this exact TypeScript structure:
   let tokenUsage: Record<string, any> = {};
   let usedModel = modelName;
 
-  const modelsToTry = [modelName, "gemini-3.5-flash", "gemini-3-flash-preview"].filter(
-    (v, i, a) => a.indexOf(v) === i
+  const modelsToTry = [modelName, ...SUPPORTED_GEMINI_MODELS].filter(
+    (v, i, a) => v && a.indexOf(v) === i
   );
 
   let lastErr: any = null;
@@ -220,11 +226,8 @@ Return a single JSON object matching this exact TypeScript structure:
       break;
     } catch (err: any) {
       lastErr = err;
-      if (err.message?.includes("503") || err.message?.includes("high demand") || err.message?.includes("404")) {
-        logger.warn(`Model ${candidateModel} failed with ${err.message}, attempting fallback model...`);
-        continue;
-      }
-      break;
+      logger.warn(`Model ${candidateModel} failed with: ${err.message}. Cascading to next candidate model...`);
+      continue;
     }
   }
 
@@ -519,8 +522,8 @@ Return a single JSON object matching this exact TypeScript structure:
   let tokenUsage: Record<string, any> = {};
   let usedModel = modelName;
 
-  const modelsToTry = [modelName, "gemini-3.5-flash", "gemini-3-flash-preview"].filter(
-    (v, i, a) => a.indexOf(v) === i
+  const modelsToTry = [modelName, ...SUPPORTED_GEMINI_MODELS].filter(
+    (v, i, a) => v && a.indexOf(v) === i
   );
 
   let lastErr: any = null;
@@ -548,11 +551,8 @@ Return a single JSON object matching this exact TypeScript structure:
       break;
     } catch (err: any) {
       lastErr = err;
-      if (err.message?.includes("503") || err.message?.includes("high demand") || err.message?.includes("404")) {
-        logger.warn(`Model ${candidateModel} failed with ${err.message}, attempting fallback model...`);
-        continue;
-      }
-      break;
+      logger.warn(`Model ${candidateModel} failed with: ${err.message}. Cascading to next candidate model...`);
+      continue;
     }
   }
 

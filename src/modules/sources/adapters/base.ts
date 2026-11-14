@@ -24,3 +24,4 @@ export interface ProjectProviderAdapter {
 }
 
 export type UniversalProviderAdapter = BusinessProviderAdapter | ProjectProviderAdapter;
+

@@ -3,8 +3,8 @@ import { ProviderSearchOptions, NormalizedBusinessResult, SourceHealthCheckResul
 import { testSourceConnection } from "../health";
 import logger from "@/lib/logger";
 
-const STANDARD_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const COMPLIANT_UA =
+  "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urumsima.com)";
 
 export class OsmBusinessAdapter implements BusinessProviderAdapter {
   id = "BIZ-F01";
@@ -36,17 +36,21 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
 
     const results = new Map<string, NormalizedBusinessResult>();
     const termsToQuery = searchTerms.slice(0, 5);
-    const perTermLimit = Math.max(3, Math.ceil(limit / termsToQuery.length));
+    const perTermLimit = Math.max(5, Math.ceil(limit / termsToQuery.length));
 
-    const promises = termsToQuery.map(async (term) => {
+    for (const term of termsToQuery) {
+      if (results.size >= limit) break;
+
       try {
         let queryStr = term;
         if (city && countryName) {
           queryStr = `${term} in ${city}, ${countryName}`;
         } else if (city) {
           queryStr = `${term} in ${city}`;
-        } else if (countryName) {
+        } else if (countryName && countryName !== "Worldwide") {
           queryStr = `${term} in ${countryName}`;
+        } else {
+          queryStr = `${term}`;
         }
 
         const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
@@ -55,7 +59,7 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
 
         const res = await fetch(nominatimUrl, {
           headers: {
-            "User-Agent": STANDARD_UA,
+            "User-Agent": COMPLIANT_UA,
             Accept: "application/json",
           },
           signal: AbortSignal.timeout(6000),
@@ -63,26 +67,25 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
 
         if (res.ok) {
           const items: any[] = await res.json();
-          return items;
+          if (Array.isArray(items)) {
+            for (const place of items) {
+              const externalId = `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
+              if (!results.has(externalId)) {
+                const mapped = this.mapPlaceToNormalizedBusiness(place, options);
+                if (mapped.name && mapped.name.length > 1) {
+                  results.set(externalId, mapped);
+                }
+              }
+            }
+          }
         }
       } catch (err: any) {
         logger.warn(`[BIZ-F01] Term search "${term}" timed out or failed: ${err.message}`);
       }
-      return [];
-    });
 
-    const settled = await Promise.allSettled(promises);
-    for (const s of settled) {
-      if (s.status === "fulfilled" && Array.isArray(s.value)) {
-        for (const place of s.value) {
-          const externalId = `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
-          if (!results.has(externalId)) {
-            const mapped = this.mapPlaceToNormalizedBusiness(place, options);
-            if (mapped.name && mapped.name !== "کسب‌وکار نامشخص" && mapped.name.length > 1) {
-              results.set(externalId, mapped);
-            }
-          }
-        }
+      // Respect Nominatim usage guidelines (sequential queries with delay)
+      if (results.size < limit) {
+        await new Promise((r) => setTimeout(r, 300));
       }
     }
 
@@ -160,3 +163,4 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
     };
   }
 }
+

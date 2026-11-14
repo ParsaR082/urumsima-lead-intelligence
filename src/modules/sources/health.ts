@@ -2,8 +2,8 @@ import prisma from "@/lib/db/prisma";
 import { SourceHealthCheckResult } from "./types";
 import logger from "@/lib/logger";
 
-const STANDARD_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const COMPLIANT_UA =
+  "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urumsima.com)";
 
 export async function testSourceConnection(sourceId: string): Promise<SourceHealthCheckResult> {
   const start = Date.now();
@@ -53,7 +53,7 @@ export async function testSourceConnection(sourceId: string): Promise<SourceHeal
       case "BIZ-F01": {
         // OpenStreetMap Nominatim status check
         const res = await fetch("https://nominatim.openstreetmap.org/status.php", {
-          headers: { "User-Agent": STANDARD_UA },
+          headers: { "User-Agent": COMPLIANT_UA, Accept: "*/*" },
           signal: AbortSignal.timeout(5000),
         });
         const latencyMs = Date.now() - start;
@@ -124,7 +124,7 @@ export async function testSourceConnection(sourceId: string): Promise<SourceHeal
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "User-Agent": STANDARD_UA,
+            "User-Agent": COMPLIANT_UA,
           },
           body: JSON.stringify({ q: "software", limit: 1 }),
           signal: AbortSignal.timeout(7000),
@@ -146,7 +146,7 @@ export async function testSourceConnection(sourceId: string): Promise<SourceHeal
       case "PRJ-F04": {
         // Remotive API test
         const res = await fetch("https://remotive.com/api/remote-jobs?limit=1", {
-          headers: { "User-Agent": STANDARD_UA },
+          headers: { "User-Agent": COMPLIANT_UA },
           signal: AbortSignal.timeout(6000),
         });
         const latencyMs = Date.now() - start;
@@ -166,7 +166,7 @@ export async function testSourceConnection(sourceId: string): Promise<SourceHeal
       case "PRJ-F05": {
         // Arbeitnow European jobs & contracts API test
         const res = await fetch("https://www.arbeitnow.com/api/job-board-api?page=1", {
-          headers: { "User-Agent": STANDARD_UA },
+          headers: { "User-Agent": COMPLIANT_UA },
           signal: AbortSignal.timeout(6000),
         });
         const latencyMs = Date.now() - start;
@@ -274,3 +274,4 @@ async function updateSourceHealth(sourceId: string, status: any, errorMsg: strin
     logger.warn(`Could not update source health in DB: ${e.message}`);
   }
 }
+
