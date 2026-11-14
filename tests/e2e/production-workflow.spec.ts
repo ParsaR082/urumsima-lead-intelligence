@@ -89,11 +89,18 @@ test.describe("UrumSima V2 Full Browser-Based E2E Production Workflow", () => {
     expect(buffer[2]).toBe(0xbf);
 
     const text = buffer.toString("utf-8");
-    // Verify mandatory header columns
+    // Verify mandatory header columns and compliance columns
     expect(text).toContain("ID");
     expect(text).toContain("Title");
     expect(text).toContain("Overall Score");
     expect(text).toContain("Website URL");
+    expect(text).toContain("Data Quality State");
+    expect(text).toContain("Email Eligibility");
+    expect(text).toContain("Telephone Eligibility");
+    expect(text).toContain("Postal Eligibility");
+
+    // Verify rejected records are excluded from default sales CSV export
+    expect(text).not.toContain("Restoran München");
   });
 
   test("7. Settings & Integrations: Displays distinct Nominatim, Overpass, and Gemini cards", async ({ page }) => {

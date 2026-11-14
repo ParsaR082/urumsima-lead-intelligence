@@ -25,7 +25,12 @@ export async function GET(request: Request) {
       where.type = type;
     }
 
-    if (status) where.status = status;
+    const includeArchived = searchParams.get("includeArchived") === "true";
+    if (status && status !== "ALL") {
+      where.status = status;
+    } else if (!status && !includeArchived) {
+      where.status = { not: "ARCHIVED" };
+    }
     if (priority) where.priority = priority;
     if (country && country !== "ALL") where.countryCode = country.toUpperCase();
     if (campaignId) where.campaigns = { some: { campaignId } };
@@ -85,6 +90,11 @@ export async function GET(request: Request) {
       "توضیح امتیاز (Score Explanation)",
       "منبع اصلی (Primary Source)",
       "تاریخ کشف (Created At)",
+      "وضعیت کیفی داده (Data Quality State)",
+      "صلاحیت ایمیل (Email Eligibility)",
+      "صلاحیت تماس تلفنی (Telephone Eligibility)",
+      "صلاحیت پستی (Postal Eligibility)",
+      "مبنای انطباق با قوانین آلمان (German Compliance Basis)",
     ];
 
     const rows: string[] = [];
@@ -95,6 +105,12 @@ export async function GET(request: Request) {
       const prj = opp.projectListing;
       const latestAudit = opp.audits[0];
       const primarySource = opp.sources[0]?.sourceRegistry?.displayName || opp.sources[0]?.sourceRegistryId || "";
+
+      const tagsArray = Array.isArray(opp.tags) ? (opp.tags as string[]) : [];
+      const qualityTag = tagsArray.find((t) => typeof t === "string" && t.startsWith("QUALITY:"))?.split(":")[1] || "VERIFIED";
+      const emailElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:EMAIL:"))?.split(":")[2] || "CONSENT_REQUIRED";
+      const phoneElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:PHONE:"))?.split(":")[2] || "HUMAN_REVIEW_REQUIRED";
+      const postalElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:POSTAL:"))?.split(":")[2] || "UNKNOWN";
 
       const row = [
         opp.id,
@@ -128,6 +144,11 @@ export async function GET(request: Request) {
         opp.scoreExplanation || "",
         primarySource,
         opp.createdAt.toISOString(),
+        qualityTag,
+        emailElig,
+        phoneElig,
+        postalElig,
+        bLead?.websiteStatusExplanation || "UWG §7(2)(1) Phone Presumed Consent Review / UWG §7(2)(2) Email Consent Mandatory",
       ];
 
       rows.push(row.map(sanitizeCsvCell).join(","));

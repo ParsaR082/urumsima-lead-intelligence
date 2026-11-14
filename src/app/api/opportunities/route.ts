@@ -32,9 +32,12 @@ export async function GET(request: Request) {
       where.type = type;
     }
 
-    // 2. Status Filter
-    if (status) {
+    // 2. Status Filter (Default: exclude ARCHIVED unless explicitly requested)
+    const includeArchived = searchParams.get("includeArchived") === "true";
+    if (status && status !== "ALL") {
       where.status = status;
+    } else if (!status && !includeArchived) {
+      where.status = { not: "ARCHIVED" };
     }
 
     // 3. Priority Filter

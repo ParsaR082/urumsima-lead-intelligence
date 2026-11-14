@@ -300,3 +300,4 @@ Every record in the Germany campaign possesses an end-to-end audit trail in Post
 | **P1 (High)** | Foreign phone numbers receiving contact points | Contactability awarded points without country code verification | Add E.164 phone country code validation against target country | ✅ **PLANNED** |
 | **P2 (Medium)** | Generic unbranded POI nodes ("Bäckerei") | Mappers tagged amenity without specific business trading name | Flag generic names as `LOW_CONFIDENCE` with score cap $\le 35$ | ✅ **PLANNED** |
 | **P2 (Medium)** | Playwright audit timeouts on corporate portals | 20s timeout on heavy corporate sites misclassifying them as unavailable | Increase timeout to 30s; mark timeouts as `WEBSITE_BLOCKED_OR_INACCESSIBLE` | ✅ **PLANNED** |
+

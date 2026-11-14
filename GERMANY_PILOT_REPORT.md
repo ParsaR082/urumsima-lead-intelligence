@@ -7,6 +7,8 @@
 **Active Primary Discovery Connector:** OpenStreetMap Nominatim (`BIZ-F01` / Fastly CDN)  
 **Campaign ID:** `cmwga65mu00004yff29og24p8`  
 **Companion Quality Audit:** [GERMANY_DATA_QUALITY_AUDIT.md](file:///d:/Projects/lead/GERMANY_DATA_QUALITY_AUDIT.md)  
+**Companion Compliance Specification:** [GERMANY_OUTREACH_COMPLIANCE.md](file:///d:/Projects/lead/GERMANY_OUTREACH_COMPLIANCE.md)  
+**Companion CRM Eligibility Audit:** [GERMANY_CRM_ELIGIBILITY_AUDIT.md](file:///d:/Projects/lead/GERMANY_CRM_ELIGIBILITY_AUDIT.md)  
 
 ---
 
@@ -36,13 +38,24 @@ The database counts are 100% reconciled and verified across PostgreSQL tables:
 | **Total Lead Records in DB** | **71** | 36 legacy leads + 35 new Germany pilot leads |
 | **Total Opportunity Records in DB** | **69** | 34 legacy unique opportunities + 35 new Germany pilot opportunities |
 | **Legacy Duplicate Delta** | **2** | 3 legacy "All in One Shop" rows consolidated into 1 canonical Opportunity ($71 - 69 = 2$) |
-| **Active Pipeline Status** | **69** | 60 `NEW`, 7 `HIGH_PRIORITY`, 2 `QUALIFIED`; 0 archived, 0 suppressed |
+| **CRM Status (All DB)** | **69** | 52 `NEW`, 7 `HIGH_PRIORITY`, 2 `QUALIFIED`, 8 `ARCHIVED` |
+| **Active German Sales Pipeline** | **61** | Excludes 8 archived foreign records (`ARCHIVED` + `EXCLUDE_FROM_GERMAN_SALES`) |
 | **Confirmed Websites** | **11** (31.4%) | Verified active websites in provider data |
 | **Unverified Website Presence** | **23** (65.7%) | Omitted from OSM; unverified in reality pending deep search |
 | **Auditing Blocked / Inaccessible** | **1** (2.9%) | Kempinski Munich (corporate WAF / timeout during automated audit) |
 | **Direct Contact Available** | **13** (37.1%) | 10 with German phone (`+49`), 1 with Instagram (`@kokko_pasing`), 2 with email only |
 | **Missing All Direct Contacts** | **22** (62.9%) | Capped strictly at score $\le 38$ (preventing uncontactable phantom leads) |
 | **Calibrated High Priority ($\ge 70$)** | **4** (11.4%) | Prime actionable commercial SMB prospects (`Müller Café`, `Griechische Bäckerei`, `Boutique kokko`, `Pasinger Blumen`) |
+
+### Outreach Compliance Breakdown (Germany Pilot — 35 Records)
+*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f). This is an operational compliance engine, not legal advice.*
+
+| Channel | `ELIGIBLE` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NOT_ELIGIBLE` | `UNKNOWN` | Statutory Rationale & Safeguard |
+|---|:---:|:---:|:---:|:---:|:---:|---|
+| **Email Advertising** | **0** | **7** | 0 | 8 | 20 | **UWG §7(2)(2):** Cold B2B email requires prior explicit opt-in. Never automated. |
+| **B2B Telephone** | **0** | 0 | **10** | 8 | 17 | **UWG §7(2)(1):** Presumed consent requires recipient-specific factual need. Never auto-dialed. |
+| **Addressed Postal Mail**| **27** | 0 | 0 | 8 | 0 | **GDPR Art. 6(1)(f) / UWG §7(1):** Direct mail allowed for legitimate German business addresses. |
+| **Excluded / Rejected** | 0 | 0 | 0 | **8** | 0 | **Out-of-country / Invalid:** Marked `ARCHIVED`, priority `LOW`, excluded from CRM. |
 
 ---
 

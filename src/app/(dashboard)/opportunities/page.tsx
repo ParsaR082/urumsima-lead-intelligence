@@ -347,17 +347,53 @@ export default function OpportunitiesPage() {
 
                       {/* Priority / Status */}
                       <td className="py-3 px-4">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${
-                            opp.priority === "HIGH"
-                              ? "bg-red-500/10 text-red-400 border border-red-500/20"
-                              : opp.priority === "MEDIUM"
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                              : "bg-slate-800 text-slate-400"
-                          }`}
-                        >
-                          {opp.priority}
-                        </span>
+                        <div className="flex flex-col gap-1 items-start">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${
+                              opp.priority === "HIGH"
+                                ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                                : opp.priority === "MEDIUM"
+                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                : "bg-slate-800 text-slate-400"
+                            }`}
+                          >
+                            {opp.priority}
+                          </span>
+                          {(() => {
+                            const q = Array.isArray(opp.tags)
+                              ? opp.tags.find((t: any) => typeof t === "string" && t.startsWith("QUALITY:"))?.split(":")[1]
+                              : null;
+                            if (q === "REJECTED" || opp.status === "ARCHIVED") {
+                              return (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-950 text-rose-300 border border-rose-800">
+                                  رد‌شده (REJECTED)
+                                </span>
+                              );
+                            }
+                            if (q === "LOW_CONFIDENCE") {
+                              return (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                                  اطمینان پایین
+                                </span>
+                              );
+                            }
+                            if (q === "NEEDS_REVIEW") {
+                              return (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                  نیازمند بررسی
+                                </span>
+                              );
+                            }
+                            if (q === "VERIFIED") {
+                              return (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                  تایید هویت
+                                </span>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </div>
                       </td>
 
                       {/* Action */}

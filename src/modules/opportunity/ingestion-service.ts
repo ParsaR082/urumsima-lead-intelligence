@@ -2,6 +2,7 @@ import prisma from "@/lib/db/prisma";
 import { NormalizedBusinessResult, NormalizedProjectResult } from "../sources/types";
 import { calculateBusinessOpportunityScore, calculateProjectFitScore } from "../scoring/opportunity-scoring";
 import { normalizeDomain, normalizeBusinessName, normalizePhone } from "../discovery/normalization";
+import { determineQualityState, evaluateChannelEligibility } from "../compliance/german-outreach-rules";
 import logger from "@/lib/logger";
 
 export interface IngestionResult {
@@ -137,22 +138,70 @@ export async function ingestBusinessLead(
     ? "WEBSITE_CONFIRMED_EXISTS"
     : "NO_WEBSITE_FOUND_IN_PROVIDER_DATA";
 
+  // Evaluate Compliance and Quality Profile
+  const compliance = evaluateChannelEligibility({
+    countryCode: item.countryCode,
+    countryName: item.countryName,
+    city: item.city,
+    title: item.name,
+    address: item.address,
+    businessLead: {
+      phone: item.phone,
+      email: item.email,
+      instagramUrl: item.instagramUrl,
+      officialWebsiteUrl: item.websiteUrl,
+    },
+  });
+
+  let initialStatus: any = "NEW";
+  let initialPriority: any = "MEDIUM";
+  let finalScore = scoreResult.opportunityScore;
+  let finalConfidence = scoreResult.confidenceScore;
+
+  if (compliance.qualityState === "REJECTED") {
+    initialStatus = "ARCHIVED";
+    initialPriority = "LOW";
+    finalScore = Math.min(30, finalScore);
+  } else if (compliance.qualityState === "LOW_CONFIDENCE") {
+    initialStatus = "NEW";
+    initialPriority = "LOW";
+    finalScore = Math.min(35, finalScore);
+    finalConfidence = Math.min(0.4, finalConfidence);
+  } else if (compliance.qualityState === "NEEDS_REVIEW") {
+    initialStatus = "NEEDS_REVIEW";
+    initialPriority = "MEDIUM";
+  } else if (compliance.qualityState === "VERIFIED") {
+    initialStatus = finalScore >= 75 ? "HIGH_PRIORITY" : "NEW";
+    initialPriority = finalScore >= 75 ? "HIGH" : "MEDIUM";
+  }
+
+  const tags = [
+    `QUALITY:${compliance.qualityState}`,
+    `ELIGIBILITY:EMAIL:${compliance.decisions.email.state}`,
+    `ELIGIBILITY:PHONE:${compliance.decisions.telephone.state}`,
+    `ELIGIBILITY:POSTAL:${compliance.decisions.postal.state}`,
+  ];
+  if (compliance.qualityState === "REJECTED") {
+    tags.push("EXCLUDE_FROM_GERMAN_SALES");
+  }
+
   const newOpp = await prisma.opportunity.create({
     data: {
       type: "BUSINESS_LEAD",
       title: item.name,
       summary: `${item.name} (${item.category || "کسب‌وکار"}) در ${item.city || "نامشخص"}، ${item.countryName || item.countryCode || ""}`,
-      status: scoreResult.opportunityScore >= 75 ? "HIGH_PRIORITY" : "NEW",
-      priority: scoreResult.opportunityScore >= 75 ? "HIGH" : "MEDIUM",
+      status: initialStatus,
+      priority: initialPriority,
       countryCode: item.countryCode,
       countryName: item.countryName,
       city: item.city,
       address: item.address,
       latitude: item.latitude,
       longitude: item.longitude,
-      scoreOverall: scoreResult.opportunityScore,
-      scoreConfidence: scoreResult.confidenceScore,
-      scoreExplanation: scoreResult.explanation,
+      scoreOverall: finalScore,
+      scoreConfidence: finalConfidence,
+      scoreExplanation: `${scoreResult.explanation} • [انطباق آلمان: ${compliance.overallSummary}]`,
+      tags,
       businessLead: {
         create: {
           legalName: item.name,

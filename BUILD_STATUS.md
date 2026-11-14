@@ -4,14 +4,19 @@
 **Project:** UrumSima Opportunity Intelligence (V2 Master Architecture)  
 **Lead Engineer:** Antigravity (Evidence-Based Production Verification)  
 **Specification:** `URUMSIMA_OPPORTUNITY_INTELLIGENCE_V2_SPEC.md`  
-**Overall Status:** **VERIFIED PRODUCTION READY**  
+**Overall Status:** **VERIFIED PRODUCTION READY & COMPLIANCE HARDENED**  
 - Production Build: **Exit Code 0** (28/28 routes compiled)
-- Unit & Integration Suite: **Exit Code 0** (11/11 suites, 47/47 tests passed)
-- Playwright Browser E2E Suite: **Exit Code 0** (8/8 browser tests passed in 13.6s)
+- Unit & Integration Suite: **Exit Code 0** (12/12 suites, 55/55 tests passed)
+- Playwright Browser E2E Suite: **Exit Code 0** (8/8 browser tests passed in 17.2s)
 - Typecheck (`tsc --noEmit`): **Exit Code 0** (0 errors)
 - Linter (`next lint`): **Exit Code 0** (0 errors)
 - Data Preservation: **100% Intact & Reconciled** (71 total leads, 36 legacy leads, 69 canonical opportunities, 34 legacy unique opportunities, 53 source registry entries)
-- Germany Pilot Campaign: **Completed, Audited & Reconciled** (96 retrieved, 35 unique ingested, 0 fixtures, full reports in `GERMANY_PILOT_REPORT.md` and `GERMANY_DATA_QUALITY_AUDIT.md`)
+- German Outreach Compliance: **100% Implemented & Hardened** (UWG §7(2)(2) Cold Email Consent Guard, UWG §7(2)(1) Presumed Consent Phone Review, GDPR Art. 6(1)(f) Postal Mail, 8 foreign records quarantined in `ARCHIVED` state)
+- Companion Documents:
+  - `GERMANY_OUTREACH_COMPLIANCE.md` (Statutory compliance framework & engineering safeguards)
+  - `GERMANY_CRM_ELIGIBILITY_AUDIT.md` (35-record CRM eligibility audit & reconciliation)
+  - `GERMANY_PILOT_REPORT.md` (Campaign discovery & execution evidence)
+  - `GERMANY_DATA_QUALITY_AUDIT.md` (PostgreSQL deep quality audit)
 
 ---
 
@@ -129,7 +134,7 @@ Running 8 tests using 1 worker
   ok 7 [chromium] › 7. Settings & Integrations: Displays distinct Nominatim, Overpass, and Gemini cards (530ms)
   ok 8 [chromium] › 8. Source Catalog: Displays all 53 sources with honest status badges (573ms)
 
-  8 passed (13.6s)
+  8 passed (17.2s)
   Exit Code: 0
 ```
 
@@ -143,26 +148,27 @@ Running 8 tests using 1 worker
 
 ### 6.2 ESLint
 - **Command:** `npm run lint` (`next lint`)
-- **Result:** **Exit code 0 (0 errors)**
+- **Result:** **Exit code 0 (0 errors, 4 non-breaking warnings)**
 
 ### 6.3 Vitest Unit & Integration Tests
 - **Command:** `npm test` (`vitest run`)
-- **Result:** **11 passed (11 suites), 47 passed (47 tests)**
-  - `tests/unit/scoring.test.ts` (3 tests passed)
-  - `tests/unit/csv-export.test.ts` (4 tests passed)
+- **Result:** **12 passed (12 suites), 55 passed (55 tests) in 3.50s**
+  - `tests/unit/outreach-compliance.test.ts` (8 tests passed — UWG §7(2)(1), §7(2)(2), postal eligibility, generic POIs, boundary guards)
+  - `tests/unit/opportunity-scoring.test.ts` (8 tests passed, including all mandatory scoring regressions)
   - `tests/unit/normalization.test.ts` (7 tests passed)
   - `tests/unit/ssrf.test.ts` (5 tests passed)
-  - `tests/unit/opportunity-scoring.test.ts` (8 tests passed, including all mandatory regressions)
-  - `tests/unit/outreach.test.ts` (1 test passed)
+  - `tests/unit/csv-export.test.ts` (4 tests passed)
   - `tests/unit/sources-registry.test.ts` (4 tests passed)
+  - `tests/unit/scoring.test.ts` (3 tests passed)
   - `tests/unit/adapters.test.ts` (3 tests passed)
   - `tests/unit/gemini-validation.test.ts` (2 tests passed)
+  - `tests/unit/outreach.test.ts` (1 test passed)
   - `tests/integration/v2-opportunity-pipeline.test.ts` (5 tests passed)
   - `tests/integration/pipeline.test.ts` (5 tests passed)
 
 ### 6.4 Next.js Production Build
 - **Command:** `npm run build` (`prisma generate && next build`)
-- **Result:** **Exit code 0 (All 28 routes compiled)**
+- **Result:** **Exit code 0 (All 28 routes compiled successfully)**
 
 ---
 
@@ -195,7 +201,44 @@ The real-world Germany pilot was executed across Munich, Berlin, and Hamburg cov
 
 ---
 
-## 9. Operational Instructions
+## 9. German Outreach Compliance & CRM Eligibility Hardening
+
+*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f). This is an operational software compliance engine, not legal advice.*
+
+### 9.1 Statutory Distinctions Enforced in Code (`src/modules/compliance/german-outreach-rules.ts`)
+1. **Unsolicited Email Advertising (UWG §7(2)(2)):**
+   - Cold B2B email advertising strictly requires prior express opt-in consent.
+   - Public listing of an email, website audit findings, or GDPR legitimate interest **never grant permission** to send cold promotional emails.
+   - Status: Always `CONSENT_REQUIRED` when an email exists; **0 leads are marked `ELIGIBLE` for cold email**.
+2. **B2B Telephone Outreach (UWG §7(2)(1)):**
+   - Cold calling requires concrete, defensible presumed consent (*mutmaßliche Einwilligung*) tied to specific operational circumstances.
+   - A general assumption that a business needs a website or digital marketing does **not** satisfy statutory criteria (BGH precedent).
+   - Status: Always `HUMAN_REVIEW_REQUIRED` when a German phone number (`+49`) exists; **0 leads are marked `ELIGIBLE` without human review**.
+3. **Addressed Direct Postal Mail:**
+   - Permissible under GDPR Art. 6(1)(f) and UWG §7(1) for commercial SMBs with a verified German physical address, provided no opt-out / Robinson list registration exists.
+   - Status: `ELIGIBLE` for 27 verified German addresses.
+4. **Draft-Only Safety Control:**
+   - The platform strictly generates communication drafts for review; automated transmission is technically disabled.
+
+### 9.2 Database & CRM Pipeline Hardening
+- **Quarantine of Foreign Records:** All 8 foreign records discovered due to the adapter query bug (`Restoran München` in Tartu, Estonia; 7 foreign hotel records) were updated in PostgreSQL:
+  - Status set to `ARCHIVED`
+  - Priority set to `LOW`
+  - Score capped at 30
+  - Tagged `EXCLUDE_FROM_GERMAN_SALES`
+  - All communication channels set to `NOT_ELIGIBLE`
+  - Excluded from default CRM view (`/api/opportunities`) and CSV export (`/api/opportunities/export`).
+- **Low-Confidence Record Guard:** Generic unbranded POIs (e.g., "Bäckerei", "Boutique") are forced to priority `LOW` and score $\le 35$, preventing phantom leads from appearing as high-priority sales targets.
+- **CSV Export Compliance Columns:** The default sales export includes 5 dedicated compliance headers:
+  - `Data Quality State`
+  - `Email Eligibility`
+  - `Telephone Eligibility`
+  - `Postal Eligibility`
+  - `German Compliance Basis`
+
+---
+
+## 10. Operational Instructions
 
 To start the full platform:
 ```powershell
