@@ -134,6 +134,49 @@ export default function SettingsPage() {
           )}
         </div>
 
+        {/* OpenStreetMap Nominatim */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-teal-50 text-teal-600">
+                <Compass className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-bold text-sm text-slate-900">موتور کاوش جغرافیایی OpenStreetMap Nominatim</h2>
+                <p className="text-xs text-slate-400 font-mono">https://nominatim.openstreetmap.org/search</p>
+              </div>
+            </div>
+            <button
+              onClick={() => runIntegrationTest("nominatim")}
+              disabled={testingTarget === "nominatim"}
+              className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1"
+            >
+              {testingTarget === "nominatim" ? <Loader2 className="w-3 h-3 animate-spin" /> : "تست اتصال"}
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-600 leading-relaxed">
+            موتور اولیه و پرسرعت کاوش اصناف و نقاط تجاری با آدرس‌های تفصیلی و شبکه توزیع محتوای جهانی Fastly CDN.
+          </p>
+
+          {testResults.nominatim && (
+            <div
+              className={`p-3 rounded-xl text-xs ${
+                testResults.nominatim.success
+                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  : "bg-red-50 text-red-800 border border-red-200"
+              }`}
+            >
+              <p className="font-medium">{testResults.nominatim.message}</p>
+              {testResults.nominatim.latencyMs && (
+                <span className="text-[10px] text-slate-500 font-mono block mt-1">
+                  تاخیر پاسخ: {testResults.nominatim.latencyMs}ms
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* OpenStreetMap / Overpass */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
@@ -142,8 +185,8 @@ export default function SettingsPage() {
                 <Compass className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-bold text-sm text-slate-900">ارائه‌دهنده OpenStreetMap / Overpass</h2>
-                <p className="text-xs text-slate-400 font-mono">https://overpass-api.de/api/interpreter</p>
+                <h2 className="font-bold text-sm text-slate-900">مفسر تگ‌های مکانی OpenStreetMap Overpass QL</h2>
+                <p className="text-xs text-slate-400 font-mono">مفسرهای پشتیبان: overpass.osm.ch / overpass-api.de</p>
               </div>
             </div>
             <button
@@ -156,7 +199,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            کشف قانونی و عمومی مکان‌ها و فروشگاه‌ها بر اساس برچسب‌های نقشه‌برداری جهانی.
+            موتور ثانویه و تخصصی پرس‌وجوی برچسب‌های مکانی؛ در صورت عدم پاسخگویی سرورهای عمومی، سیستم به طور خودکار به Nominatim فال‌بک می‌کند.
           </p>
 
           {testResults.overpass && (

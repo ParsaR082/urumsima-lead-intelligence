@@ -80,13 +80,36 @@ Unlike V1, which focused exclusively on legacy local leads, V2 introduces a unif
 Section 34 defines two separate, transparent scoring algorithms:
 
 ### 3.1 Business Opportunity Scoring (Engine A)
-Evaluates companies on a 0–100 scale:
-- **Service Fit (25%):** Highest score (95+) for businesses without any website or with broken websites.
-- **Website Improvement Opportunity (25%):** Penalizes poor performance, slow response time (>2500ms), missing HTTPS, or broken HTML elements.
-- **Commercial Legitimacy (15%):** Physical address, verified business category, and registered legal name.
-- **Commercial Potential (15%):** High-margin sectors (hospitality, industrial manufacturing, e-commerce, professional services).
-- **Contactability (10%):** Verified multi-channel reachability (WhatsApp, Phone, Email, Instagram, Facebook).
-- **Confidence (10%):** Grounded evidence verification.
+Evaluates companies on a 0–100 scale using six transparent, weighted criteria totaling 100%:
+- **Service Fit (25%):**
+  - Confirmed absence of website + verified direct contact: 95/100 (+25%).
+  - Existing website with broken elements: 90/100 (+20%).
+  - Unknown website status: 50/100 (neutral baseline pending audit; never assumed absent).
+  - Confirmed absence of website WITHOUT contact: 25/100 (cannot deliver services).
+- **Website Improvement Opportunity (25%):**
+  - Confirmed absence of website + verified contact: 100/100 (+25%).
+  - Existing site with audit score `avg`: `Math.max(10, 100 - avg)`.
+  - Unknown website status: 40/100 (neutral baseline).
+  - Confirmed absence of website WITHOUT contact: 35/100.
+- **Commercial Legitimacy & Physical Activity (15%):**
+  - Registered physical address (+35), verified phone (+25), verified social (+15), baseline (25).
+- **Commercial Potential (15%):**
+  - Active social channels without website: 90/100.
+  - Direct contactable business: 60/100.
+  - Uncontactable business: 20/100.
+- **Contactability (10%):**
+  - Verified phone (+45), email (+35), active social (+20).
+  - **MANDATORY RULE:** Physical address alone is NOT a direct digital contact channel. If phone, email, and social are all missing, contactability score is 0.
+- **Evidence Confidence & Freshness (10%):**
+  - Grounded evidence verification across provider records.
+
+**Weighted Formula:**
+$$\text{OpportunityScore} = \text{round}(0.25 \times \text{ServiceFit} + 0.25 \times \text{Improvement} + 0.15 \times \text{Legitimacy} + 0.15 \times \text{Commercial} + 0.10 \times \text{Contactability} + 0.10 \times \text{Confidence})$$
+
+**Mandatory Specification Guards:**
+1. **Uncontactable Guard:** Any business with confirmed no website and no usable contact method (no phone, no email, no social channels) **MUST score strictly below 40** ($\le 38$).
+2. **Physical Address Exclusion:** A physical street address alone confirms physical presence, but does NOT qualify as a direct sales outreach channel.
+3. **Unknown Status Protection:** Unknown website status must **NEVER** be treated as confirmed website absence. It receives neutral baseline scoring (50 fit / 40 improvement) until audited.
 
 ### 3.2 Project Fit Scoring (Engine B)
 Evaluates project listings and RFPs on a 0–100 scale:

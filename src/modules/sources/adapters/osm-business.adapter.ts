@@ -8,7 +8,7 @@ const COMPLIANT_UA =
 
 export class OsmBusinessAdapter implements BusinessProviderAdapter {
   id = "BIZ-F01";
-  displayName = "OpenStreetMap + Overpass & Nominatim";
+  displayName = "OpenStreetMap (Nominatim & Overpass Fallback)";
   domain = "business" as const;
 
   isConfigured(): boolean {
@@ -37,60 +37,80 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
     const results = new Map<string, NormalizedBusinessResult>();
     const termsToQuery = searchTerms.slice(0, 5);
     const perTermLimit = Math.max(5, Math.ceil(limit / termsToQuery.length));
+    const requestDelayMs = Number(process.env.OSM_REQUEST_DELAY_MS) || 400;
 
     for (const term of termsToQuery) {
       if (results.size >= limit) break;
 
-      try {
-        let queryStr = term;
-        if (city && countryName) {
-          queryStr = `${term} in ${city}, ${countryName}`;
-        } else if (city) {
-          queryStr = `${term} in ${city}`;
-        } else if (countryName && countryName !== "Worldwide") {
-          queryStr = `${term} in ${countryName}`;
-        } else {
-          queryStr = `${term}`;
-        }
+      let queryStr = term;
+      if (city && countryName) {
+        queryStr = `${term} in ${city}, ${countryName}`;
+      } else if (city) {
+        queryStr = `${term} in ${city}`;
+      } else if (countryName && countryName !== "Worldwide") {
+        queryStr = `${term} in ${countryName}`;
+      } else {
+        queryStr = `${term}`;
+      }
 
-        const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-          queryStr
-        )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
+      // Retry loop with exponential backoff
+      const maxRetries = 2;
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+            queryStr
+          )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
 
-        const res = await fetch(nominatimUrl, {
-          headers: {
-            "User-Agent": COMPLIANT_UA,
-            Accept: "application/json",
-          },
-          signal: AbortSignal.timeout(6000),
-        });
+          const res = await fetch(nominatimUrl, {
+            headers: {
+              "User-Agent": COMPLIANT_UA,
+              Accept: "application/json",
+            },
+            signal: AbortSignal.timeout(6000),
+          });
 
-        if (res.ok) {
-          const items: any[] = await res.json();
-          if (Array.isArray(items)) {
-            for (const place of items) {
-              const externalId = `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
-              if (!results.has(externalId)) {
-                const mapped = this.mapPlaceToNormalizedBusiness(place, options);
-                if (mapped.name && mapped.name.length > 1) {
-                  results.set(externalId, mapped);
+          if (res.status === 429 || res.status === 503) {
+            const backoffMs = attempt * 1000;
+            logger.warn(`[BIZ-F01] Nominatim returned HTTP ${res.status}. Backing off for ${backoffMs}ms (attempt ${attempt}/${maxRetries})...`);
+            await new Promise((r) => setTimeout(r, backoffMs));
+            continue;
+          }
+
+          if (res.ok) {
+            const items: any[] = await res.json();
+            if (Array.isArray(items)) {
+              for (const place of items) {
+                const externalId = `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
+                if (!results.has(externalId)) {
+                  const mapped = this.mapPlaceToNormalizedBusiness(place, options);
+                  if (mapped.name && mapped.name.length > 1) {
+                    results.set(externalId, mapped);
+                  }
                 }
               }
             }
+            break; // Success, exit retry loop
+          } else {
+            logger.warn(`[BIZ-F01] Term search "${term}" HTTP ${res.status}: ${res.statusText}`);
+            break;
+          }
+        } catch (err: any) {
+          if (attempt === maxRetries) {
+            logger.warn(`[BIZ-F01] Term search "${term}" failed after ${maxRetries} attempts: ${err.message}`);
+          } else {
+            await new Promise((r) => setTimeout(r, 500));
           }
         }
-      } catch (err: any) {
-        logger.warn(`[BIZ-F01] Term search "${term}" timed out or failed: ${err.message}`);
       }
 
-      // Respect Nominatim usage guidelines (sequential queries with delay)
+      // Respect OSM usage guidelines: polite rate delay between consecutive queries
       if (results.size < limit) {
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, requestDelayMs));
       }
     }
 
     const output = Array.from(results.values()).slice(0, limit);
-    logger.info(`[BIZ-F01] Discovered ${output.length} businesses from OpenStreetMap`);
+    logger.info(`[BIZ-F01] Discovered ${output.length} businesses from OpenStreetMap Nominatim`);
     return output;
   }
 

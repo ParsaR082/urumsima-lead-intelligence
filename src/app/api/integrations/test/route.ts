@@ -20,6 +20,38 @@ export async function POST(request: Request) {
       return NextResponse.json(result);
     }
 
+    if (target === "nominatim") {
+      const start = Date.now();
+      try {
+        const res = await fetch("https://nominatim.openstreetmap.org/status.php", {
+          headers: {
+            "User-Agent": "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urumsima.com)",
+            Accept: "*/*",
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+        const latency = Date.now() - start;
+        if (res.ok) {
+          return NextResponse.json({
+            success: true,
+            message: `اتصال به موتور جستجوی جهانی Nominatim (Fastly CDN) با موفقیت برقرار شد (${latency}ms)`,
+            latencyMs: latency,
+          });
+        }
+        return NextResponse.json({
+          success: false,
+          message: `خطای سرور Nominatim: HTTP ${res.status}`,
+          latencyMs: latency,
+        });
+      } catch (err: any) {
+        return NextResponse.json({
+          success: false,
+          message: `خطا در ارتباط با Nominatim: ${err.message}`,
+          latencyMs: Date.now() - start,
+        });
+      }
+    }
+
     if (target === "fixture") {
       const fixture = getProvider("fixture");
       const result = await fixture?.testConnection?.();

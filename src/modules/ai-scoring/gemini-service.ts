@@ -45,11 +45,13 @@ export function getGeminiModel(): string {
   return process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 }
 
-export const SUPPORTED_GEMINI_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3-flash-preview",
-];
+export const SUPPORTED_GEMINI_MODELS: string[] = process.env.GEMINI_FALLBACK_MODELS
+  ? process.env.GEMINI_FALLBACK_MODELS.split(",").map((m) => m.trim()).filter(Boolean)
+  : [
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
+      "gemini-3-flash-preview",
+    ];
 
 export function generateInputFingerprint(payload: Record<string, any>): string {
   const serialized = JSON.stringify(payload, Object.keys(payload).sort());
@@ -226,7 +228,15 @@ Return a single JSON object matching this exact TypeScript structure:
       break;
     } catch (err: any) {
       lastErr = err;
-      logger.warn(`Model ${candidateModel} failed with: ${err.message}. Cascading to next candidate model...`);
+      let errorCategory = "GENERIC_ERROR";
+      if (err.message?.includes("404") || err.message?.includes("not found")) {
+        errorCategory = "INVALID_MODEL_404";
+      } else if (err.message?.includes("429") || err.message?.includes("RESOURCE_EXHAUSTED")) {
+        errorCategory = "RATE_LIMITED_429";
+      } else if (err.message?.includes("503") || err.message?.includes("UNAVAILABLE") || err.message?.includes("high demand")) {
+        errorCategory = "CAPACITY_SPIKE_503";
+      }
+      logger.warn(`[Gemini Failover] Model ${candidateModel} failed [${errorCategory}]: ${err.message}. Cascading to next candidate model...`);
       continue;
     }
   }
@@ -551,7 +561,15 @@ Return a single JSON object matching this exact TypeScript structure:
       break;
     } catch (err: any) {
       lastErr = err;
-      logger.warn(`Model ${candidateModel} failed with: ${err.message}. Cascading to next candidate model...`);
+      let errorCategory = "GENERIC_ERROR";
+      if (err.message?.includes("404") || err.message?.includes("not found")) {
+        errorCategory = "INVALID_MODEL_404";
+      } else if (err.message?.includes("429") || err.message?.includes("RESOURCE_EXHAUSTED")) {
+        errorCategory = "RATE_LIMITED_429";
+      } else if (err.message?.includes("503") || err.message?.includes("UNAVAILABLE") || err.message?.includes("high demand")) {
+        errorCategory = "CAPACITY_SPIKE_503";
+      }
+      logger.warn(`[Gemini Failover] Model ${candidateModel} failed [${errorCategory}]: ${err.message}. Cascading to next candidate model...`);
       continue;
     }
   }

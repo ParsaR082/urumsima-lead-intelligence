@@ -86,62 +86,49 @@ export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
   async testConnection(): Promise<ProviderConnectionResult> {
     const start = Date.now();
 
-    // 1. Test official Nominatim status (Fastly CDN, highly resilient and reliable)
-    try {
-      const nomRes = await fetch("https://nominatim.openstreetmap.org/status.php", {
-        headers: {
-          "User-Agent": COMPLIANT_USER_AGENT,
-          Accept: "*/*",
-        },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (nomRes.ok) {
-        return {
-          success: true,
-          message: "اتصال به شبکه جهانی داده‌های زنده OpenStreetMap برقرار است (Nominatim / Fastly CDN فعال)",
-          latencyMs: Date.now() - start,
-        };
-      }
-    } catch {
-      // Fallback to Overpass status mirrors below
-    }
-
-    // 2. Fallback to Overpass status mirrors
+    // Test actual Overpass interpreter mirrors (prioritizing responsive mirrors)
     const candidateEndpoints = [
-      this.getEndpoint().replace(/\/interpreter\/?$/, "/status"),
+      process.env.OVERPASS_API_URL ? process.env.OVERPASS_API_URL.replace(/\/interpreter\/?$/, "/status") : null,
+      "https://overpass.osm.ch/api/status",
+      "https://overpass-api.de/api/status",
       "https://overpass.kumi.systems/api/status",
       "https://lz4.overpass-api.de/api/status",
-      "https://overpass.osm.ch/api/status",
-    ];
+    ].filter(Boolean) as string[];
+
+    const errorDetails: string[] = [];
 
     for (const statusUrl of candidateEndpoints) {
       try {
+        const t0 = Date.now();
         const statusRes = await fetch(statusUrl, {
           headers: {
             "User-Agent": COMPLIANT_USER_AGENT,
             Accept: "*/*",
           },
-          signal: AbortSignal.timeout(4000),
+          signal: AbortSignal.timeout(4500),
         });
 
         const statusText = await statusRes.text().catch(() => "");
-        const latency = Date.now() - start;
+        const latency = Date.now() - t0;
 
-        if (statusRes.ok && (statusText.includes("Connected as") || statusText.includes("Rate limit") || statusText.includes("OK"))) {
+        if (statusRes.ok && (statusText.includes("Connected as") || statusText.includes("Rate limit") || statusText.includes("OK") || statusText.includes("slot"))) {
+          const host = new URL(statusUrl).hostname;
           return {
             success: true,
-            message: `ارتباط با سرور Overpass OpenStreetMap برقرار است (${new URL(statusUrl).hostname})`,
+            message: `ارتباط با مفسر Overpass برقرار شد (${host}، تاخیر: ${latency}ms)`,
             latencyMs: latency,
           };
+        } else {
+          errorDetails.push(`${new URL(statusUrl).hostname}: HTTP ${statusRes.status}`);
         }
-      } catch {
-        continue;
+      } catch (err: any) {
+        errorDetails.push(`${new URL(statusUrl).hostname}: ${err.message}`);
       }
     }
 
     return {
       success: false,
-      message: `ارتباط با سرورهای نقشه موقتاً با تاخیر مواجه شد. در صورت فعال بودن VPN، تغییر سرور پیشنهاد می‌شود.`,
+      message: `هیچ‌یک از مفسرهای عمومی Overpass در دسترس نبودند (${errorDetails.join("; ")}). سیستم به طور خودکار از Nominatim (Fastly CDN) به عنوان موتور کاوش زنده استفاده می‌کند.`,
       latencyMs: Date.now() - start,
     };
   }

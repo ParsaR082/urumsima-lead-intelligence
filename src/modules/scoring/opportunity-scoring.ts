@@ -6,7 +6,8 @@
  */
 
 export interface BusinessScoreInput {
-  hasWebsite: boolean;
+  hasWebsite?: boolean | null;
+  websiteStatus?: "WEBSITE_CONFIRMED_EXISTS" | "NO_WEBSITE_FOUND_IN_PROVIDER_DATA" | "UNKNOWN" | string;
   hasPhone: boolean;
   hasEmail: boolean;
   hasAddress: boolean;
@@ -35,82 +36,146 @@ export interface BusinessScoreResult {
 export function calculateBusinessOpportunityScore(input: BusinessScoreInput): BusinessScoreResult {
   const reasons: string[] = [];
 
-  // 1. Service Fit (25% weight)
-  let serviceFit = 70;
-  if (!input.hasWebsite) {
-    serviceFit = 95;
-    reasons.push("فاقد وب‌سایت است؛ بالاترین تناسب با خدمات طراحی و پیاده‌سازی وب‌سایت جدید اوروم‌سیما (+۲۵)");
-  } else if (input.auditScores?.hasBrokenElements) {
-    serviceFit = 90;
-    reasons.push("دارای اشکالات فنی در وب‌سایت فعلی؛ تناسب بالا برای بازطراحی و ارتقای ساختاری (+۲۰)");
+  // Determine explicit website status
+  let isWebsiteConfirmedAbsent = false;
+  let isWebsiteConfirmedPresent = false;
+  let isWebsiteUnknown = false;
+
+  if (input.websiteStatus === "NO_WEBSITE_FOUND_IN_PROVIDER_DATA") {
+    isWebsiteConfirmedAbsent = true;
+  } else if (input.websiteStatus === "WEBSITE_CONFIRMED_EXISTS") {
+    isWebsiteConfirmedPresent = true;
+  } else if (input.websiteStatus === "UNKNOWN") {
+    isWebsiteUnknown = true;
+  } else if (input.hasWebsite === false) {
+    isWebsiteConfirmedAbsent = true;
+  } else if (input.hasWebsite === true) {
+    isWebsiteConfirmedPresent = true;
   } else {
-    serviceFit = 65;
+    // If hasWebsite is null or undefined without explicit confirmation, do not assume absence
+    isWebsiteUnknown = true;
+  }
+
+  // Direct contact channels usable for digital sales outreach
+  const hasPhone = Boolean(input.hasPhone);
+  const hasEmail = Boolean(input.hasEmail);
+  const hasSocial = Boolean(input.hasSocialChannels);
+  const hasDirectContact = hasPhone || hasEmail || hasSocial;
+  // NOTE: Physical address (input.hasAddress) is physical legitimacy, NOT a direct digital outreach channel.
+
+  // 1. Service Fit (25% weight)
+  let serviceFit = 50;
+  if (isWebsiteConfirmedAbsent) {
+    if (hasDirectContact) {
+      serviceFit = 95;
+      reasons.push("فاقد وب‌سایت و دارای کانال ارتباطی مستقیم؛ بالاترین تناسب با خدمات طراحی وب‌سایت جدید (+۲۵)");
+    } else {
+      serviceFit = 25;
+      reasons.push("فاقد وب‌سایت اما به علت نبود راه تماس مستقیم، امکان ارائه خدمات به صورت فعال وجود ندارد");
+    }
+  } else if (isWebsiteConfirmedPresent) {
+    if (input.auditScores?.hasBrokenElements) {
+      serviceFit = 90;
+      reasons.push("دارای اشکالات فنی در وب‌سایت فعلی؛ تناسب بالا برای بازطراحی و ارتقای ساختاری (+۲۰)");
+    } else {
+      serviceFit = 60;
+    }
+  } else {
+    // Unknown website status
+    serviceFit = 50;
+    reasons.push("وضعیت وب‌سایت هنوز نامشخص است؛ نیازمند ممیزی یا استعلام بیشتر برای تعیین تناسب خدمت");
   }
 
   // 2. Website Improvement Opportunity (25% weight)
-  let websiteImprovementOpportunity = 50;
-  let websiteQuality = 80;
+  let websiteImprovementOpportunity = 40;
+  let websiteQuality = 50;
 
-  if (!input.hasWebsite) {
-    websiteImprovementOpportunity = 100;
+  if (isWebsiteConfirmedAbsent) {
     websiteQuality = 0;
-  } else if (input.auditScores) {
-    const perf = input.auditScores.performanceScore ?? 70;
-    const seo = input.auditScores.seoScore ?? 70;
-    const acc = input.auditScores.accessibilityScore ?? 70;
-    const avgScore = Math.round((perf + seo + acc) / 3);
-    websiteQuality = avgScore;
-    websiteImprovementOpportunity = Math.max(10, 100 - avgScore);
-
-    if (avgScore < 60) {
-      reasons.push(`کیفیت پایین وب‌سایت فعلی (امتیاز ${avgScore} از ۱۰۰)؛ فرصت آشکار برای بهینه‌سازی سرعت و سئو`);
+    if (hasDirectContact) {
+      websiteImprovementOpportunity = 100;
+      reasons.push("فرصت ۱۰۰٪ ایجاد وب‌سایت اختصاصی برای کسب‌وکار فاقد سایت");
+    } else {
+      // Without contact, actionable improvement opportunity is heavily reduced
+      websiteImprovementOpportunity = 35;
+      reasons.push("فرصت تئوریک ایجاد وب‌سایت به علت نبود راه ارتباطی قابل پیگیری نیست");
     }
+  } else if (isWebsiteConfirmedPresent) {
+    if (input.auditScores) {
+      const perf = input.auditScores.performanceScore ?? 70;
+      const seo = input.auditScores.seoScore ?? 70;
+      const acc = input.auditScores.accessibilityScore ?? 70;
+      const avgScore = Math.round((perf + seo + acc) / 3);
+      websiteQuality = avgScore;
+      websiteImprovementOpportunity = Math.max(10, 100 - avgScore);
+
+      if (avgScore < 60) {
+        reasons.push(`کیفیت پایین وب‌سایت فعلی (امتیاز ${avgScore} از ۱۰۰)؛ فرصت آشکار برای بهینه‌سازی سرعت و سئو`);
+      }
+    } else {
+      websiteQuality = 75;
+      websiteImprovementOpportunity = 40;
+    }
+  } else {
+    // Unknown website status
+    websiteQuality = 50;
+    websiteImprovementOpportunity = 40;
   }
 
-  // Contactability & Legitimacy Guard:
-  // Missing a website alone must NEVER automatically produce an excellent score if the business is uncontactable.
-  const hasAnyContact = !!(input.hasPhone || input.hasEmail || input.hasSocialChannels);
-  if (!hasAnyContact) {
-    serviceFit = Math.min(serviceFit, 40);
-    websiteImprovementOpportunity = Math.min(websiteImprovementOpportunity, 45);
-    reasons.push("فاقد هرگونه کانال ارتباطی مستقیم (تلفن، ایمیل، یا شبکه‌های اجتماعی)؛ اولویت تماس پایین");
-  }
-
-  // 3. Business Legitimacy & Activity (15% weight)
-  let legitimacy = 40;
+  // 3. Business Legitimacy & Physical Activity (15% weight)
+  let legitimacy = 25;
   if (input.hasAddress) {
-    legitimacy += 30;
+    legitimacy += 35;
     reasons.push("دارای نشانی تجاری و موقعیت فیزیکی ثبت‌شده (+۱۵)");
   }
-  if (input.hasPhone) {
-    legitimacy += 20;
+  if (hasPhone) {
+    legitimacy += 25;
     reasons.push("دارای شماره تماس معتبر کسب‌وکار (+۱۰)");
   }
-  if (input.hasSocialChannels) {
-    legitimacy += 10;
+  if (hasSocial) {
+    legitimacy += 15;
     reasons.push("دارای کانال‌های اجتماعی فعال (اینستاگرام / واتساپ / فیسبوک)");
   }
   legitimacy = Math.min(100, legitimacy);
 
   // 4. Commercial Potential (15% weight)
-  let commercial = 60;
-  if (input.hasSocialChannels && !input.hasWebsite) {
+  let commercial = 40;
+  if (hasSocial && isWebsiteConfirmedAbsent) {
     commercial = 90;
     reasons.push("کسب‌وکار فعال در شبکه‌های اجتماعی بدون سایت اختصاصی؛ پتانسیل تجاری فوق‌العاده برای فروش وب‌سایت");
+  } else if (hasDirectContact) {
+    commercial = 60;
+  } else {
+    commercial = 20; // Uncontactable businesses have negligible near-term commercial value
   }
 
   // 5. Contactability (10% weight)
-  let contactability = 20;
-  if (input.hasPhone) contactability += 40;
-  if (input.hasEmail) contactability += 30;
-  if (input.hasSocialChannels) contactability += 10;
+  let contactability = 0;
+  if (hasPhone) contactability += 45;
+  if (hasEmail) contactability += 35;
+  if (hasSocial) contactability += 20;
   contactability = Math.min(100, contactability);
 
-  // 6. Evidence Confidence & Freshness (10% weight)
-  const confidence = 85;
+  if (!hasDirectContact) {
+    reasons.push("فاقد هرگونه کانال ارتباطی مستقیم (تلفن، ایمیل، شبکه‌های اجتماعی)؛ نشانی فیزیکی به عنوان راه تماس مستقیم منظور نمی‌شود");
+  }
 
-  // Weighted Total Formula
-  const overall = Math.round(
+  // 6. Evidence Confidence & Freshness (10% weight)
+  let confidence = 50;
+  if (isWebsiteConfirmedPresent || isWebsiteConfirmedAbsent) {
+    confidence += 20;
+  }
+  if (input.hasAddress) {
+    confidence += 15;
+  }
+  if (hasDirectContact) {
+    confidence += 15;
+  }
+  confidence = Math.min(100, confidence);
+
+  // Weighted Total Formula (weights sum to exactly 100%)
+  // ServiceFit (25%) + WebsiteImprovement (25%) + Legitimacy (15%) + Commercial (15%) + Contactability (10%) + Confidence (10%)
+  let overall = Math.round(
     serviceFit * 0.25 +
       websiteImprovementOpportunity * 0.25 +
       legitimacy * 0.15 +
@@ -118,6 +183,13 @@ export function calculateBusinessOpportunityScore(input: BusinessScoreInput): Bu
       contactability * 0.1 +
       confidence * 0.1
   );
+
+  // MANDATORY SPECIFICATION RULE:
+  // A business with no website and no usable contact method MUST score strictly below 40.
+  // Physical address alone MUST NOT be treated as a verified direct contact method.
+  if (isWebsiteConfirmedAbsent && !hasDirectContact) {
+    overall = Math.min(overall, 38);
+  }
 
   return {
     opportunityScore: Math.min(100, Math.max(10, overall)),
