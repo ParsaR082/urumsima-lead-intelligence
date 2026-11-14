@@ -49,7 +49,7 @@ async function main() {
 
   console.log("\n--- PART 2: Testing Application Service Fallback on Real Opportunity ---");
   // Find or create a test opportunity in DB
-  let opp = await prisma.opportunity.findFirst({
+  let opp: any = await prisma.opportunity.findFirst({
     where: { type: "BUSINESS_LEAD" },
     include: { businessLead: true },
   });
@@ -66,6 +66,8 @@ async function main() {
         address: "Friedrichstraße 123, 10117 Berlin",
         businessLead: {
           create: {
+            legalName: "Test Bakery Berlin GmbH",
+            normalizedName: "test bakery berlin gmbh",
             officialWebsiteUrl: "https://test-bakery-berlin.de",
             phone: "+49 30 1234567",
             email: "kontakt@test-bakery-berlin.de",
@@ -94,8 +96,8 @@ async function main() {
 
     // Verify DB entry recorded actual model used
     const savedRecord = await prisma.leadAnalysis.findFirst({
-      where: { leadId: opp.id },
-      orderBy: { analyzedAt: "desc" },
+      where: { opportunityId: opp.id },
+      orderBy: { createdAt: "desc" },
     });
     console.log(`  Database Record Model:  "${savedRecord?.model}" (Verified actual model used)`);
     console.log(`  Database Record Status: "${savedRecord?.status}"`);

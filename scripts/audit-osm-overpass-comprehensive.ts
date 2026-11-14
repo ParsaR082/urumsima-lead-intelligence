@@ -171,7 +171,7 @@ async function main() {
         console.log(`    Address:    ${r.address || "N/A"}`);
         console.log(`    Website:    ${r.websiteUrl || "None"}`);
         console.log(`    Coordinates: lat: ${r.latitude}, lon: ${r.longitude}`);
-        console.log(`    Provenance: ${JSON.stringify(r.fieldProvenance)}`);
+        console.log(`    Provenance: ${JSON.stringify(r.provenance || (r as any).fieldProvenance)}`);
       });
     } catch (err: any) {
       console.error(`[FAIL] ${suite.countryName}: ${err.message}`);
