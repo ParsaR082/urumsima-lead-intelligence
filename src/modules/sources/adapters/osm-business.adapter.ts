@@ -67,10 +67,6 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
       const maxRetries = 2;
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-          const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-            queryStr
-          )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
-
           const res = await fetch(nominatimUrl, {
             headers: {
               "User-Agent": COMPLIANT_UA,

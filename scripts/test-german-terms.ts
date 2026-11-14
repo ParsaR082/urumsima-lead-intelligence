@@ -1,3 +1,4 @@
+export {};
 const COMPLIANT_UA = "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urumsima.com)";
 
 async function queryNominatim(q: string) {
@@ -57,3 +58,4 @@ async function main() {
 }
 
 main().catch(console.error);
+
