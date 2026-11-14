@@ -200,20 +200,22 @@ export class OverpassDiscoveryProvider implements BusinessDiscoveryProvider {
         if (collectedResults.size >= limit) break;
 
         let queryLocation = "";
-        if (cityClean && cityClean !== "All" && input.countryName && input.countryName !== "Worldwide") {
-          queryLocation = `${term} in ${cityClean}, ${input.countryName}`;
-        } else if (cityClean && cityClean !== "All") {
-          queryLocation = `${term} in ${cityClean}`;
+        if (cityClean && cityClean !== "All") {
+          queryLocation = `${term} ${cityClean}`;
         } else if (input.countryName && input.countryName !== "Worldwide") {
-          queryLocation = `${term} in ${input.countryName}`;
+          queryLocation = `${term} ${input.countryName}`;
         } else {
           queryLocation = `${term}`;
         }
 
         try {
-          const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+          let nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
             queryLocation
           )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
+
+          if (input.countryCode && input.countryCode !== "GLOBAL") {
+            nominatimUrl += `&countrycodes=${encodeURIComponent(input.countryCode.toLowerCase())}`;
+          }
 
           const res = await fetch(nominatimUrl, {
             headers: {

@@ -25,7 +25,11 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
     const city = options.city && options.city !== "All" ? options.city : "";
 
     // Multi-term category expansion
-    let searchTerms = ["store", "boutique", "hotel", "restaurant", "salon", "company", "agency", "clinic"];
+    let searchTerms = ["store", "boutique", "hotel", "restaurant", "salon", "company", "agency", "clinic", "bakery", "cafe"];
+    if (options.countryCode === "DE") {
+      // Add German high-yield terms for Germany searches
+      searchTerms = ["hotel", "restaurant", "bäckerei", "boutique", "cafe", "geschäft", "salon", "praxis", "agentur"];
+    }
     if (options.industryKey && options.industryKey !== "all_industries") {
       const cleanKey = options.industryKey.replace(/_/g, " ");
       searchTerms = [cleanKey, ...searchTerms.slice(0, 3)];
@@ -35,22 +39,28 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
     }
 
     const results = new Map<string, NormalizedBusinessResult>();
-    const termsToQuery = searchTerms.slice(0, 5);
+    const termsToQuery = searchTerms.slice(0, 6);
     const perTermLimit = Math.max(5, Math.ceil(limit / termsToQuery.length));
-    const requestDelayMs = Number(process.env.OSM_REQUEST_DELAY_MS) || 400;
+    const requestDelayMs = Number(process.env.OSM_REQUEST_DELAY_MS) || 500;
 
     for (const term of termsToQuery) {
       if (results.size >= limit) break;
 
       let queryStr = term;
-      if (city && countryName) {
-        queryStr = `${term} in ${city}, ${countryName}`;
-      } else if (city) {
-        queryStr = `${term} in ${city}`;
+      if (city) {
+        queryStr = `${term} ${city}`;
       } else if (countryName && countryName !== "Worldwide") {
-        queryStr = `${term} in ${countryName}`;
+        queryStr = `${term} ${countryName}`;
       } else {
         queryStr = `${term}`;
+      }
+
+      let nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+        queryStr
+      )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
+
+      if (options.countryCode && options.countryCode !== "GLOBAL") {
+        nominatimUrl += `&countrycodes=${encodeURIComponent(options.countryCode.toLowerCase())}`;
       }
 
       // Retry loop with exponential backoff
