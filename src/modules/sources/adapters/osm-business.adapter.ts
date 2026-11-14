@@ -1,6 +1,7 @@
 import { BusinessProviderAdapter } from "./base";
 import { ProviderSearchOptions, NormalizedBusinessResult, SourceHealthCheckResult } from "../types";
 import { testSourceConnection } from "../health";
+import { validateGermanGeography, GeographicValidationResult } from "../../geo/germany-boundary";
 import logger from "@/lib/logger";
 
 const COMPLIANT_UA =
@@ -146,14 +147,23 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
       }
     }
 
-    // 2. Specific Germany Boundary Check (lat: 47.0 - 55.2, lon: 5.8 - 15.2)
+    // 2. Authoritative Germany Boundary Polygon & Sanity Check
     if (options.countryCode === "DE" || countryCode === "DE") {
-      if (place.lat && place.lon) {
-        const lat = parseFloat(place.lat);
-        const lon = parseFloat(place.lon);
-        if (lat < 47.0 || lat > 55.2 || lon < 5.8 || lon > 15.2) {
-          return false;
-        }
+      const geoCheck = validateGermanGeography({
+        lat: place.lat,
+        lon: place.lon,
+        countryCode: addr.country_code,
+        countryName: addr.country,
+        city: addr.city || addr.town || addr.municipality,
+        address: place.display_name,
+        postalCode: addr.postcode,
+      });
+
+      if (!geoCheck.isValid) {
+        logger.debug(
+          `[BIZ-F01] Dropped place failing authoritative German boundary validation: "${place.name || place.display_name}" (${geoCheck.evidence})`
+        );
+        return false;
       }
     }
 
@@ -225,6 +235,15 @@ export class OsmBusinessAdapter implements BusinessProviderAdapter {
         osm_type: place.osm_type,
         category: place.class,
         type: place.type,
+        geographicValidation: validateGermanGeography({
+          lat: place.lat,
+          lon: place.lon,
+          countryCode: addr.country_code,
+          countryName: addr.country,
+          city: cityName,
+          address: fullAddress,
+          postalCode: addr.postcode,
+        }),
       },
     };
   }

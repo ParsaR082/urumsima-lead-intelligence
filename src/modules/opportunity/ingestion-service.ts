@@ -145,6 +145,9 @@ export async function ingestBusinessLead(
     city: item.city,
     title: item.name,
     address: item.address,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    postalCode: item.address ? item.address.match(/\b\d{5}\b/)?.[0] || null : null,
     businessLead: {
       phone: item.phone,
       email: item.email,

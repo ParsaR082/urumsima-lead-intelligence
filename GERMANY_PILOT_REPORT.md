@@ -9,6 +9,7 @@
 **Companion Quality Audit:** [GERMANY_DATA_QUALITY_AUDIT.md](file:///d:/Projects/lead/GERMANY_DATA_QUALITY_AUDIT.md)  
 **Companion Compliance Specification:** [GERMANY_OUTREACH_COMPLIANCE.md](file:///d:/Projects/lead/GERMANY_OUTREACH_COMPLIANCE.md)  
 **Companion CRM Eligibility Audit:** [GERMANY_CRM_ELIGIBILITY_AUDIT.md](file:///d:/Projects/lead/GERMANY_CRM_ELIGIBILITY_AUDIT.md)  
+**Companion Final Compliance & Boundary Audit:** [GERMANY_FINAL_COMPLIANCE_AUDIT.md](file:///d:/Projects/lead/GERMANY_FINAL_COMPLIANCE_AUDIT.md)  
 
 ---
 
@@ -48,13 +49,13 @@ The database counts are 100% reconciled and verified across PostgreSQL tables:
 | **Calibrated High Priority ($\ge 70$)** | **4** (11.4%) | Prime actionable commercial SMB prospects (`Müller Café`, `Griechische Bäckerei`, `Boutique kokko`, `Pasinger Blumen`) |
 
 ### Outreach Compliance Breakdown (Germany Pilot — 35 Records)
-*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f). This is an operational compliance engine, not legal advice.*
+*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f), GDPR Art. 21. This is an operational compliance engine, not legal advice.*
 
 | Channel | `ELIGIBLE` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NOT_ELIGIBLE` | `UNKNOWN` | Statutory Rationale & Safeguard |
 |---|:---:|:---:|:---:|:---:|:---:|---|
-| **Email Advertising** | **0** | **7** | 0 | 8 | 20 | **UWG §7(2)(2):** Cold B2B email requires prior explicit opt-in. Never automated. |
-| **B2B Telephone** | **0** | 0 | **10** | 8 | 17 | **UWG §7(2)(1):** Presumed consent requires recipient-specific factual need. Never auto-dialed. |
-| **Addressed Postal Mail**| **27** | 0 | 0 | 8 | 0 | **GDPR Art. 6(1)(f) / UWG §7(1):** Direct mail allowed for legitimate German business addresses. |
+| **Email Advertising** | **0** | **7** | 0 | **28** | 0 | **UWG §7(2)(2):** Cold B2B email requires prior explicit opt-in. Never automated. |
+| **B2B Telephone** | **0** | 0 | **11** | **24** | 0 | **UWG §7(2)(1):** Presumed consent requires recipient-specific factual need & approval gate. |
+| **Addressed Postal Mail**| **0** | 0 | **27** | **8** | 0 | **GDPR Art. 6(1)(f) / UWG §7(1):** Requires recipient-type evaluation, LIA, and Robinson list check. |
 | **Excluded / Rejected** | 0 | 0 | 0 | **8** | 0 | **Out-of-country / Invalid:** Marked `ARCHIVED`, priority `LOW`, excluded from CRM. |
 
 ---

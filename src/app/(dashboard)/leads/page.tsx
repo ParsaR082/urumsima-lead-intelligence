@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -54,11 +54,7 @@ export default function LeadsPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchLeads();
-  }, [page, country, status, hasWebsite]);
-
-  async function fetchLeads(searchQuery = search) {
+  const fetchLeads = useCallback(async (searchQuery = search) => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -80,7 +76,11 @@ export default function LeadsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [page, country, status, hasWebsite, search]);
+
+  useEffect(() => {
+    fetchLeads();
+  }, [fetchLeads]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();

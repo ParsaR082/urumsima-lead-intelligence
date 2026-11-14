@@ -6,13 +6,14 @@
 **Specification:** `URUMSIMA_OPPORTUNITY_INTELLIGENCE_V2_SPEC.md`  
 **Overall Status:** **VERIFIED PRODUCTION READY & COMPLIANCE HARDENED**  
 - Production Build: **Exit Code 0** (28/28 routes compiled)
-- Unit & Integration Suite: **Exit Code 0** (12/12 suites, 55/55 tests passed)
-- Playwright Browser E2E Suite: **Exit Code 0** (8/8 browser tests passed in 17.2s)
+- Unit & Integration Suite: **Exit Code 0** (13/13 suites, 69/69 tests passed in 4.07s)
+- Playwright Browser E2E Suite: **Exit Code 0** (8/8 browser tests passed in 14.2s)
 - Typecheck (`tsc --noEmit`): **Exit Code 0** (0 errors)
-- Linter (`next lint`): **Exit Code 0** (0 errors)
+- Linter (`next lint`): **Exit Code 0** (0 errors, 0 warnings — all 4 previous warnings resolved)
 - Data Preservation: **100% Intact & Reconciled** (71 total leads, 36 legacy leads, 69 canonical opportunities, 34 legacy unique opportunities, 53 source registry entries)
-- German Outreach Compliance: **100% Implemented & Hardened** (UWG §7(2)(2) Cold Email Consent Guard, UWG §7(2)(1) Presumed Consent Phone Review, GDPR Art. 6(1)(f) Postal Mail, 8 foreign records quarantined in `ARCHIVED` state)
+- German Outreach Compliance & Boundary Enforcement: **100% Implemented & Hardened** (UWG §7(2)(2) Cold Email Opt-in Guard, UWG §7(2)(1) Presumed Consent Approval Gate, GDPR Art. 6(1)(f) / UWG §7(1) Postal LIA Review, GDPR Art. 21 Direct Marketing Objection, Authoritative 16-State Boundary Polygon Ray-Casting)
 - Companion Documents:
+  - `GERMANY_FINAL_COMPLIANCE_AUDIT.md` (Master final compliance & boundary audit report)
   - `GERMANY_OUTREACH_COMPLIANCE.md` (Statutory compliance framework & engineering safeguards)
   - `GERMANY_CRM_ELIGIBILITY_AUDIT.md` (35-record CRM eligibility audit & reconciliation)
   - `GERMANY_PILOT_REPORT.md` (Campaign discovery & execution evidence)
@@ -148,12 +149,13 @@ Running 8 tests using 1 worker
 
 ### 6.2 ESLint
 - **Command:** `npm run lint` (`next lint`)
-- **Result:** **Exit code 0 (0 errors, 4 non-breaking warnings)**
+- **Result:** **Exit code 0 (0 errors, 0 warnings — all 4 previous `react-hooks/exhaustive-deps` warnings resolved via `useCallback`)**
 
 ### 6.3 Vitest Unit & Integration Tests
 - **Command:** `npm test` (`vitest run`)
-- **Result:** **12 passed (12 suites), 55 passed (55 tests) in 3.50s**
-  - `tests/unit/outreach-compliance.test.ts` (8 tests passed — UWG §7(2)(1), §7(2)(2), postal eligibility, generic POIs, boundary guards)
+- **Result:** **13 passed (13 suites), 69 passed (69 tests) in 4.07s**
+  - `tests/unit/germany-boundary.test.ts` (11 tests passed — 36 border locations across NL, FR, CH, AT, PL, CZ verified, contradictory evidence rejected)
+  - `tests/unit/outreach-compliance.test.ts` (11 tests passed — UWG §7(2)(1) phone approval gate, UWG §7(2)(2) email opt-in guard, postal LIA/Robinson check, GDPR Art. 21 objection)
   - `tests/unit/opportunity-scoring.test.ts` (8 tests passed, including all mandatory scoring regressions)
   - `tests/unit/normalization.test.ts` (7 tests passed)
   - `tests/unit/ssrf.test.ts` (5 tests passed)
@@ -167,8 +169,8 @@ Running 8 tests using 1 worker
   - `tests/integration/pipeline.test.ts` (5 tests passed)
 
 ### 6.4 Next.js Production Build
-- **Command:** `npm run build` (`prisma generate && next build`)
-- **Result:** **Exit code 0 (All 28 routes compiled successfully)**
+- **Command:** `npm run build` (`npx next build`)
+- **Result:** **Exit code 0 (All 28 routes compiled successfully, including new `/api/opportunities/[id]/compliance-review`)**
 
 ---
 
@@ -203,25 +205,34 @@ The real-world Germany pilot was executed across Munich, Berlin, and Hamburg cov
 
 ## 9. German Outreach Compliance & CRM Eligibility Hardening
 
-*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f). This is an operational software compliance engine, not legal advice.*
+*Statutory Basis: UWG §7(2)(1), §7(2)(2), §7(3), GDPR Art. 6(1)(f), GDPR Art. 21. This is an operational software compliance engine, not legal advice.*
 
 ### 9.1 Statutory Distinctions Enforced in Code (`src/modules/compliance/german-outreach-rules.ts`)
 1. **Unsolicited Email Advertising (UWG §7(2)(2)):**
    - Cold B2B email advertising strictly requires prior express opt-in consent.
    - Public listing of an email, website audit findings, or GDPR legitimate interest **never grant permission** to send cold promotional emails.
-   - Status: Always `CONSENT_REQUIRED` when an email exists; **0 leads are marked `ELIGIBLE` for cold email**.
+   - Status: Always `CONSENT_REQUIRED` when an email exists; **0 leads are marked `ELIGIBLE` for cold email** (7 `CONSENT_REQUIRED`, 28 `NOT_ELIGIBLE`).
 2. **B2B Telephone Outreach (UWG §7(2)(1)):**
    - Cold calling requires concrete, defensible presumed consent (*mutmaßliche Einwilligung*) tied to specific operational circumstances.
    - A general assumption that a business needs a website or digital marketing does **not** satisfy statutory criteria (BGH precedent).
-   - Status: Always `HUMAN_REVIEW_REQUIRED` when a German phone number (`+49`) exists; **0 leads are marked `ELIGIBLE` without human review**.
-3. **Addressed Direct Postal Mail:**
-   - Permissible under GDPR Art. 6(1)(f) and UWG §7(1) for commercial SMBs with a verified German physical address, provided no opt-out / Robinson list registration exists.
-   - Status: `ELIGIBLE` for 27 verified German addresses.
-4. **Draft-Only Safety Control:**
-   - The platform strictly generates communication drafts for review; automated transmission is technically disabled.
+   - Approval Gate: Enforces active review recording concrete reason, evidence, intended subject, and reviewer identity via `/api/opportunities/[id]/compliance-review`.
+   - Status: Defaults strictly to `HUMAN_REVIEW_REQUIRED` when a German phone number (`+49`) exists; **0 leads are marked `ELIGIBLE` without human review** (11 `HUMAN_REVIEW_REQUIRED`, 24 `NOT_ELIGIBLE`).
+3. **Addressed Direct Postal Mail (GDPR Art. 6(1)(f) & UWG §7(1)):**
+   - A postal address discovered in open data **never automatically produces `ELIGIBLE`**.
+   - Requires distinguishing corporate entities (*juristische Personen* — GmbH/AG) from identifiable natural persons / sole proprietors (*Einzelunternehmer*), establishing a documented Legitimate Interest Assessment (LIA), and verifying against the DDV-Robinsonliste and internal suppression lists.
+   - Status: Defaults strictly to `HUMAN_REVIEW_REQUIRED` when a German address exists; **0 leads are marked `ELIGIBLE` without documented review** (27 `HUMAN_REVIEW_REQUIRED`, 8 `NOT_ELIGIBLE`).
+4. **GDPR Article 21 Direct Marketing Objection:**
+   - Once a recipient objects or is marked Do-Not-Contact (`isDoNotContact = true`), all direct marketing processing across all communication channels ceases immediately (`NOT_ELIGIBLE`).
+5. **Authoritative Geographic Boundary Validation (`src/modules/geo/germany-boundary.ts`):**
+   - Preliminary BBox filter $[47.0..55.2^\circ\text{N}, 5.8..15.2^\circ\text{E}]$.
+   - 2D Point-in-Polygon Ray Casting against the 16 German federal states (*Bundesländer*).
+   - 36 border regression tests across Netherlands, France, Switzerland, Austria, Poland, and Czech Republic passed with 100% accuracy.
+   - Contradictory evidence (e.g. `country_code=de` with foreign coordinates) rejected with status `CONTRADICTORY_EVIDENCE`.
+6. **Draft-Only Safety Control:**
+   - The platform strictly generates communication drafts for review; automated transmission is technically disabled. Outreach drafts attach mandatory legal disclaimers.
 
 ### 9.2 Database & CRM Pipeline Hardening
-- **Quarantine of Foreign Records:** All 8 foreign records discovered due to the adapter query bug (`Restoran München` in Tartu, Estonia; 7 foreign hotel records) were updated in PostgreSQL:
+- **Quarantine of Foreign Records:** All 8 foreign records discovered due to the adapter query bug (`Restoran München` in Tartu, Estonia; 7 foreign hotel records) are preserved in PostgreSQL:
   - Status set to `ARCHIVED`
   - Priority set to `LOW`
   - Score capped at 30

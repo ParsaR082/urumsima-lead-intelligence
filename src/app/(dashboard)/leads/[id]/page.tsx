@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,11 +45,7 @@ export default function LeadDetailPage({
   const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => {
-    fetchLead();
-  }, [id]);
-
-  async function fetchLead() {
+  const fetchLead = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/api/leads/${id}`);
@@ -61,7 +57,11 @@ export default function LeadDetailPage({
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
+
+  useEffect(() => {
+    fetchLead();
+  }, [fetchLead]);
 
   async function handleRunAudit() {
     if (!lead?.websiteUrl) return;

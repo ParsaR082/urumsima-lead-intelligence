@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -48,11 +48,7 @@ export default function OpportunityDetailPage({
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchOpportunity();
-  }, [id]);
-
-  async function fetchOpportunity() {
+  const fetchOpportunity = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -65,7 +61,11 @@ export default function OpportunityDetailPage({
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
+
+  useEffect(() => {
+    fetchOpportunity();
+  }, [fetchOpportunity]);
 
   async function handleStatusChange(newStatus: string) {
     setUpdatingStatus(true);

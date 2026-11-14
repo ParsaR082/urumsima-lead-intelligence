@@ -63,12 +63,63 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
 
+    const currentOpp = await prisma.opportunity.findUnique({
+      where: { id },
+      select: { id: true, tags: true, status: true, isDoNotContact: true },
+    });
+
+    if (!currentOpp) {
+      return NextResponse.json({ error: "فرصت مورد نظر یافت نشد." }, { status: 404 });
+    }
+
     const { status, priority, isDoNotContact, businessLeadUpdate, projectListingUpdate } = body;
+
+    const currentTags = Array.isArray(currentOpp.tags) ? (currentOpp.tags as string[]) : [];
+    const isExcluded = currentTags.includes("EXCLUDE_FROM_GERMAN_SALES");
+
+    // Guard 1: Archived foreign records cannot re-enter active German sales workflows
+    if (isExcluded && status && status !== "ARCHIVED") {
+      return NextResponse.json(
+        {
+          error:
+            "این رکورد به دلیل قرار گرفتن خارج از قلمرو جغرافیایی آلمان قرنطینه و رد شده است و امکان فعال‌سازی مجدد آن در پایپ‌لاین فروش آلمان وجود ندارد.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Guard 2: Do-not-contact / suppressed records cannot be promoted through priority
+    if ((currentOpp.isDoNotContact || isDoNotContact === true) && priority && priority !== "LOW") {
+      return NextResponse.json(
+        {
+          error:
+            "پرونده‌های موجود در لیست عدم تماس (Do Not Contact) یا اعتراض GDPR Art. 21 نمی‌توانند اولویت بالا دریافت کنند.",
+        },
+        { status: 400 }
+      );
+    }
 
     const data: any = {};
     if (status) data.status = status;
     if (priority) data.priority = priority;
-    if (typeof isDoNotContact === "boolean") data.isDoNotContact = isDoNotContact;
+    if (typeof isDoNotContact === "boolean") {
+      data.isDoNotContact = isDoNotContact;
+      if (isDoNotContact) {
+        data.status = "DO_NOT_CONTACT";
+        data.priority = "LOW";
+        // Suppress all channels in tags under GDPR Art. 21
+        const cleanTags = currentTags.filter(
+          (t) => !t.startsWith("ELIGIBILITY:")
+        );
+        cleanTags.push(
+          "ELIGIBILITY:EMAIL:NOT_ELIGIBLE",
+          "ELIGIBILITY:PHONE:NOT_ELIGIBLE",
+          "ELIGIBILITY:POSTAL:NOT_ELIGIBLE",
+          "LEGAL_BASIS:GDPR_ART_21_DIRECT_MARKETING_OBJECTION"
+        );
+        data.tags = cleanTags;
+      }
+    }
 
     const updated = await prisma.opportunity.update({
       where: { id },

@@ -95,26 +95,51 @@ The caller must prove that:
 
 *Supreme Court Precedent (BGH GRUR 2001, 1181; BGH GRUR 2007, 607):* Cold calls offering general business services (such as website design, directory entries, or general advertising) do not satisfy presumed consent because almost every company could theoretically benefit from them.
 
-#### Software Enforcement in UrumSima V2:
+#### Software Enforcement & Approval Gate in UrumSima V2:
 - An OpenStreetMap telephone number alone **NEVER** changes telephone eligibility to `ELIGIBLE`.
-- For all discovered German business leads with valid telephone numbers (`+49` prefix), telephone outreach eligibility is set to:
+- For all discovered German business leads with valid telephone numbers (`+49` prefix), telephone outreach eligibility defaults strictly to:
   - **`HUMAN_REVIEW_REQUIRED`**.
-- A human sales representative must inspect the opportunity, document concrete objective evidence establishing presumed consent (e.g. an existing inquiry, an active tender, or a specific broken critical system), and record their review decision before placing a call.
+- **Active Approval Gate (`POST /api/opportunities/[id]/compliance-review`):**
+  To convert a record to `ELIGIBLE`, a human reviewer must formally document:
+  1. *Concrete Reason:* Minimum 15 characters documenting recipient-specific operational necessity. Generic claims ("needs website", "found in OSM", "could use SEO") are programmatically rejected with HTTP 400.
+  2. *Presumed Consent Evidence:* Minimum 15 characters documenting factual verification.
+  3. *Intended Subject:* Minimum 5 characters specifying the exact call agenda.
+  4. *Reviewer Identity & Timestamp:* Recorded in PostgreSQL `Activity` audit logs.
+  Merely opening a detail page never converts a record to `ELIGIBLE`.
 
 ---
 
-### 2.3 Addressed Postal Direct Mail (UWG §7(1))
+### 2.3 Addressed Postal Direct Mail (UWG §7(1) & GDPR Art. 6(1)(f))
 
 #### The Statutory Rule:
-Addressed physical postal mail (*Briefwerbung*) to business recipients is generally permissible under German law without prior explicit consent, provided:
-1. The business has not expressed a contrary intention (e.g., objection, Robinson list, or explicit "Keine Werbung" notice);
-2. The sender's identity and commercial nature are clearly disclosed; and
-3. The mailing does not constitute aggressive or deceptive commercial practice.
+Addressed physical postal mail (*Briefwerbung*) is not subject to the prior-opt-in requirement of UWG §7(2)(2). However, when the recipient's identity constitutes personal data under GDPR, direct mail is strictly subject to European data protection law.
+
+#### Why a Postal Address Alone Never Equals `ELIGIBLE`:
+A physical address discovered in open cartographic data (e.g. OpenStreetMap) does not establish:
+1. Whether the recipient is a legal corporate entity or an identifiable natural person;
+2. Whether an applicable lawful basis (Legitimate Interest Assessment) has been established; or
+3. Whether the recipient has registered an objection on the DDV-Robinsonliste or internal suppression lists.
+
+#### Corporate Entity vs Sole Proprietor Distinction:
+- **Corporate Entities (*Juristische Personen* — GmbH, AG, UG, eG):** Trade names do not constitute personal data under GDPR Art. 4(1). Direct mail is permissible under UWG §7(1) provided the entity has not opted out.
+- **Sole Proprietors & Natural Persons (*Einzelunternehmer, GbR, Freiberufler*):** The business name identifies a natural person. Data processing is governed by GDPR Art. 6(1)(f), requiring a documented Legitimate Interest Assessment (LIA) demonstrating that:
+  - The sender has a legitimate commercial purpose (Recital 47);
+  - The mailing is reasonably expected by the recipient in connection with their commercial activity; and
+  - The recipient's fundamental privacy rights do not override the marketing interest.
+
+#### Robinson List, Suppression & GDPR Article 21:
+- Direct mail must respect suppression registries (DDV-Robinsonliste) and internal opt-out lists.
+- **GDPR Art. 21(2) & 21(3):** Once a data subject objects to processing for direct marketing, their personal data **must immediately cease to be processed for such purposes**. Setting `isDoNotContact = true` halts all direct marketing processing across all channels (`NOT_ELIGIBLE`).
 
 #### Software Enforcement in UrumSima V2:
-- For leads with a verified, structured German street address and postal code, postal eligibility is set to:
-  - **`ELIGIBLE`** (or `HUMAN_REVIEW_REQUIRED` if address details are incomplete).
-- Direct mail represents the most compliant initial outreach channel for German B2B client acquisition.
+- An address discovered in open data **NEVER automatically produces `ELIGIBLE`**.
+- Default eligibility for all German address records is strictly **`HUMAN_REVIEW_REQUIRED`**.
+- Transition to **`ELIGIBLE`** requires a documented postal compliance review recording:
+  - Verified address source (e.g. *Handelsregister*, company *Impressum*);
+  - Recipient type (`CORPORATE_ENTITY` vs `SOLE_PROPRIETOR`);
+  - Lawful basis documented;
+  - Robinson list clearance confirmed (`objectionsChecked: true`, `hasActiveObjection: false`);
+  - Reviewer identity and timestamp.
 
 ---
 
@@ -132,6 +157,25 @@ Provided that:
 #### Software Enforcement in UrumSima V2:
 - Manual research is always set to **`ELIGIBLE`** for team members.
 - If a data subject requests Do-Not-Contact, `isDoNotContact` is set to `true`, instantly suppressing all outreach across all channels.
+
+---
+
+### 2.5 Authoritative Geographic Boundary Validation
+
+#### The Legal & Cartographic Requirement:
+Cross-border false positives undermine compliance: an outreach action intended for Germany that targets a recipient in another jurisdiction risks breaching local electronic communications legislation. Simple rectangular coordinate boxes are inadequate near complex frontiers.
+
+#### Multi-Tier Boundary Engine in UrumSima V2:
+1. **Tier 1 — Preliminary Bounding Box Filter ($O(1)$):**  
+   Fast rejection of points outside $[47.0..55.2^\circ\text{N}, 5.8..15.2^\circ\text{E}]$.
+2. **Tier 2 — Point-in-Polygon Ray Casting ($O(N)$):**  
+   Evaluates geographic coordinates against authoritative polygon rings of the 16 German federal states (*Bundesländer*).
+3. **Tier 3 — Contradictory Evidence Rejection:**  
+   If a record reports `country_code=de` but its coordinates fall outside Germany, it is rejected with status `CONTRADICTORY_EVIDENCE`.
+4. **Tier 4 — City-Name Matching Prohibition:**  
+   A city name alone is never accepted as proof of country membership.
+5. **Border Regression Verification:**  
+   Tested and verified across 36 border pairs spanning the Netherlands, France, Switzerland, Austria, Poland, and Czech Republic with 100% precision.
 
 ---
 

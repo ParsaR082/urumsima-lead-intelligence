@@ -31,8 +31,13 @@ export async function createOpportunityOutreachDraft(options: {
     throw new Error("Opportunity not found");
   }
 
-  if (opp.isDoNotContact) {
-    throw new Error("SUPPRESSION_BLOCKED: این پرونده در لیست عدم تماس (Do Not Contact) قرار دارد و تولید پیام برای آن مجاز نیست.");
+  if (opp.isDoNotContact || opp.status === "DO_NOT_CONTACT") {
+    throw new Error("SUPPRESSION_BLOCKED: این پرونده در لیست عدم تماس (Do Not Contact) یا اعتراض GDPR Art. 21 قرار دارد و تولید پیام برای آن مجاز نیست.");
+  }
+
+  const oppTags = Array.isArray(opp.tags) ? (opp.tags as string[]) : [];
+  if (opp.status === "ARCHIVED" || oppTags.includes("EXCLUDE_FROM_GERMAN_SALES")) {
+    throw new Error("SALES_EXCLUDED_BLOCKED: این پرونده به دلیل عدم تطابق جغرافیایی یا کیفی در وضعیت آرشیو قرار دارد و تولید پیام بازاریابی برای آن مسدود است.");
   }
 
   const isProject = opp.type === "PROJECT_LISTING" || opp.type === "PROCUREMENT_NOTICE";
@@ -171,6 +176,8 @@ UrumSima Business Development Team`;
       body,
       status: "DRAFT",
       generatedBy: "TEMPLATE",
+      responseNotes:
+        "LEGAL NOTICE: DRAFT ONLY under German UWG §7 and GDPR Art. 21. Does not constitute legal authorization to transmit. Direct commercial sending strictly requires documented prior consent or human review approval.",
     },
   });
 

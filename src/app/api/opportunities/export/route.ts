@@ -108,9 +108,9 @@ export async function GET(request: Request) {
 
       const tagsArray = Array.isArray(opp.tags) ? (opp.tags as string[]) : [];
       const qualityTag = tagsArray.find((t) => typeof t === "string" && t.startsWith("QUALITY:"))?.split(":")[1] || "VERIFIED";
-      const emailElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:EMAIL:"))?.split(":")[2] || "CONSENT_REQUIRED";
-      const phoneElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:PHONE:"))?.split(":")[2] || "HUMAN_REVIEW_REQUIRED";
-      const postalElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:POSTAL:"))?.split(":")[2] || "UNKNOWN";
+      const emailElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:EMAIL:"))?.split(":")[2] || (bLead?.email ? "CONSENT_REQUIRED" : "NOT_ELIGIBLE");
+      const phoneElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:PHONE:"))?.split(":")[2] || (bLead?.phone ? "HUMAN_REVIEW_REQUIRED" : "NOT_ELIGIBLE");
+      const postalElig = tagsArray.find((t) => typeof t === "string" && t.startsWith("ELIGIBILITY:POSTAL:"))?.split(":")[2] || (opp.address ? "HUMAN_REVIEW_REQUIRED" : "NOT_ELIGIBLE");
 
       const row = [
         opp.id,

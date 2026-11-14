@@ -48,6 +48,9 @@ async function hardenPilotRecords() {
       city: opp.city,
       title: opp.title,
       address: opp.address,
+      latitude: opp.latitude,
+      longitude: opp.longitude,
+      postalCode: opp.address ? opp.address.match(/\b\d{5}\b/)?.[0] || null : null,
       businessLead: {
         phone: b.phone,
         email: b.email,
@@ -91,6 +94,8 @@ async function hardenPilotRecords() {
       `ELIGIBILITY:POSTAL:${compliance.decisions.postal.state}`,
       `RULE:EMAIL:${compliance.decisions.email.applicableLegalRule}`,
       `RULE:PHONE:${compliance.decisions.telephone.applicableLegalRule}`,
+      `RULE:POSTAL:${compliance.decisions.postal.applicableLegalRule}`,
+      `GEO_VALIDATION:${compliance.geoValidation.status}`,
     ];
 
     if (compliance.qualityState === "REJECTED") {
@@ -134,3 +139,4 @@ hardenPilotRecords().then(() => process.exit(0)).catch((err) => {
   console.error(err);
   process.exit(1);
 });
+

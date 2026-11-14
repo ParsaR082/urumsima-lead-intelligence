@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Database,
   Search,
@@ -27,11 +27,7 @@ export default function SourcesPage() {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, any>>({});
 
-  useEffect(() => {
-    fetchSources();
-  }, [domainFilter]);
-
-  async function fetchSources() {
+  const fetchSources = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -45,7 +41,11 @@ export default function SourcesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [domainFilter]);
+
+  useEffect(() => {
+    fetchSources();
+  }, [fetchSources]);
 
   async function testSource(id: string) {
     setTestingId(id);

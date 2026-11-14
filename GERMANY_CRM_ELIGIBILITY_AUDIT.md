@@ -46,41 +46,41 @@ The following table reflects the actual, hardened state of all 35 records inside
 
 | # | Opportunity ID | Business Title | City, Country | Quality State | Email Outreach | Telephone Outreach | Postal Mail | CRM Status | Priority | Calibrated Score |
 |---|---|---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | `cmwga6woq00014yffd7agar19` | **Hotel Vier Jahreszeiten Kempinski München** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `HIGH_PRIORITY` | `MEDIUM` | **65 / 100** |
-| 2 | `cmwga6wqi000q4yffw3nipsd4` | **ACHAT Premium Hotel München-Süd** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `HIGH_PRIORITY` | `MEDIUM` | **62 / 100** |
-| 3 | `cmwga6wr3001f4yffr752fg74` | **elaya hotel munich schwabing** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `HIGH_PRIORITY` | `MEDIUM` | **62 / 100** |
-| 4 | `cmwga6wrp00244yffd53pxl80` | **Hotel Mercure München Altstadt** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **51 / 100** |
-| 5 | `cmwga6ws9002t4yffb33t62qu` | **H2 Hotel München Olympiapark** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **45 / 100** |
+| 1 | `cmwga6woq00014yffd7agar19` | **Hotel Vier Jahreszeiten Kempinski München** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `MEDIUM` | **45 / 100** |
+| 2 | `cmwga6wqi000q4yffw3nipsd4` | **ACHAT Premium Hotel München-Süd** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `MEDIUM` | **45 / 100** |
+| 3 | `cmwga6wr3001f4yffr752fg74` | **elaya hotel munich schwabing** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `MEDIUM` | **45 / 100** |
+| 4 | `cmwga6wrp00244yffd53pxl80` | **Hotel Mercure München Altstadt** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **45 / 100** |
+| 5 | `cmwga6ws9002t4yffb33t62qu` | **H2 Hotel München Olympiapark** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **45 / 100** |
 | 6 | `cmwga6wst003g4yffgdpsjk5x` | **Restoran München** | Tartu linn, EE | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
-| 7 | `cmwga6wte00434yffhazfccv6` | **Backerei** | München, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 8 | `cmwga6wtt004o4yffyqmjulnb` | **Müller Café & Bäckerei** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `HIGH_PRIORITY` | `HIGH` | **85 / 100** |
-| 9 | `cmwga6wud005b4yff1xko25bs` | **Griechische Bäckerei-Konditorei Palios** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `HIGH_PRIORITY` | `HIGH` | **85 / 100** |
-| 10 | `cmwga6wut005y4yff1ks78vtt` | **Michi's Bäckerei & Café** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
-| 11 | `cmwga7bkj00734yff8egouu4p` | **Leonardo Hotel & Residenz München** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **45 / 100** |
-| 12 | `cmwga7bl1007s4yffwn93vo7z` | **Leonardo Hotel München City Center** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **46 / 100** |
-| 13 | `cmwga7ble008d4yffaz51atg0` | **Boutique kokko** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `HIGH_PRIORITY` | `HIGH` | **86 / 100** |
-| 14 | `cmwga7blu00904yffbemazbi4` | **Pasinger Blumen-Boutique** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **65 / 100** |
-| 15 | `cmwga7bm9009p4yffd8y8jsml` | **Nail Boutique** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
-| 16 | `cmwga7h7m00as4yff6ii1jqrc` | **Bäckerei Ziegler** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **61 / 100** |
-| 17 | `cmwga7q6100bp4yffq9h0vayv` | **Hotel Berlin, Berlin** | Berlin, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `ELIGIBLE` | `NEW` | `MEDIUM` | **69 / 100** |
-| 18 | `cmwga7q6m00cg4yffjwnvhg8h` | **Hotel Berlin** (Taxi POI) | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
+| 7 | `cmwga6wte00434yffhazfccv6` | **Backerei** | München, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 8 | `cmwga6wtt004o4yffyqmjulnb` | **Müller Café & Bäckerei** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `HIGH` | **85 / 100** |
+| 9 | `cmwga6wud005b4yff1xko25bs` | **Griechische Bäckerei-Konditorei Palios** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `HIGH` | **85 / 100** |
+| 10 | `cmwga6wut005y4yff1ks78vtt` | **Michi's Bäckerei & Café** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
+| 11 | `cmwga7bkj00734yff8egouu4p` | **Leonardo Hotel & Residenz München** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **45 / 100** |
+| 12 | `cmwga7bl1007s4yffwn93vo7z` | **Leonardo Hotel München City Center** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **46 / 100** |
+| 13 | `cmwga7ble008d4yffaz51atg0` | **Boutique kokko** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `HIGH_PRIORITY` | `HIGH` | **86 / 100** |
+| 14 | `cmwga7blu00904yffbemazbi4` | **Pasinger Blumen-Boutique** | München, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **65 / 100** |
+| 15 | `cmwga7bm9009p4yffd8y8jsml` | **Nail Boutique** | München, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
+| 16 | `cmwga7h7m00as4yff6ii1jqrc` | **Bäckerei Ziegler** | München, DE | `VERIFIED` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **61 / 100** |
+| 17 | `cmwga7q6100bp4yffq9h0vayv` | **Hotel Berlin, Berlin** | Berlin, DE | `VERIFIED` | `CONSENT_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `MEDIUM` | **69 / 100** |
+| 18 | `cmwga7q6m00cg4yffjwnvhg8h` | **Hotel Berlin** (Taxi POI) | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
 | 19 | `cmwga7q7100d14yffierygsg8` | **Hotel Berlin** | İstanbul, TR | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
 | 20 | `cmwga7q7g00dm4yffmdos4hl1` | **Hotel Berlin** | Leipzig, DE | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
 | 21 | `cmwga7q7u00e94yffle02myn3` | **Hotel Berlin** | San José, CR | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
 | 22 | `cmwga7q8900eu4yffdaucx74i` | **Restaurant Berlin** | Lipjan, XK | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
-| 23 | `cmwga7q8o00ff4yfftn5naw3t` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 24 | `cmwga7q9200g04yffngxby8w3` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 25 | `cmwga7q9i00gl4yff9j3gng5e` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 26 | `cmwga7q9w00h64yffueku46g2` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 27 | `cmwga89vr00ib4yfftj7wn7qi` | **Skin Boutique Berlin** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
-| 28 | `cmwga89x700j44yffhw0cg2fr` | **Leonardo Hotel Berlin** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
-| 29 | `cmwga89xo00jp4yffit7twtd5` | **The Nail Boutique** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
-| 30 | `cmwga8eva00ks4yff0bz5i1c7` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
+| 23 | `cmwga7q8o00ff4yfftn5naw3t` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 24 | `cmwga7q9200g04yffngxby8w3` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 25 | `cmwga7q9i00gl4yff9j3gng5e` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 26 | `cmwga7q9w00h64yffueku46g2` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 27 | `cmwga89vr00ib4yfftj7wn7qi` | **Skin Boutique Berlin** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
+| 28 | `cmwga89x700j44yffhw0cg2fr` | **Leonardo Hotel Berlin** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
+| 29 | `cmwga89xo00jp4yffit7twtd5` | **The Nail Boutique** | Berlin, DE | `NEEDS_REVIEW` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEEDS_REVIEW` | `MEDIUM` | **36 / 100** |
+| 30 | `cmwga8eva00ks4yff0bz5i1c7` | **Bäckerei** | Berlin, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
 | 31 | `cmwga8tvu00ln4yffwbqd1zw1` | **Hotel Hamburg** | Buenos Aires, AR | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
 | 32 | `cmwga8twe00m84yfft9nz9t8b` | **Hotel Hamburg** | Senigallia, IT | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
 | 33 | `cmwga8tws00mt4yff1m8klebs` | **Restaurant Hamburg** | Valparaíso, CL | `REJECTED` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ARCHIVED` | `LOW` | **30 / 100** |
-| 34 | `cmwga8tx600ne4yff528eq9z7` | **Bäckerei** | Hamburg, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
-| 35 | `cmwga9yrr00o74yff7lsyz4j1` | **Boutique** | Hamburg, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `ELIGIBLE` | `NEW` | `LOW` | **35 / 100** |
+| 34 | `cmwga8tx600ne4yff528eq9z7` | **Bäckerei** | Hamburg, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
+| 35 | `cmwga9yrr00o74yff7lsyz4j1` | **Boutique** | Hamburg, DE | `LOW_CONFIDENCE` | `NOT_ELIGIBLE` | `NOT_ELIGIBLE` | `HUMAN_REVIEW_REQUIRED` | `NEW` | `LOW` | **35 / 100** |
 
 ---
 
@@ -104,4 +104,15 @@ The following table reflects the actual, hardened state of all 35 records inside
 
 ### 4.3 Proof 3: Zero Automatic ELIGIBLE for Cold Email & Phone
 - Email eligibility is `CONSENT_REQUIRED` for all 7 opportunities with discovered email addresses. Zero opportunities are marked `ELIGIBLE` without prior consent.
-- Phone eligibility is `HUMAN_REVIEW_REQUIRED` for all 10 German phone numbers. Zero opportunities are marked `ELIGIBLE` without human justification.
+- Phone eligibility is `HUMAN_REVIEW_REQUIRED` for all 11 German phone numbers. Zero opportunities are marked `ELIGIBLE` without human justification and passing the approval gate.
+
+### 4.4 Proof 4: Zero Automatic ELIGIBLE for Postal Direct Mail
+- In open cartographic data, a physical street address alone does not prove corporate recipient status or Robinson list clearance.
+- All 27 valid German address opportunities are strictly set to **`HUMAN_REVIEW_REQUIRED`**. Zero opportunities are marked `ELIGIBLE` by default.
+- Transition to `ELIGIBLE` requires human compliance review documenting recipient type (`CORPORATE_ENTITY` vs `SOLE_PROPRIETOR`), lawful basis, and Robinson list check.
+
+### 4.5 Proof 5: Authoritative Geographic Boundary Validation
+- Points validated via 2D Ray-casting Point-in-Polygon against the 16 German federal states (*Bundesländer*).
+- 36 border regression tests across Netherlands, France, Switzerland, Austria, Poland, and Czech Republic passed with 100% accuracy.
+- Contradictory evidence (e.g. `country_code=de` with foreign coordinates) is rejected with status `CONTRADICTORY_EVIDENCE`.
+
