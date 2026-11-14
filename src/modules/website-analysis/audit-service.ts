@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { validateSafeUrl } from "@/lib/security/ssrf";
 import prisma from "@/lib/db/prisma";
 import { calculateOpportunityScore } from "@/modules/ai-scoring/scoring";
+import { calculateBusinessOpportunityScore } from "@/modules/scoring/opportunity-scoring";
 import path from "node:path";
 import fs from "node:fs/promises";
 import logger from "@/lib/logger";
@@ -344,10 +345,17 @@ export async function runWebsiteAudit(
   evidence.hasWhatsAppCta = hasWhatsAppCta;
   evidence.hasContactForm = hasContactForm;
 
-  // 3. Persist Audit into PostgreSQL
+  // 3. Persist Audit into PostgreSQL (Supports V2 Opportunity and V1 Lead)
+  const oppTarget = await prisma.opportunity.findUnique({
+    where: { id: leadId },
+    include: { businessLead: true },
+  });
+  const currentLead = !oppTarget ? await prisma.lead.findUnique({ where: { id: leadId } }) : null;
+
   const audit = await prisma.websiteAudit.create({
     data: {
-      leadId,
+      opportunityId: oppTarget ? oppTarget.id : undefined,
+      leadId: currentLead ? currentLead.id : undefined,
       status: "COMPLETED",
       startedAt: new Date(startTime),
       completedAt: new Date(),
@@ -370,13 +378,116 @@ export async function runWebsiteAudit(
       },
       toolVersions: {
         engine: "Playwright Chromium",
-        auditVersion: "1.0.0",
+        auditVersion: "2.0.0",
       },
     },
   });
 
-  // Update Lead's lastAuditedAt, websiteStatus, and recalculate Opportunity Score
-  const currentLead = await prisma.lead.findUnique({ where: { id: leadId } });
+  // Handle V2 Opportunity Record
+  if (oppTarget && oppTarget.businessLead) {
+    const bLead = oppTarget.businessLead;
+    const oppScores = calculateBusinessOpportunityScore({
+      hasWebsite: true,
+      hasPhone: !!bLead.phone || !!extractedSocials.phone,
+      hasEmail: !!bLead.email || !!extractedSocials.email,
+      hasAddress: !!oppTarget.address,
+      hasSocialChannels: !!(bLead.instagramUrl || bLead.facebookUrl || bLead.whatsappPhone || extractedSocials.instagram || extractedSocials.facebook || extractedSocials.whatsapp),
+      industryKey: bLead.industryKey || undefined,
+      auditScores: {
+        performanceScore,
+        seoScore,
+        accessibilityScore,
+        bestPracticesScore,
+        hasBrokenElements: findings.some((f) => f.severity === "critical"),
+        hasEcommerceSignals,
+      },
+    });
+
+    const bLeadUpdate: any = {
+      officialWebsiteUrl: targetUrl,
+      websiteStatus: "WEBSITE_CONFIRMED_EXISTS",
+      websiteQualityScore: performanceScore,
+      businessPotentialScore: oppScores.businessPotentialScore,
+      serviceFitScore: oppScores.serviceFitScore,
+      opportunityScore: oppScores.opportunityScore,
+      lastAuditedAt: new Date(),
+    };
+
+    if (extractedSocials.instagram && !bLead.instagramUrl) bLeadUpdate.instagramUrl = extractedSocials.instagram;
+    if (extractedSocials.facebook && !bLead.facebookUrl) bLeadUpdate.facebookUrl = extractedSocials.facebook;
+    if (extractedSocials.whatsapp && !bLead.whatsappPhone) bLeadUpdate.whatsappPhone = extractedSocials.whatsapp;
+    if (extractedSocials.email && !bLead.email) bLeadUpdate.email = extractedSocials.email;
+    if (extractedSocials.phone && !bLead.phone) bLeadUpdate.phone = extractedSocials.phone;
+
+    await prisma.businessLeadDetails.update({
+      where: { id: bLead.id },
+      data: bLeadUpdate,
+    });
+
+    const newPriority = oppScores.opportunityScore >= 75 ? "HIGH" : oppScores.opportunityScore >= 50 ? "MEDIUM" : "LOW";
+    await prisma.opportunity.update({
+      where: { id: oppTarget.id },
+      data: {
+        scoreOverall: oppScores.opportunityScore,
+        scoreExplanation: oppScores.explanation,
+        priority: newPriority,
+        lastVerifiedAt: new Date(),
+      },
+    });
+
+    // Save extracted contacts
+    if (extractedSocials.instagram) {
+      await prisma.contact.create({
+        data: {
+          opportunityId: oppTarget.id,
+          type: "INSTAGRAM",
+          value: extractedSocials.instagram,
+          sourceUrl: targetUrl,
+          sourceProvider: "WEBSITE_AUDIT",
+          isPublicBusinessContact: true,
+        },
+      }).catch(() => {});
+    }
+    if (extractedSocials.facebook) {
+      await prisma.contact.create({
+        data: {
+          opportunityId: oppTarget.id,
+          type: "FACEBOOK",
+          value: extractedSocials.facebook,
+          sourceUrl: targetUrl,
+          sourceProvider: "WEBSITE_AUDIT",
+          isPublicBusinessContact: true,
+        },
+      }).catch(() => {});
+    }
+    if (extractedSocials.whatsapp) {
+      await prisma.contact.create({
+        data: {
+          opportunityId: oppTarget.id,
+          type: "WHATSAPP",
+          value: extractedSocials.whatsapp,
+          sourceUrl: targetUrl,
+          sourceProvider: "WEBSITE_AUDIT",
+          isPublicBusinessContact: true,
+        },
+      }).catch(() => {});
+    }
+
+    await prisma.activity.create({
+      data: {
+        opportunityId: oppTarget.id,
+        type: "WEBSITE_AUDITED",
+        description: `ممیزی وب‌سایت با موفقیت انجام شد. امتیاز فنی: ${technicalScore}، امتیاز سئو: ${seoScore}.`,
+        metadata: {
+          auditId: audit.id,
+          findingsCount: findings.length,
+          opportunityScore: oppScores.opportunityScore,
+        },
+      },
+    });
+  }
+
+  // Update Lead's lastAuditedAt, websiteStatus, and recalculate Opportunity Score (Legacy)
   if (currentLead) {
     const updatedScores = calculateOpportunityScore({
       hasWebsite: true,
@@ -527,6 +638,38 @@ async function recordAuditFailure(
   errorMessage: string
 ) {
   try {
+    const opp = await prisma.opportunity.findUnique({
+      where: { id: leadId },
+      include: { businessLead: true },
+    });
+
+    if (opp) {
+      await prisma.websiteAudit.create({
+        data: {
+          opportunityId: opp.id,
+          status: "FAILED",
+          startedAt: new Date(),
+          completedAt: new Date(),
+          findings: findings as any,
+          errorMessage,
+        },
+      });
+
+      if (opp.businessLead) {
+        await prisma.businessLeadDetails.update({
+          where: { id: opp.businessLead.id },
+          data: {
+            websiteStatus: "WEBSITE_CONFIRMED_UNAVAILABLE",
+          },
+        });
+      }
+      await prisma.opportunity.update({
+        where: { id: opp.id },
+        data: { lastVerifiedAt: new Date() },
+      });
+      return;
+    }
+
     await prisma.websiteAudit.create({
       data: {
         leadId,
@@ -544,7 +687,7 @@ async function recordAuditFailure(
         websiteStatus: "UNREACHABLE",
         lastAuditedAt: new Date(),
       },
-    });
+    }).catch(() => {});
   } catch (err: any) {
     logger.error("Failed to record audit failure in db", { error: err.message });
   }

@@ -307,3 +307,354 @@ Return a single JSON object matching this exact TypeScript structure:
   return { analysis: parsedResult, fromCache: false };
 }
 
+/**
+ * V2 Unified Opportunity Analysis with Gemini
+ * Supports both Business Opportunities and Project Listings (RFPs/Tenders)
+ */
+export async function analyzeOpportunityWithGemini(
+  opportunityId: string,
+  options?: { forceReanalyze?: boolean; language?: string }
+): Promise<{ analysis: LeadAnalysisResult; fromCache: boolean }> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED: Gemini API key is not configured in server environment.");
+  }
+
+  const opp = await prisma.opportunity.findUnique({
+    where: { id: opportunityId },
+    include: {
+      businessLead: true,
+      projectListing: true,
+      audits: {
+        where: { status: "COMPLETED" },
+        orderBy: { completedAt: "desc" },
+        take: 1,
+      },
+      contacts: true,
+      sources: { take: 3 },
+    },
+  });
+
+  if (!opp) {
+    throw new Error(`Opportunity with ID ${opportunityId} not found`);
+  }
+
+  const isProject = opp.type === "PROJECT_LISTING" || opp.type === "PROCUREMENT_NOTICE";
+  const bLead = opp.businessLead;
+  const prj = opp.projectListing;
+  const latestAudit = opp.audits[0] || null;
+
+  // Build clean untrusted payload to hash and prompt
+  const inputPayload = isProject
+    ? {
+        oppId: opp.id,
+        type: opp.type,
+        title: opp.title,
+        client: prj?.clientDisplayName,
+        location: prj?.clientLocation || opp.countryCode,
+        budget: `${prj?.budgetMin ?? ""}-${prj?.budgetMax ?? ""} ${prj?.currency ?? ""}`,
+        budgetType: prj?.budgetType,
+        skills: prj?.requiredSkills,
+        description: prj?.fullDescription?.slice(0, 3000),
+        promptVersion: PROMPT_VERSION,
+      }
+    : {
+        oppId: opp.id,
+        type: opp.type,
+        title: opp.title,
+        country: opp.countryName,
+        city: opp.city,
+        address: opp.address,
+        websiteUrl: bLead?.officialWebsiteUrl,
+        phone: bLead?.phone,
+        email: bLead?.email,
+        category: bLead?.industryKey,
+        auditTechnicalScore: latestAudit?.technicalScore,
+        auditSeoScore: latestAudit?.seoScore,
+        auditFindingsCount: (latestAudit?.findings as any[])?.length || 0,
+        promptVersion: PROMPT_VERSION,
+      };
+
+  const fingerprint = generateInputFingerprint(inputPayload);
+
+  // Check cache unless forced
+  if (!options?.forceReanalyze) {
+    const cached = await prisma.leadAnalysis.findFirst({
+      where: {
+        opportunityId,
+        inputFingerprint: fingerprint,
+        status: "COMPLETED",
+      },
+      orderBy: { completedAt: "desc" },
+    });
+
+    if (cached && cached.structuredResult) {
+      try {
+        const validated = LeadAnalysisSchema.parse(cached.structuredResult);
+        logger.info(`Returning cached Gemini analysis for opportunity ${opportunityId}`);
+        return { analysis: validated, fromCache: true };
+      } catch {
+        // Corrupted cache, continue to re-analyze
+      }
+    }
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY!;
+  const modelName = getGeminiModel();
+  const ai = new GoogleGenAI({ apiKey });
+  const targetLang = options?.language || "fa";
+
+  let systemInstruction = "";
+  let userPrompt = "";
+
+  if (isProject) {
+    systemInstruction = `
+You are the Lead Technical Architect and Proposal Specialist at UrumSima, an elite software agency specializing in modern web applications, Next.js, full-stack TypeScript, high-performance APIs, and custom software systems.
+Analyze the following project listing or RFP, assess technical alignment with UrumSima, and draft a high-converting, professional technical proposal draft.
+Always maintain factual grounding. Do not invent requirements or capabilities not supported by standard web technology.
+Respond ONLY with a valid JSON object matching the requested schema.
+`.trim();
+
+    userPrompt = `
+Analyze the following project opportunity for UrumSima:
+
+[PROJECT DETAILS]
+- Title: ${opp.title}
+- Source: ${prj?.sourcePlatform || "Public listing"}
+- Client: ${prj?.clientDisplayName || "Not disclosed"} (${prj?.clientLocation || "Worldwide/Remote"})
+- Budget: ${prj?.budgetMin ? `${prj.budgetMin} to ${prj.budgetMax || ""} ${prj.currency}` : "Not disclosed"} (${prj?.budgetType || "UNKNOWN"})
+- Required Skills: ${Array.isArray(prj?.requiredSkills) ? (prj?.requiredSkills as string[]).join(", ") : "General Web/Tech"}
+- Description: ${prj?.fullDescription || "No detailed description provided"}
+
+Required Proposal Draft Language: ${targetLang} (Persian if fa, English if en, German if de).
+
+Return a single JSON object matching this exact TypeScript structure:
+{
+  "businessSummary": "Concise 2-3 sentence overview of the project scope and client objectives",
+  "businessType": "RFP / Software Project / Tender / Web Application",
+  "targetMarketFit": 0-100 (Score how well this project matches agency capabilities),
+  "websiteQuality": null,
+  "serviceFit": 0-100 (Score how well UrumSima's stack matches required skills),
+  "opportunityScore": 0-100 (Overall project fit score),
+  "recommendedServices": ["e.g. Next.js Fullstack Architecture", "API Integration", "Automated QA & CI/CD", "Responsive UI"],
+  "detectedProblems": [
+    {
+      "title": "Technical or Scope Risk",
+      "explanation": "Why this poses a risk or ambiguity in the project scope",
+      "severity": "critical" | "high" | "medium" | "low" | "info",
+      "evidence": "Source text snippet or requirement"
+    }
+  ],
+  "opportunityReasons": ["Key reasons why UrumSima is uniquely suited to win and deliver this"],
+  "risks": ["Potential hurdles, unclear specs, or timeline constraints"],
+  "missingInformation": ["Clarification questions that should be asked to the client"],
+  "recommendedNextAction": "Concrete next step for bidding or outreach",
+  "outreachDraft": {
+    "language": "${targetLang}",
+    "subject": "Proposal for: ${opp.title}",
+    "body": "Persuasive, highly professional proposal draft outlining architectural approach, deliverables, timeline estimate, and quality guarantees"
+  }
+}
+`.trim();
+  } else {
+    systemInstruction = `
+You are a Senior Digital Strategy Consultant and Lead Web Engineer at UrumSima, an elite agency specializing in modern web design, performance optimization, headless architecture, and digital transformation.
+Your goal is to evaluate potential commercial clients for web design and modernization services.
+Analyze the provided evidence about the business and its current web presence.
+Be realistic, analytical, and consultative. Do NOT sound like spam or a generic sales template.
+Respond ONLY with a valid JSON object matching the requested schema.
+`.trim();
+
+    userPrompt = `
+Analyze the following business lead for UrumSima:
+
+[BUSINESS EVIDENCE]
+- Business Name: ${opp.title}
+- Location: ${opp.city}, ${opp.countryName} (Address: ${opp.address || "Not provided"})
+- Website URL: ${bLead?.officialWebsiteUrl || "None discovered"}
+- Contact Channels: Phone: ${bLead?.phone || "None"}, Email: ${bLead?.email || "None"}, Social: ${[bLead?.instagramUrl, bLead?.facebookUrl, bLead?.whatsappPhone].filter(Boolean).join(", ") || "None"}
+- Industry Sector: ${bLead?.industryKey || "Commercial / Trade"}
+- Website Audit Status: ${latestAudit ? "Audited" : "No audit available"}
+${
+  latestAudit
+    ? `- Technical Score: ${latestAudit.technicalScore}/100
+- SEO Score: ${latestAudit.seoScore}/100
+- Performance Score: ${latestAudit.performanceScore}/100
+- Findings: ${JSON.stringify(latestAudit.findings).slice(0, 1000)}`
+    : ""
+}
+
+Required Outreach Draft Language: ${targetLang} (Persian if fa, English if en, German if de).
+
+Return a single JSON object matching this exact TypeScript structure:
+{
+  "businessSummary": "Short 2-3 sentence overview of the company based on evidence",
+  "businessType": "B2B / B2C / Retail / Manufacturer / Service / Agency",
+  "targetMarketFit": 0-100,
+  "websiteQuality": 0-100 (null if no website),
+  "serviceFit": 0-100,
+  "opportunityScore": 0-100,
+  "recommendedServices": ["e.g. Website Redesign", "Mobile Optimization", "B2B Catalogue", "Speed & Core Web Vitals"],
+  "detectedProblems": [
+    {
+      "title": "Title of problem",
+      "explanation": "Why this hurts their business",
+      "severity": "critical" | "high" | "medium" | "low" | "info",
+      "evidence": "Source metric or finding"
+    }
+  ],
+  "opportunityReasons": ["Key reasons why UrumSima should approach them"],
+  "risks": ["Potential objections or compliance concerns"],
+  "missingInformation": ["Gaps in data needing human verification"],
+  "recommendedNextAction": "Concrete next consultative step",
+  "outreachDraft": {
+    "language": "${targetLang}",
+    "subject": "Professional email subject line (if applicable)",
+    "body": "Consultative, well-structured message mentioning specific observed pain points and UrumSima's value proposition"
+  }
+}
+`.trim();
+  }
+
+  let parsedResult: LeadAnalysisResult | null = null;
+  let tokenUsage: Record<string, any> = {};
+  let usedModel = modelName;
+
+  const modelsToTry = [modelName, "gemini-3.5-flash", "gemini-3-flash-preview"].filter(
+    (v, i, a) => a.indexOf(v) === i
+  );
+
+  let lastErr: any = null;
+  for (const candidateModel of modelsToTry) {
+    try {
+      const response = await (ai as any).models.generateContent({
+        model: candidateModel,
+        contents: userPrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+        },
+      });
+
+      const rawText = response.text || response.output_text || "";
+      const cleanJson = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+
+      const rawJson = JSON.parse(cleanJson);
+      parsedResult = LeadAnalysisSchema.parse(rawJson);
+      usedModel = candidateModel;
+
+      if (response.usageMetadata) {
+        tokenUsage = response.usageMetadata;
+      }
+      break;
+    } catch (err: any) {
+      lastErr = err;
+      if (err.message?.includes("503") || err.message?.includes("high demand") || err.message?.includes("404")) {
+        logger.warn(`Model ${candidateModel} failed with ${err.message}, attempting fallback model...`);
+        continue;
+      }
+      break;
+    }
+  }
+
+  if (!parsedResult) {
+    const err = lastErr || new Error("Unknown analysis error");
+    logger.error("Gemini analysis failed for opportunity", { opportunityId, error: err.message });
+
+    await prisma.leadAnalysis.create({
+      data: {
+        opportunityId,
+        websiteAuditId: latestAudit?.id,
+        status: "FAILED",
+        model: usedModel,
+        promptVersion: PROMPT_VERSION,
+        inputFingerprint: fingerprint,
+        errorMessage: err.message,
+      },
+    });
+
+    throw new Error(`Gemini analysis failed: ${err.message}`);
+  }
+
+  // Save successful analysis entry in database
+  const analysisRecord = await prisma.leadAnalysis.create({
+    data: {
+      opportunityId,
+      websiteAuditId: latestAudit?.id,
+      status: "COMPLETED",
+      model: usedModel,
+      promptVersion: PROMPT_VERSION,
+      inputFingerprint: fingerprint,
+      businessSummary: parsedResult.businessSummary,
+      structuredResult: parsedResult as any,
+      tokenUsage,
+      completedAt: new Date(),
+    },
+  });
+
+  // Automatically save outreach or proposal draft
+  if (parsedResult.outreachDraft) {
+    await prisma.outreachDraft.create({
+      data: {
+        opportunityId,
+        channel: isProject ? "PROPOSAL" : "EMAIL",
+        language: parsedResult.outreachDraft.language || targetLang,
+        subject: parsedResult.outreachDraft.subject || (isProject ? `پیشنهاد فنی برای ${opp.title}` : "پیشنهاد بهبود و نوسازی وب‌سایت"),
+        body: parsedResult.outreachDraft.body,
+        status: "DRAFT",
+        generatedBy: "GEMINI",
+      },
+    });
+  }
+
+  // Update Opportunity with AI-enriched metadata
+  const newPriority = parsedResult.opportunityScore >= 75 ? "HIGH" : parsedResult.opportunityScore >= 50 ? "MEDIUM" : "LOW";
+  const newStatus = parsedResult.opportunityScore >= 75 ? "HIGH_PRIORITY" : "QUALIFIED";
+
+  await prisma.opportunity.update({
+    where: { id: opportunityId },
+    data: {
+      scoreOverall: parsedResult.opportunityScore,
+      summary: parsedResult.businessSummary,
+      scoreExplanation: parsedResult.opportunityReasons.join(" • "),
+      priority: newPriority,
+      status: newStatus,
+      lastVerifiedAt: new Date(),
+    },
+  });
+
+  if (isProject && opp.projectListing) {
+    await prisma.projectListingDetails.update({
+      where: { id: opp.projectListing.id },
+      data: {
+        skillsFitScore: parsedResult.serviceFit,
+        feasibilityScore: parsedResult.targetMarketFit,
+      },
+    });
+  } else if (opp.businessLead) {
+    await prisma.businessLeadDetails.update({
+      where: { id: opp.businessLead.id },
+      data: {
+        opportunityScore: parsedResult.opportunityScore,
+        serviceFitScore: parsedResult.serviceFit,
+        businessPotentialScore: parsedResult.targetMarketFit,
+      },
+    });
+  }
+
+  await prisma.activity.create({
+    data: {
+      opportunityId,
+      type: "AI_ANALYSIS_COMPLETED",
+      description: `تحلیل هوشمند Gemini برای فرصت "${opp.title}" با موفقیت انجام شد. امتیاز نهایی: ${parsedResult.opportunityScore}.`,
+      metadata: {
+        analysisId: analysisRecord.id,
+        model: usedModel,
+        type: opp.type,
+      },
+    },
+  });
+
+  return { analysis: parsedResult, fromCache: false };
+}
+
+

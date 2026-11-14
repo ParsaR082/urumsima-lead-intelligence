@@ -7,13 +7,17 @@ export async function POST(request: Request) {
   try {
     await requireAuth();
     const body = await request.json();
-    const { leadId, url, allowLocalhost } = body;
+    const { leadId, opportunityId, url, allowLocalhost } = body;
+    const targetId = opportunityId || leadId;
 
-    if (!leadId || !url) {
-      return NextResponse.json({ error: "leadId و آدرس وب‌سایت الزامی است." }, { status: 400 });
+    if (!targetId || !url) {
+      return NextResponse.json(
+        { error: "شناسه مورد نظر (opportunityId یا leadId) و آدرس وب‌سایت الزامی است." },
+        { status: 400 }
+      );
     }
 
-    const auditResult = await runWebsiteAudit(leadId, url, !!allowLocalhost);
+    const auditResult = await runWebsiteAudit(targetId, url, !!allowLocalhost);
 
     return NextResponse.json({ success: true, audit: auditResult });
   } catch (err: any) {
@@ -26,17 +30,22 @@ export async function GET(request: Request) {
     await requireAuth();
     const { searchParams } = new URL(request.url);
     const leadId = searchParams.get("leadId");
+    const opportunityId = searchParams.get("opportunityId");
 
     const where: any = {};
+    if (opportunityId) where.opportunityId = opportunityId;
     if (leadId) where.leadId = leadId;
 
     const audits = await prisma.websiteAudit.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: 20,
+      take: 30,
       include: {
         lead: {
           select: { id: true, name: true, websiteUrl: true, city: true },
+        },
+        opportunity: {
+          select: { id: true, title: true, type: true, city: true, countryName: true },
         },
       },
     });
@@ -46,4 +55,3 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
-

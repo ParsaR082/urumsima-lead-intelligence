@@ -11,6 +11,8 @@ async function main() {
     countryName: "Germany",
     city: "Berlin",
     industryKey: "all_industries",
+    keywords: [],
+    languages: ["fa", "en"],
     maxResults: 10,
   });
 
@@ -27,7 +29,7 @@ async function main() {
     console.log(`  WhatsApp: ${r.whatsappPhone || "None"}`);
 
     const saved = await processAndSaveDiscoveredLead(r);
-    console.log(`  -> Saved to DB with ID: ${saved.id}, Status: ${saved.leadStatus}\n`);
+    console.log(`  -> Saved to DB with ID: ${saved.leadId}, isNew: ${saved.isNew}\n`);
   }
 
   const dbCount = await prisma.lead.count();

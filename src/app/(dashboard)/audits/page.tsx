@@ -11,6 +11,9 @@ export default async function AuditsPage() {
       lead: {
         select: { id: true, name: true, city: true, countryName: true, websiteUrl: true },
       },
+      opportunity: {
+        select: { id: true, title: true, city: true, countryName: true },
+      },
     },
     take: 30,
   });
@@ -36,35 +39,39 @@ export default async function AuditsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-medium">
                 <tr>
-                  <th className="py-3.5 px-4">کسب‌وکار</th>
-                  <th className="py-3.5 px-4">آدرس وب‌سایت</th>
-                  <th className="py-3.5 px-4">امتیاز فنی</th>
-                  <th className="py-3.5 px-4">امتیاز سئو</th>
-                  <th className="py-3.5 px-4">پاسخ سرور</th>
-                  <th className="py-3.5 px-4">یافته‌ها</th>
-                  <th className="py-3.5 px-4">تاریخ ممیزی</th>
-                  <th className="py-3.5 px-4 text-left">عملیات</th>
+                  <th className="py-3 px-4">کسب‌وکار / نهاد</th>
+                  <th className="py-3 px-4">آدرس وب‌سایت</th>
+                  <th className="py-3 px-4">امتیاز فنی</th>
+                  <th className="py-3 px-4">امتیاز سئو</th>
+                  <th className="py-3 px-4">زمان پاسخ (TTFB)</th>
+                  <th className="py-3 px-4">ایرادات شناسایی‌شده</th>
+                  <th className="py-3 px-4">تاریخ ممیزی</th>
+                  <th className="py-3 px-4 text-left">عملیات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {audits.map((audit) => {
                   const findingsCount = ((audit.findings as any[]) || []).length;
+                  const targetName = audit.opportunity?.title || audit.lead?.name || "نامشخص";
+                  const targetLocation = `${audit.opportunity?.city || audit.lead?.city || ""}، ${audit.opportunity?.countryName || audit.lead?.countryName || ""}`;
+                  const detailHref = audit.opportunityId ? `/opportunities/${audit.opportunityId}` : `/leads/${audit.leadId || ""}`;
+
                   return (
                     <tr key={audit.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4">
-                        <Link href={`/leads/${audit.lead.id}`} className="font-bold text-slate-900 hover:text-blue-600">
-                          {audit.lead.name}
+                        <Link href={detailHref} className="font-bold text-slate-900 hover:text-blue-600">
+                          {targetName}
                         </Link>
                         <span className="text-[11px] text-slate-400 block mt-0.5">
-                          {audit.lead.city}، {audit.lead.countryName}
+                          {targetLocation}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4">
                         <span className="font-mono text-slate-700 ltr block truncate max-w-xs">
-                          {audit.lead.websiteUrl || "—"}
+                          {audit.lead?.websiteUrl || "—"}
                         </span>
                       </td>
 
@@ -92,7 +99,7 @@ export default async function AuditsPage() {
 
                       <td className="py-3.5 px-4 text-left">
                         <Link
-                          href={`/leads/${audit.lead.id}`}
+                          href={detailHref}
                           className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-lg text-xs font-semibold inline-block"
                         >
                           مشاهده گزارش
@@ -109,4 +116,3 @@ export default async function AuditsPage() {
     </div>
   );
 }
-

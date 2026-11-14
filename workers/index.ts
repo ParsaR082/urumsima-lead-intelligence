@@ -3,9 +3,11 @@ import { getRedisClient } from "../src/lib/redis/client";
 import { QUEUE_NAMES } from "../src/lib/queue/bullmq";
 import prisma from "../src/lib/db/prisma";
 import { getProvider } from "../src/modules/discovery/providers";
+import { getProviderAdapter } from "../src/modules/sources/adapters";
+import { ingestBusinessLead, ingestProjectListing } from "../src/modules/opportunity/ingestion-service";
 import { processAndSaveDiscoveredLead } from "../src/modules/lead-management/lead-service";
 import { runWebsiteAudit } from "../src/modules/website-analysis/audit-service";
-import { analyzeLeadWithGemini } from "../src/modules/ai-scoring/gemini-service";
+import { analyzeLeadWithGemini, analyzeOpportunityWithGemini } from "../src/modules/ai-scoring/gemini-service";
 import logger from "../src/lib/logger";
 import dotenv from "dotenv";
 
@@ -13,14 +15,14 @@ dotenv.config();
 
 const connection = getRedisClient();
 
-logger.info("Initializing UrumSima Background Workers...");
+logger.info("Initializing UrumSima Background Workers (V2 Dual-Engine)...");
 
-// 1. Discovery Worker
+// 1. Discovery Worker (Supports Business and Project Engines)
 const discoveryWorker = new Worker(
   QUEUE_NAMES.DISCOVERY,
   async (job: Job) => {
     logger.info(`[DiscoveryWorker] Processing job ${job.id}`, { name: job.name, data: job.data });
-    const { campaignId, providerKey, input, jobRunId } = job.data;
+    const { campaignId, providerSubRunId, providerKey, discoveryMode, input, jobRunId } = job.data;
 
     if (jobRunId) {
       await prisma.jobRun.update({
@@ -30,64 +32,117 @@ const discoveryWorker = new Worker(
     }
 
     if (campaignId) {
-      const camp = await prisma.campaign.findUnique({ where: { id: campaignId } });
-      if (camp) {
-        await prisma.campaign.update({
-          where: { id: campaignId },
-          data: { status: "RUNNING", startedAt: new Date() },
-        });
-      }
+      await prisma.campaign.update({
+        where: { id: campaignId },
+        data: { status: "RUNNING", startedAt: new Date() },
+      }).catch(() => {});
+    }
+
+    if (providerSubRunId) {
+      await prisma.providerSubRun.update({
+        where: { id: providerSubRunId },
+        data: { status: "RUNNING", startedAt: new Date() },
+      }).catch(() => {});
     }
 
     try {
-      const provider = getProvider(providerKey);
-      if (!provider) {
-        throw new Error(`Provider "${providerKey}" not found`);
-      }
-
-      const results = await provider.search(input);
-      logger.info(`[DiscoveryWorker] Found ${results.length} raw results from ${providerKey}`);
-
       let discoveredCount = 0;
+      let newCount = 0;
       let duplicateCount = 0;
 
-      for (let i = 0; i < results.length; i++) {
-        const item = results[i];
-        const saveResult = await processAndSaveDiscoveredLead(item, campaignId);
-        if (saveResult.isNew) {
-          discoveredCount++;
+      // 1. Check if V2 Provider Adapter exists
+      const adapter = getProviderAdapter(providerKey);
+
+      if (adapter) {
+        logger.info(`[DiscoveryWorker] Using V2 adapter ${adapter.id} (${adapter.displayName}) for mode: ${discoveryMode || adapter.domain}`);
+
+        if (discoveryMode === "PROJECT" || adapter.domain === "project" || adapter.domain === "procurement" || adapter.domain === "employment") {
+          // Project Discovery Flow
+          const projectAdapter = adapter as any;
+          const results = await projectAdapter.search(input || {});
+          discoveredCount = results.length;
+          logger.info(`[DiscoveryWorker] V2 Project Adapter returned ${discoveredCount} results`);
+
+          for (let i = 0; i < results.length; i++) {
+            const item = results[i];
+            const ingestRes = await ingestProjectListing(item, campaignId, providerSubRunId);
+            if (ingestRes.isNew) newCount++;
+            else duplicateCount++;
+
+            const progressPercent = Math.round(((i + 1) / (results.length || 1)) * 100);
+            await job.updateProgress(progressPercent);
+          }
         } else {
-          duplicateCount++;
+          // Business Discovery Flow
+          const businessAdapter = adapter as any;
+          const results = await businessAdapter.search(input || {});
+          discoveredCount = results.length;
+          logger.info(`[DiscoveryWorker] V2 Business Adapter returned ${discoveredCount} results`);
+
+          for (let i = 0; i < results.length; i++) {
+            const item = results[i];
+            const ingestRes = await ingestBusinessLead(item, campaignId, providerSubRunId);
+            if (ingestRes.isNew) newCount++;
+            else duplicateCount++;
+
+            const progressPercent = Math.round(((i + 1) / (results.length || 1)) * 100);
+            await job.updateProgress(progressPercent);
+          }
+        }
+      } else {
+        // Fallback: Legacy Provider
+        const legacyProvider = getProvider(providerKey);
+        if (!legacyProvider) {
+          throw new Error(`Provider "${providerKey}" not found in V2 adapters or legacy registry`);
         }
 
-        const progressPercent = Math.round(((i + 1) / results.length) * 100);
-        await job.updateProgress(progressPercent);
+        const results = await legacyProvider.search(input);
+        discoveredCount = results.length;
+        logger.info(`[DiscoveryWorker] Legacy Provider returned ${discoveredCount} results`);
 
-        if (campaignId) {
-          await prisma.campaign.update({
-            where: { id: campaignId },
-            data: {
-              progress: {
-                discovered: discoveredCount,
-                duplicates: duplicateCount,
-                processed: i + 1,
-                total: results.length,
-              },
-            },
-          }).catch(() => {});
+        for (let i = 0; i < results.length; i++) {
+          const item = results[i];
+          const saveResult = await processAndSaveDiscoveredLead(item, campaignId);
+          if (saveResult.isNew) newCount++;
+          else duplicateCount++;
+
+          const progressPercent = Math.round(((i + 1) / results.length) * 100);
+          await job.updateProgress(progressPercent);
         }
       }
 
+      // Update ProviderSubRun stats
+      if (providerSubRunId) {
+        await prisma.providerSubRun.update({
+          where: { id: providerSubRunId },
+          data: {
+            status: "COMPLETED",
+            recordsDiscovered: discoveredCount,
+            recordsNew: newCount,
+            recordsDuplicate: duplicateCount,
+            completedAt: new Date(),
+          },
+        }).catch(() => {});
+      }
+
+      // Update Campaign progress
       if (campaignId) {
         await prisma.campaign.update({
           where: { id: campaignId },
           data: {
             status: "COMPLETED",
             completedAt: new Date(),
+            progress: {
+              discovered: discoveredCount,
+              duplicates: duplicateCount,
+              processed: discoveredCount,
+              total: discoveredCount,
+            },
           },
         }).catch(() => {});
       }
 
+      // Update JobRun status
       if (jobRunId) {
         await prisma.jobRun.update({
           where: { id: jobRunId },
@@ -95,26 +150,41 @@ const discoveryWorker = new Worker(
             status: "COMPLETED",
             progress: 100,
             completedAt: new Date(),
-            result: { discoveredCount, duplicateCount, total: results.length },
+            result: { discoveredCount, newCount, duplicateCount },
           },
         }).catch(() => {});
       }
 
-      return { discoveredCount, duplicateCount, total: results.length };
+      return { discoveredCount, newCount, duplicateCount };
     } catch (err: any) {
       logger.error(`[DiscoveryWorker] Job ${job.id} failed`, { error: err.message });
+
+      if (providerSubRunId) {
+        await prisma.providerSubRun.update({
+          where: { id: providerSubRunId },
+          data: {
+            status: "FAILED",
+            lastError: err.message,
+            errorCount: 1,
+            completedAt: new Date(),
+          },
+        }).catch(() => {});
+      }
+
       if (campaignId) {
         await prisma.campaign.update({
           where: { id: campaignId },
           data: { status: "FAILED" },
         }).catch(() => {});
       }
+
       if (jobRunId) {
         await prisma.jobRun.update({
           where: { id: jobRunId },
           data: { status: "FAILED", errorMessage: err.message },
         }).catch(() => {});
       }
+
       throw err;
     }
   },
@@ -124,12 +194,17 @@ const discoveryWorker = new Worker(
   }
 );
 
-// 2. Website Audit Worker
+// 2. Website Audit Worker (Supports V2 Opportunity and V1 Lead)
 const auditWorker = new Worker(
   QUEUE_NAMES.WEBSITE_AUDIT,
   async (job: Job) => {
     logger.info(`[AuditWorker] Processing job ${job.id}`, { data: job.data });
-    const { leadId, url, jobRunId, allowLocalhost } = job.data;
+    const { leadId, opportunityId, targetId, url, jobRunId, allowLocalhost } = job.data;
+    const resolvedTargetId = opportunityId || targetId || leadId;
+
+    if (!resolvedTargetId) {
+      throw new Error("Audit job missing opportunityId, targetId, or leadId");
+    }
 
     if (jobRunId) {
       await prisma.jobRun.update({
@@ -139,7 +214,7 @@ const auditWorker = new Worker(
     }
 
     try {
-      const result = await runWebsiteAudit(leadId, url, !!allowLocalhost);
+      const result = await runWebsiteAudit(resolvedTargetId, url, !!allowLocalhost);
 
       if (jobRunId) {
         await prisma.jobRun.update({
@@ -175,12 +250,17 @@ const auditWorker = new Worker(
   }
 );
 
-// 3. AI Analysis Worker
+// 3. AI Analysis Worker (Supports V2 Opportunity and V1 Lead)
 const aiWorker = new Worker(
   QUEUE_NAMES.AI_ANALYSIS,
   async (job: Job) => {
     logger.info(`[AiWorker] Processing job ${job.id}`, { data: job.data });
-    const { leadId, jobRunId, forceReanalyze, language } = job.data;
+    const { leadId, opportunityId, targetId, jobRunId, forceReanalyze, language } = job.data;
+    const resolvedTargetId = opportunityId || targetId || leadId;
+
+    if (!resolvedTargetId) {
+      throw new Error("AI analysis job missing opportunityId, targetId, or leadId");
+    }
 
     if (jobRunId) {
       await prisma.jobRun.update({
@@ -190,7 +270,17 @@ const aiWorker = new Worker(
     }
 
     try {
-      const result = await analyzeLeadWithGemini(leadId, { forceReanalyze, language });
+      // Check if target is an Opportunity
+      const opp = await prisma.opportunity.findUnique({
+        where: { id: resolvedTargetId },
+      });
+
+      let result: any;
+      if (opp) {
+        result = await analyzeOpportunityWithGemini(resolvedTargetId, { forceReanalyze, language });
+      } else {
+        result = await analyzeLeadWithGemini(resolvedTargetId, { forceReanalyze, language });
+      }
 
       if (jobRunId) {
         await prisma.jobRun.update({

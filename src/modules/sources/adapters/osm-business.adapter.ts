@@ -1,0 +1,162 @@
+import { BusinessProviderAdapter } from "./base";
+import { ProviderSearchOptions, NormalizedBusinessResult, SourceHealthCheckResult } from "../types";
+import { testSourceConnection } from "../health";
+import logger from "@/lib/logger";
+
+const STANDARD_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+export class OsmBusinessAdapter implements BusinessProviderAdapter {
+  id = "BIZ-F01";
+  displayName = "OpenStreetMap + Overpass & Nominatim";
+  domain = "business" as const;
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  async testConnection(): Promise<SourceHealthCheckResult> {
+    return testSourceConnection(this.id);
+  }
+
+  async search(options: ProviderSearchOptions): Promise<NormalizedBusinessResult[]> {
+    const limit = Math.min(options.limit || 25, 100);
+    const countryName = options.countryName || (options.countryCode !== "GLOBAL" ? options.countryCode : "") || "";
+    const city = options.city && options.city !== "All" ? options.city : "";
+
+    // Multi-term category expansion
+    let searchTerms = ["store", "boutique", "hotel", "restaurant", "salon", "company", "agency", "clinic"];
+    if (options.industryKey && options.industryKey !== "all_industries") {
+      const cleanKey = options.industryKey.replace(/_/g, " ");
+      searchTerms = [cleanKey, ...searchTerms.slice(0, 3)];
+    }
+    if (options.keywords && options.keywords.length > 0) {
+      searchTerms = [...options.keywords, ...searchTerms];
+    }
+
+    const results = new Map<string, NormalizedBusinessResult>();
+    const termsToQuery = searchTerms.slice(0, 5);
+    const perTermLimit = Math.max(3, Math.ceil(limit / termsToQuery.length));
+
+    const promises = termsToQuery.map(async (term) => {
+      try {
+        let queryStr = term;
+        if (city && countryName) {
+          queryStr = `${term} in ${city}, ${countryName}`;
+        } else if (city) {
+          queryStr = `${term} in ${city}`;
+        } else if (countryName) {
+          queryStr = `${term} in ${countryName}`;
+        }
+
+        const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+          queryStr
+        )}&format=json&addressdetails=1&extratags=1&limit=${perTermLimit}`;
+
+        const res = await fetch(nominatimUrl, {
+          headers: {
+            "User-Agent": STANDARD_UA,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(6000),
+        });
+
+        if (res.ok) {
+          const items: any[] = await res.json();
+          return items;
+        }
+      } catch (err: any) {
+        logger.warn(`[BIZ-F01] Term search "${term}" timed out or failed: ${err.message}`);
+      }
+      return [];
+    });
+
+    const settled = await Promise.allSettled(promises);
+    for (const s of settled) {
+      if (s.status === "fulfilled" && Array.isArray(s.value)) {
+        for (const place of s.value) {
+          const externalId = `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`;
+          if (!results.has(externalId)) {
+            const mapped = this.mapPlaceToNormalizedBusiness(place, options);
+            if (mapped.name && mapped.name !== "کسب‌وکار نامشخص" && mapped.name.length > 1) {
+              results.set(externalId, mapped);
+            }
+          }
+        }
+      }
+    }
+
+    const output = Array.from(results.values()).slice(0, limit);
+    logger.info(`[BIZ-F01] Discovered ${output.length} businesses from OpenStreetMap`);
+    return output;
+  }
+
+  private mapPlaceToNormalizedBusiness(place: any, options: ProviderSearchOptions): NormalizedBusinessResult {
+    const extra = place.extratags || {};
+    const addr = place.address || {};
+    const street = [addr.road, addr.house_number].filter(Boolean).join(" ");
+    const cityName = addr.city || addr.town || addr.municipality || options.city || "";
+    const fullAddress = [street, addr.postcode, cityName, addr.country || options.countryName].filter(Boolean).join(", ");
+
+    const websiteUrl = extra.website || extra["contact:website"] || extra.url || null;
+    const phone = extra.phone || extra["contact:phone"] || extra["contact:mobile"] || addr.phone || null;
+    const email = extra.email || extra["contact:email"] || null;
+
+    let instagram = extra["contact:instagram"] || extra.instagram || extra["social:instagram"] || null;
+    if (instagram && !instagram.startsWith("http")) {
+      instagram = `https://instagram.com/${instagram.replace(/^@/, "")}`;
+    }
+
+    let facebook = extra["contact:facebook"] || extra.facebook || extra["social:facebook"] || null;
+    if (facebook && !facebook.startsWith("http")) {
+      facebook = `https://facebook.com/${facebook}`;
+    }
+
+    let whatsapp = extra["contact:whatsapp"] || extra.whatsapp || extra["social:whatsapp"] || null;
+    if (whatsapp && (whatsapp.includes("wa.me") || whatsapp.includes("api.whatsapp.com"))) {
+      const match = whatsapp.match(/(?:wa\.me\/|phone=)([0-9+]+)/i);
+      if (match) whatsapp = match[1];
+    }
+
+    let cleanName = place.name;
+    if (!cleanName && place.display_name) {
+      cleanName = place.display_name.split(",")[0].trim();
+    }
+
+    const countryCode = (addr.country_code ? addr.country_code.toUpperCase() : options.countryCode) || "GLOBAL";
+
+    return {
+      sourceId: this.id,
+      externalId: `osm-${place.osm_type || "node"}-${place.osm_id || place.place_id}`,
+      name: (cleanName || "کسب‌وکار نامشخص").trim(),
+      category: place.type || extra.shop || extra.craft || extra.amenity || options.industryKey || "General Business",
+      countryCode,
+      countryName: addr.country || options.countryName || countryCode,
+      city: cityName,
+      address: fullAddress || undefined,
+      websiteUrl,
+      phone,
+      email,
+      instagramUrl: instagram,
+      facebookUrl: facebook,
+      whatsappPhone: whatsapp,
+      latitude: place.lat ? parseFloat(place.lat) : null,
+      longitude: place.lon ? parseFloat(place.lon) : null,
+      provenance: {
+        name: "nominatim.display_name",
+        websiteUrl: websiteUrl ? "nominatim.extratags.website" : "none",
+        phone: phone ? "nominatim.extratags.phone" : "none",
+        email: email ? "nominatim.extratags.email" : "none",
+        instagramUrl: instagram ? "nominatim.extratags.instagram" : "none",
+        facebookUrl: facebook ? "nominatim.extratags.facebook" : "none",
+        whatsappPhone: whatsapp ? "nominatim.extratags.whatsapp" : "none",
+      },
+      rawMetadata: {
+        osm_id: place.osm_id,
+        osm_type: place.osm_type,
+        category: place.class,
+        type: place.type,
+      },
+    };
+  }
+}

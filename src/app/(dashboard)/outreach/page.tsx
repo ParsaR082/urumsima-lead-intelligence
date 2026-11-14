@@ -1,6 +1,6 @@
 import Link from "next/link";
 import prisma from "@/lib/db/prisma";
-import { Mail, ArrowUpRight, Copy, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Mail, ArrowUpRight, Copy, CheckCircle2, ShieldCheck, FileText } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,9 @@ export default async function OutreachPage() {
       lead: {
         select: { id: true, name: true, city: true, countryName: true, websiteUrl: true, isDoNotContact: true },
       },
+      opportunity: {
+        select: { id: true, title: true, city: true, countryName: true, isDoNotContact: true },
+      },
     },
     take: 30,
   });
@@ -19,13 +22,13 @@ export default async function OutreachPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">پیش‌نویس مکاتبات و ارتباطات (Outreach)</h1>
+          <h1 className="text-xl font-bold text-slate-900">پیش‌نویس مکاتبات و پروپوزال‌ها (Outreach & Proposals)</h1>
           <p className="text-sm text-slate-500 mt-1">
-            پیام‌های شخصی‌سازی‌شده و مستند به ایرادات فنی برای ارسال دستی توسط تیم فروش
+            پیام‌های مشاوره‌ای و پروپوزال‌های فنی شخصی‌سازی‌شده برای بررسی و ارسال دستی توسط تیم
           </p>
         </div>
         <div className="text-xs bg-amber-50 text-amber-800 px-3 py-1.5 rounded-xl border border-amber-200">
-          ⚠️ ارسال خودکار غیرفعال است؛ تمامی پیام‌ها نیازمند بررسی انسانی و ارسال دستی هستند.
+          ⚠️ ارسال خودکار غیرفعال است؛ تمامی مکاتبات نیازمند تایید انسانی و ارسال دستی هستند.
         </div>
       </div>
 
@@ -35,53 +38,58 @@ export default async function OutreachPage() {
             <Mail className="w-12 h-12 text-slate-300 mx-auto mb-3" />
             <p className="text-slate-700 font-medium text-sm">هنوز پیش‌نویسی تولید نشده است.</p>
             <p className="text-slate-400 text-xs mt-1">
-              از داخل صفحه هر سرنخ می‌توانید بر اساس شواهد ممیزی پیش‌نویس اختصاصی بسازید.
+              از داخل صفحه هر فرصت می‌توانید بر اساس شواهد ممیزی پیش‌نویس اختصاصی بسازید.
             </p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {drafts.map((draft) => (
-              <div key={draft.id} className="p-6 hover:bg-slate-50 transition-colors space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <Link href={`/leads/${draft.lead.id}`} className="font-bold text-slate-900 hover:text-blue-600 text-sm">
-                      {draft.lead.name}
+            {drafts.map((draft) => {
+              const targetName = draft.opportunity?.title || draft.lead?.name || "نامشخص";
+              const targetLocation = `${draft.opportunity?.city || draft.lead?.city || ""}، ${draft.opportunity?.countryName || draft.lead?.countryName || ""}`;
+              const detailHref = draft.opportunityId ? `/opportunities/${draft.opportunityId}` : `/leads/${draft.leadId || ""}`;
+
+              return (
+                <div key={draft.id} className="p-6 hover:bg-slate-50 transition-colors space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <Link href={detailHref} className="font-bold text-slate-900 hover:text-blue-600 text-sm">
+                        {targetName}
+                      </Link>
+                      <span className="text-xs text-slate-400">
+                        ({targetLocation})
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 font-mono uppercase text-slate-600">
+                        {draft.channel} • {draft.language}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
+                        {draft.status}
+                      </span>
+                    </div>
+
+                    <Link
+                      href={detailHref}
+                      className="text-xs text-blue-600 hover:underline flex items-center gap-1 font-semibold"
+                    >
+                      مشاهده پرونده
+                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
-                    <span className="text-xs text-slate-400">
-                      ({draft.lead.city}، {draft.lead.countryName})
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 font-mono uppercase text-slate-600">
-                      {draft.channel} • {draft.language}
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
-                      {draft.status}
-                    </span>
                   </div>
 
-                  <Link
-                    href={`/leads/${draft.lead.id}`}
-                    className="text-xs text-blue-600 hover:underline flex items-center gap-1 font-semibold"
-                  >
-                    پرونده سرنخ
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+                  {draft.subject && (
+                    <p className="text-xs font-semibold text-slate-700">
+                      موضوع: {draft.subject}
+                    </p>
+                  )}
 
-                {draft.subject && (
-                  <p className="text-xs font-semibold text-slate-800">
-                    موضوع: <span className="text-slate-600 font-normal">{draft.subject}</span>
-                  </p>
-                )}
-
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 leading-relaxed font-sans whitespace-pre-wrap">
-                  {draft.body}
+                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-xs text-slate-600 leading-relaxed font-sans whitespace-pre-wrap max-h-48 overflow-y-auto">
+                    {draft.body}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
     </div>
   );
 }
-

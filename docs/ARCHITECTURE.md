@@ -1,53 +1,107 @@
-# UrumSima Lead Intelligence — System Architecture
+# UrumSima Opportunity Intelligence V2 — System Architecture
 
-## Overview
-UrumSima Lead Intelligence is a private, local-first lead discovery, website intelligence, qualification, and outreach-preparation platform built specifically for UrumSima web agency operations.
+**Document Version:** 2.0.0 (Authoritative)  
+**System:** UrumSima Opportunity Intelligence  
+**Scope:** Global Two-Engine Lead & Project Discovery, Auditing, Scoring, and CRM Platform
+
+---
+
+## 1. High-Level Architectural Overview
+
+UrumSima Opportunity Intelligence operates on a private, local-first runtime with two independent discovery engines unified under a central canonical data model:
 
 ```mermaid
 flowchart TD
-    User["User / Browser"] --> NextUI["Next.js 15 App Router (UI / Dashboard / Actions)"]
-    NextUI --> Prisma["Prisma ORM (PostgreSQL 18)"]
-    NextUI --> BullMQ["BullMQ Queues (Redis 8)"]
+    User["User Interface / Browser (Next.js 15 App Router)"] --> API["Next.js API Routes (/api/*)"]
+    API --> Prisma["Prisma ORM (PostgreSQL 18)"]
+    API --> BullMQ["BullMQ Distributed Queues (Redis 8)"]
     
-    subgraph BackgroundWorker["Separate Background Worker Process"]
-        DiscoveryWorker["Discovery Worker"]
-        AuditWorker["Audit Worker (Playwright Chromium)"]
-        AiWorker["AI Worker (@google/genai)"]
+    subgraph Workers["Standalone Background Worker Process (workers/index.ts)"]
+        DiscoveryWorker["Engine A & B Discovery Worker"]
+        AuditWorker["Website Audit Worker (Playwright Chromium)"]
+        AiWorker["AI Strategic Analysis Worker (@google/genai)"]
     end
     
     BullMQ --> DiscoveryWorker
     BullMQ --> AuditWorker
     BullMQ --> AiWorker
     
-    DiscoveryWorker --> Overpass["OpenStreetMap / Overpass API"]
-    DiscoveryWorker --> Fixtures["Deterministic Fixture Provider"]
-    DiscoveryWorker --> Prisma
+    subgraph EngineA["Engine A: Business Opportunity Discovery"]
+        OSM["BIZ-F01: OpenStreetMap / Nominatim (Live Geo)"]
+        Wikidata["BIZ-F02: Wikidata SPARQL (Brands & Entities)"]
+        SecEdgar["BIZ-F04: SEC EDGAR Public Company Directory"]
+        GooglePlaces["BIZ-P01: Google Places API (Paid Optional)"]
+    end
     
-    AuditWorker --> SSRF["SSRF Protection & Safe DNS"]
-    SSRF --> TargetSites["Public Target Websites"]
-    AuditWorker --> Screenshots["storage/screenshots/"]
-    AuditWorker --> Prisma
+    subgraph EngineB["Engine B: Project & Procurement Discovery"]
+        TED["PRJ-F02: EU TED Procurement Tenders"]
+        Remotive["PRJ-F04: Remotive Remote Software Feeds"]
+        Arbeitnow["PRJ-F05: Arbeitnow European Tech Projects"]
+    end
     
-    AiWorker --> GeminiAPI["Google Gemini API (gemini-3.8-flash)"]
-    AiWorker --> Prisma
+    DiscoveryWorker --> EngineA
+    DiscoveryWorker --> EngineB
+    DiscoveryWorker --> Ingestion["Central Ingestion & Deduplication Service"]
+    Ingestion --> Prisma
+    
+    AuditWorker --> SSRF["SSRF Defense & IP Validator"]
+    SSRF --> Playwright["Playwright Headless Chromium Engine"]
+    Playwright --> DOMAudit["DOM & Network SEO / Technical Audit"]
+    DOMAudit --> SocialExtraction["Social & WhatsApp Extractor"]
+    SocialExtraction --> Prisma
+    
+    AiWorker --> GeminiAPI["Google Gemini API (Official SDK)"]
+    GeminiAPI --> Prisma
 ```
 
-## Runtime Architecture
+---
 
-1. **Web Application (Next.js 15 + React 19 + TypeScript):**
-   - App Router with server-side authentication (`urumsima_session` HMAC-signed cookie).
-   - Server components for real database-backed KPIs and dashboard charts.
-   - Client components for interactive CRM, campaign creation, and live modals.
+## 2. Canonical V2 Data Model
 
-2. **Database (PostgreSQL 18):**
-   - Stores normalized Leads, Provenance Sources, Website Audits, AI Analyses, Contacts, Activities, and Outreach Drafts.
-   - 15 relational tables with indexing on domains, names, and status codes.
+Unlike V1, which focused exclusively on legacy local leads, V2 introduces a unified `Opportunity` root that polymorphically attaches to either:
+1. `BusinessLeadDetails` (Engine A): Commercial enterprises needing new websites, e-commerce, or modernization.
+2. `ProjectListingDetails` (Engine B): RFPs, European public tenders, freelance contracts, and software project listings.
 
-3. **Job Queue (Redis 8.10 + BullMQ):**
-   - Decouples long-running crawling, API fetching, and browser audits from HTTP requests.
-   - Queues: `discovery`, `website-audit`, `ai-analysis`, `maintenance`.
+### Core Relational Entities:
+- **`Opportunity`**: Root entity storing title, type (`BUSINESS_LEAD`, `PROJECT_LISTING`), geography (`countryCode`, `city`, `address`), overall score (`scoreOverall`), priority (`HIGH`, `MEDIUM`, `LOW`), status, and do-not-contact state.
+- **`BusinessLeadDetails`**: 1-to-1 extension with legal name, official website URL, domain, website verification status, phone, email, and social profiles (Instagram, Facebook, WhatsApp, LinkedIn).
+- **`ProjectListingDetails`**: 1-to-1 extension with source platform, external ID, client details, budget range, currency, required skills, and deadline.
+- **`SourceRegistry`**: Catalog of 53 canonical sources categorized across BIZ, PRJ, WEB, AUD, and AI.
+- **`SourceRecord`**: Individual provenance records tracking external ID, retrieval method, timestamps, and raw permitted payload.
+- **`FieldProvenance`**: Granular field-level audit trail recording observed values, confidence, and timestamps.
+- **`WebsiteAudit`**: Deep technical audit reports generated by Playwright Chromium (LCP, performance, SEO, accessibility, security findings).
+- **`LeadAnalysis`**: AI-generated structured strategic briefs, detected pain points, and consultative recommendations.
+- **`OutreachDraft`**: Human-reviewed drafts for consultative emails (Engine A) and tailored technical proposals (Engine B).
 
-4. **Background Worker (Node.js TypeScript Process):**
-   - Dedicated standalone process (`workers/index.ts`).
-   - Implements bounded retries with exponential backoff and error tracking in `JobRun`.
+---
 
+## 3. Dual Independent Scoring Engines
+
+Section 34 defines two separate, transparent scoring algorithms:
+
+### 3.1 Business Opportunity Scoring (Engine A)
+Evaluates companies on a 0–100 scale:
+- **Service Fit (25%):** Highest score (95+) for businesses without any website or with broken websites.
+- **Website Improvement Opportunity (25%):** Penalizes poor performance, slow response time (>2500ms), missing HTTPS, or broken HTML elements.
+- **Commercial Legitimacy (15%):** Physical address, verified business category, and registered legal name.
+- **Commercial Potential (15%):** High-margin sectors (hospitality, industrial manufacturing, e-commerce, professional services).
+- **Contactability (10%):** Verified multi-channel reachability (WhatsApp, Phone, Email, Instagram, Facebook).
+- **Confidence (10%):** Grounded evidence verification.
+
+### 3.2 Project Fit Scoring (Engine B)
+Evaluates project listings and RFPs on a 0–100 scale:
+- **Skills & Stack Alignment (30%):** Match against agency core stack (Next.js, React, TypeScript, Node.js, UI/UX).
+- **Budget & Commercial Scope (20%):** Thresholds for viable contract budgets (EUR/USD).
+- **Client Credibility (15%):** Payment verification and historical ratings.
+- **Delivery Feasibility (15%):** Realistic timelines, clear deliverables, open status.
+- **Commercial Attractiveness (10%):** Redesign, SaaS, enterprise, or ongoing partnership scope.
+- **Listing Freshness (10%):** Penalizes stale (>14 days) or expired listings.
+
+---
+
+## 4. Security & Compliance Architecture
+
+1. **Deterministic SSRF Defense:** Website audits pass target URLs through `validateSafeUrl` before navigation, blocking loopback (`127.0.0.1`), private RFC1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), AWS/Cloud metadata endpoints (`169.254.169.254`), and IPv6 localhost.
+2. **Formula Injection Mitigation:** CSV exports sanitize every cell starting with `=`, `+`, `-`, `@`, `\t`, or `\r` by prefixing a single quote `'`.
+3. **Draft-Only Outreach:** Automated outreach is architecturally disabled. Drafts remain in `DRAFT` status until manually reviewed and sent by a human operator.
+4. **Honest Source Representation:** Platforms without public APIs (Upwork, LinkedIn, Yelp) are cataloged as `MANUAL_RESEARCH_ONLY` to comply with terms of service.

@@ -4,26 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Compass,
-  Target,
-  Users,
+  Building2,
+  FolderGit2,
+  Layers,
   Globe,
-  Mail,
+  FileText,
   BarChart3,
+  Database,
   Settings,
-  Shield,
 } from "lucide-react";
 import { SessionUser } from "@/lib/auth/session";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "نمای کلی داشبورد", icon: LayoutDashboard },
-  { href: "/discover", label: "کشف سرنخ جدید", icon: Compass },
-  { href: "/campaigns", label: "کمپین‌های کشف", icon: Target },
-  { href: "/leads", label: "مدیریت سرنخ‌ها (CRM)", icon: Users },
+  { href: "/discover", label: "کشف کسب‌وکارها (موتور A)", icon: Building2 },
+  { href: "/discover/projects", label: "کشف پروژه‌ها و مناقصات (موتور B)", icon: FolderGit2 },
+  { href: "/opportunities", label: "فرصت‌های یکپارچه (CRM)", icon: Layers },
   { href: "/audits", label: "ممیزی وب‌سایت‌ها", icon: Globe },
-  { href: "/outreach", label: "پیش‌نویس مکاتبات", icon: Mail },
-  { href: "/analytics", label: "آمار و نمودارها", icon: BarChart3 },
-  { href: "/settings", label: "تنظیمات و وضعیت", icon: Settings },
+  { href: "/outreach", label: "مکاتبات و پروپوزال‌ها", icon: FileText },
+  { href: "/analytics", label: "آمار و تحلیل داده‌ها", icon: BarChart3 },
+  { href: "/settings/sources", label: "منابع داده و اتصالات", icon: Database },
+  { href: "/settings", label: "تنظیمات سیستم", icon: Settings },
 ];
 
 export default function SidebarNav({ user }: { user: SessionUser }) {
@@ -39,7 +40,7 @@ export default function SidebarNav({ user }: { user: SessionUser }) {
           </div>
           <div>
             <span className="text-white font-bold text-base block leading-tight">اوروم‌سیما</span>
-            <span className="text-slate-400 text-xs block">Lead Intelligence</span>
+            <span className="text-slate-400 text-xs block">Opportunity Intelligence</span>
           </div>
         </div>
       </div>
@@ -85,4 +86,3 @@ export default function SidebarNav({ user }: { user: SessionUser }) {
     </aside>
   );
 }
-

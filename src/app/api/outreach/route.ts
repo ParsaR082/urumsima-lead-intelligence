@@ -8,14 +8,19 @@ export async function GET(request: Request) {
     await requireAuth();
     const { searchParams } = new URL(request.url);
     const leadId = searchParams.get("leadId");
+    const opportunityId = searchParams.get("opportunityId");
 
     const where: any = {};
+    if (opportunityId) where.opportunityId = opportunityId;
     if (leadId) where.leadId = leadId;
 
     const drafts = await prisma.outreachDraft.findMany({
       where,
       orderBy: { createdAt: "desc" },
       include: {
+        opportunity: {
+          select: { id: true, title: true, type: true, city: true, countryName: true, isDoNotContact: true },
+        },
         lead: {
           select: { id: true, name: true, city: true, websiteUrl: true, isDoNotContact: true },
         },
@@ -32,14 +37,19 @@ export async function POST(request: Request) {
   try {
     await requireAuth();
     const body = await request.json();
-    const { leadId, channel, language, tone } = body;
+    const { leadId, opportunityId, channel, language, tone } = body;
+    const targetId = opportunityId || leadId;
 
-    if (!leadId) {
-      return NextResponse.json({ error: "leadId الزامی است." }, { status: 400 });
+    if (!targetId) {
+      return NextResponse.json(
+        { error: "شناسه فرصت (opportunityId) یا شناسه سرنخ (leadId) الزامی است." },
+        { status: 400 }
+      );
     }
 
     const draft = await createOutreachDraft({
-      leadId,
+      opportunityId: opportunityId || undefined,
+      leadId: leadId || undefined,
       channel: channel || "EMAIL",
       language: language || "fa",
       tone: tone || "consultative",
@@ -68,4 +78,3 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
-

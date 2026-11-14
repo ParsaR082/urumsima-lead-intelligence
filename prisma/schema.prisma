@@ -12,6 +12,76 @@ enum Role {
   MEMBER
 }
 
+// -------------------------------------------------------------
+// V2 Canonical Enums
+// -------------------------------------------------------------
+
+enum OpportunityType {
+  BUSINESS_LEAD
+  PROJECT_LISTING
+  EMPLOYMENT_SIGNAL
+  PROCUREMENT_NOTICE
+}
+
+enum OpportunityPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum OpportunityStatus {
+  NEW
+  NEEDS_REVIEW
+  QUALIFIED
+  HIGH_PRIORITY
+  CONTACT_RESEARCH
+  OUTREACH_DRAFT_READY
+  CONTACTED_MANUALLY
+  REPLIED
+  MEETING
+  WON
+  LOST
+  DO_NOT_CONTACT
+  ARCHIVED
+}
+
+enum SourceAccessMode {
+  AVAILABLE_API
+  AVAILABLE_DATASET
+  AVAILABLE_FEED
+  MANUAL_IMPORT_ONLY
+  MANUAL_RESEARCH_ONLY
+  PENDING_REVIEW
+  UNAVAILABLE
+}
+
+enum BudgetType {
+  FIXED
+  HOURLY
+  RANGE
+  NOT_DISCLOSED
+}
+
+enum ProjectListingStatus {
+  OPEN
+  CLOSED
+  EXPIRED
+  PAUSED
+  UNKNOWN
+}
+
+enum WebsiteVerificationStatus {
+  NOT_RESEARCHED
+  NO_WEBSITE_FOUND_IN_PROVIDER_DATA
+  WEBSITE_NOT_YET_VERIFIED
+  WEBSITE_CONFIRMED_EXISTS
+  WEBSITE_CONFIRMED_UNAVAILABLE
+  WEBSITE_BLOCKED_OR_INACCESSIBLE
+  MULTIPLE_POSSIBLE_WEBSITES
+}
+
+// Legacy enums for backward compatibility
 enum LeadStatus {
   NEW
   NEEDS_REVIEW
@@ -68,6 +138,10 @@ enum OutreachDraftStatus {
   OPTED_OUT
 }
 
+// -------------------------------------------------------------
+// Core User & Industry Models
+// -------------------------------------------------------------
+
 model User {
   id           String     @id @default(cuid())
   email        String     @unique
@@ -92,6 +166,43 @@ model Industry {
   campaigns Campaign[]
 }
 
+// -------------------------------------------------------------
+// V2 Canonical Source Registry
+// -------------------------------------------------------------
+
+model SourceRegistry {
+  id                  String           @id // Stable source ID e.g. "BIZ-F01", "PRJ-F02", "BIZ-P01"
+  displayName         String
+  domain              String           // "business", "project", "employment", "procurement", "web_search", "enrichment", "audit", "ai"
+  accessMode          SourceAccessMode @default(PENDING_REVIEW)
+  costCategory        String           // "FREE", "PAID_USAGE", "COMMERCIAL_CONTRACT", "MANUAL"
+  docsUrl             String?
+  homepageUrl         String?
+  authType            String           @default("NONE") // "NONE", "API_KEY", "OAUTH2", "BASIC", "ACCOUNT_REQUIRED"
+  envKeyNames         Json             @default("[]")
+  countryCoverage     Json             @default("[\"GLOBAL\"]")
+  knownLimitations    String?
+  rateLimitRps        Float?
+  concurrencyLimit    Int              @default(1)
+  attributionRequired Boolean          @default(false)
+  attributionText     String?
+  attributionUrl      String?
+  licenseTermsUrl     String?
+  lastTermsReviewDate DateTime?
+  lastTestedAt        DateTime?
+  lastHealthStatus    String           @default("UNKNOWN") // "HEALTHY", "DEGRADED", "ERROR", "UNKNOWN"
+  lastErrorMessage    String?
+  enabled             Boolean          @default(false)
+  isScheduledEnabled  Boolean          @default(false)
+  exportEligible      Boolean          @default(true)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  sourceRecords       SourceRecord[]
+  providerRuns        ProviderSubRun[]
+}
+
+// Legacy discovery provider table for backward compatibility
 model DiscoveryProvider {
   id                  String       @id @default(cuid())
   key                 String       @unique
@@ -104,28 +215,83 @@ model DiscoveryProvider {
   leadSources         LeadSource[]
 }
 
+// -------------------------------------------------------------
+// V2 Unified Campaigns
+// -------------------------------------------------------------
+
 model Campaign {
-  id           String         @id @default(cuid())
-  name         String
-  countryCode  String
-  countryName  String
-  city         String
-  region       String?
-  industryId   String?
-  industry     Industry?      @relation(fields: [industryId], references: [id])
-  keywords     Json           @default("[]")
-  languages    Json           @default("[]")
-  providerKeys Json           @default("[]")
-  maxResults   Int            @default(50)
-  filters      Json           @default("{}")
-  status       CampaignStatus @default(DRAFT)
-  progress     Json           @default("{\"discovered\":0,\"processed\":0,\"total\":0}")
-  createdAt    DateTime       @default(now())
-  startedAt    DateTime?
-  completedAt  DateTime?
-  updatedAt    DateTime       @updatedAt
-  leads        CampaignLead[]
-  activities   Activity[]
+  id                String         @id @default(cuid())
+  name              String
+  discoveryMode     String         @default("BUSINESS") // "BUSINESS" | "PROJECT"
+  geographyMode     String         @default("WORLDWIDE") // "WORLDWIDE" | "CUSTOM"
+  countryCode       String         @default("GLOBAL")
+  countryName       String         @default("Worldwide")
+  city              String         @default("All")
+  region            String?
+  targetCountries   Json           @default("[]")
+  targetRegions     Json           @default("[]")
+  targetCities      Json           @default("[]")
+  serviceCategories Json           @default("[]")
+  industryId        String?
+  industry          Industry?      @relation(fields: [industryId], references: [id])
+  keywords          Json           @default("[]")
+  languages         Json           @default("[\"fa\",\"en\",\"de\"]")
+  providerKeys      Json           @default("[]")
+  maxResults        Int            @default(50)
+  budgetMin         Float?
+  budgetMax         Float?
+  currency          String?        @default("EUR")
+  spendCapEur       Float?
+  filters           Json           @default("{}")
+  status            CampaignStatus @default(DRAFT)
+  progress          Json           @default("{\"discovered\":0,\"processed\":0,\"total\":0}")
+  createdAt         DateTime       @default(now())
+  startedAt         DateTime?
+  completedAt       DateTime?
+  updatedAt         DateTime       @updatedAt
+
+  leads             CampaignLead[]
+  opportunities     CampaignOpportunity[]
+  providerRuns      ProviderSubRun[]
+  activities        Activity[]
+}
+
+model ProviderSubRun {
+  id                String         @id @default(cuid())
+  campaignId        String
+  campaign          Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sourceRegistryId  String
+  sourceRegistry    SourceRegistry @relation(fields: [sourceRegistryId], references: [id])
+  status            String         @default("WAITING") // "RUNNING", "COMPLETED", "FAILED", "CANCELLED"
+  recordsDiscovered Int            @default(0)
+  recordsNew        Int            @default(0)
+  recordsUpdated    Int            @default(0)
+  recordsDuplicate  Int            @default(0)
+  errorCount        Int            @default(0)
+  lastError         String?
+  apiCallsCount     Int            @default(0)
+  creditsUsed       Float          @default(0)
+  estimatedCostEur  Float          @default(0)
+  startedAt         DateTime?
+  completedAt       DateTime?
+
+  sourceRecords     SourceRecord[]
+
+  @@index([campaignId])
+  @@index([sourceRegistryId])
+}
+
+model CampaignOpportunity {
+  id            String      @id @default(cuid())
+  campaignId    String
+  campaign      Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  addedAt       DateTime    @default(now())
+
+  @@unique([campaignId, opportunityId])
+  @@index([campaignId])
+  @@index([opportunityId])
 }
 
 model CampaignLead {
@@ -137,7 +303,207 @@ model CampaignLead {
   addedAt    DateTime @default(now())
 
   @@unique([campaignId, leadId])
+  @@index([campaignId])
+  @@index([leadId])
 }
+
+// -------------------------------------------------------------
+// V2 Canonical Opportunity Root Model
+// -------------------------------------------------------------
+
+model Opportunity {
+  id                 String              @id @default(cuid())
+  type               OpportunityType     @default(BUSINESS_LEAD)
+  title              String
+  summary            String?
+  status             OpportunityStatus   @default(NEW)
+  priority           OpportunityPriority @default(MEDIUM)
+  countryCode        String?
+  countryName        String?
+  region             String?
+  city               String?
+  postalCode         String?
+  address            String?
+  latitude           Float?
+  longitude          Float?
+  languageCodes      Json                @default("[]")
+  scoreOverall       Int?
+  scoreConfidence    Float?
+  scoreVersion       String?
+  scoreExplanation   String?
+  isDoNotContact     Boolean             @default(false)
+  doNotContactReason String?
+  tags               Json                @default("[]")
+  firstSeenAt        DateTime            @default(now())
+  lastSeenAt         DateTime            @default(now())
+  lastVerifiedAt     DateTime?
+  archivedAt         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  businessLead       BusinessLeadDetails?
+  projectListing     ProjectListingDetails?
+  sources            SourceRecord[]
+  fieldProvenances   FieldProvenance[]
+  websites           Website[]
+  audits             WebsiteAudit[]
+  analyses           LeadAnalysis[]
+  contacts           Contact[]
+  outreachDrafts     OutreachDraft[]
+  activities         Activity[]
+  campaigns          CampaignOpportunity[]
+  mergesAsPrimary    OpportunityMerge[]    @relation("PrimaryOpportunity")
+  mergesAsMerged     OpportunityMerge[]    @relation("MergedOpportunity")
+
+  @@index([type])
+  @@index([status])
+  @@index([priority])
+  @@index([scoreOverall])
+  @@index([countryCode, city])
+  @@index([firstSeenAt])
+}
+
+model BusinessLeadDetails {
+  id                       String                    @id @default(cuid())
+  opportunityId            String                    @unique
+  opportunity              Opportunity               @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  legalName                String
+  tradingName              String?
+  normalizedName           String
+  industryKey              String?
+  categoryLabels           Json                      @default("[]")
+  businessType             String?
+  companySize              String?
+  officialWebsiteUrl       String?
+  normalizedDomain         String?
+  websiteStatus            WebsiteVerificationStatus @default(NOT_RESEARCHED)
+  websiteStatusExplanation String?
+  phone                    String?
+  normalizedPhone          String?
+  email                    String?
+  instagramUrl             String?
+  facebookUrl              String?
+  whatsappPhone            String?
+  linkedinUrl              String?
+  websiteQualityScore      Int?
+  businessPotentialScore   Int?
+  serviceFitScore          Int?
+  opportunityScore         Int?
+  confidenceScore          Float?
+  lastAuditedAt            DateTime?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+
+  @@index([normalizedDomain])
+  @@index([normalizedName])
+  @@index([industryKey])
+}
+
+model ProjectListingDetails {
+  id                           String               @id @default(cuid())
+  opportunityId                String               @unique
+  opportunity                  Opportunity          @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourcePlatform               String
+  externalListingId            String
+  canonicalUrl                 String?
+  originalUrl                  String?
+  fullDescription              String?
+  category                     String?
+  projectType                  String?
+  budgetType                   BudgetType           @default(NOT_DISCLOSED)
+  budgetMin                    Float?
+  budgetMax                    Float?
+  currency                     String?              @default("EUR")
+  period                       String?
+  clientDisplayName            String?
+  clientProfileUrl             String?
+  clientLocation               String?
+  clientVerified               Boolean              @default(false)
+  postedDate                   DateTime?
+  deadline                     DateTime?
+  expiryDate                   DateTime?
+  listingStatus                ProjectListingStatus @default(OPEN)
+  requiredSkills               Json                 @default("[]")
+  proposalsCount               Int?
+  clientRating                 Float?
+  isEmploymentSignal           Boolean              @default(false)
+  skillsFitScore               Int?
+  budgetFitScore               Int?
+  clientCredibilityScore       Int?
+  feasibilityScore             Int?
+  commercialAttractivenessScore Int?
+  freshnessScore               Int?
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+
+  @@index([sourcePlatform, externalListingId])
+  @@index([listingStatus])
+  @@index([postedDate])
+}
+
+model SourceRecord {
+  id                  String          @id @default(cuid())
+  opportunityId       String
+  opportunity         Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourceRegistryId    String
+  sourceRegistry      SourceRegistry  @relation(fields: [sourceRegistryId], references: [id])
+  externalId          String
+  originalUrl         String?
+  retrievedAt         DateTime        @default(now())
+  publishedAt         DateTime?
+  sourceUpdatedAt     DateTime?
+  retrievalMethod     String          @default("API") // "API", "FEED", "DATASET", "MANUAL_IMPORT", "FIXTURE"
+  providerRunId       String?
+  providerRun         ProviderSubRun? @relation(fields: [providerRunId], references: [id])
+  verificationStatus  String          @default("UNVERIFIED")
+  retentionDeadline   DateTime?
+  exportEligible      Boolean         @default(true)
+  contentHash         String?
+  permittedRawPayload Json?
+  fieldProvenance     Json            @default("{}")
+  createdAt           DateTime        @default(now())
+
+  @@unique([sourceRegistryId, externalId])
+  @@index([opportunityId])
+  @@index([sourceRegistryId])
+}
+
+model FieldProvenance {
+  id               String      @id @default(cuid())
+  opportunityId    String
+  opportunity      Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fieldName        String
+  sourceRegistryId String
+  sourceRecordId   String?
+  observedValue    String?
+  confidence       Float       @default(1.0)
+  retrievedAt      DateTime    @default(now())
+  validUntil       DateTime?
+  isCurrent        Boolean     @default(true)
+
+  @@index([opportunityId, fieldName])
+}
+
+model OpportunityMerge {
+  id                   String      @id @default(cuid())
+  primaryOpportunityId String
+  primaryOpportunity   Opportunity @relation("PrimaryOpportunity", fields: [primaryOpportunityId], references: [id], onDelete: Cascade)
+  mergedOpportunityId  String
+  mergedOpportunity    Opportunity @relation("MergedOpportunity", fields: [mergedOpportunityId], references: [id], onDelete: Cascade)
+  mergeReason          String
+  confidence           Float
+  mergedAt             DateTime    @default(now())
+  isReverted           Boolean     @default(false)
+  revertedAt           DateTime?
+  mergeSnapshot        Json        @default("{}")
+
+  @@index([primaryOpportunityId])
+  @@index([mergedOpportunityId])
+}
+
+// -------------------------------------------------------------
+// Legacy Lead Model (Preserved for 100% backward compatibility)
+// -------------------------------------------------------------
 
 model Lead {
   id                     String         @id @default(cuid())
@@ -209,10 +575,16 @@ model LeadSource {
   @@index([leadId])
 }
 
+// -------------------------------------------------------------
+// Shared Sub-Models (Linked to Opportunity and Lead)
+// -------------------------------------------------------------
+
 model Website {
   id               String         @id @default(cuid())
-  leadId           String
-  lead             Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  opportunityId    String?
+  opportunity      Opportunity?   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId           String?
+  lead             Lead?          @relation(fields: [leadId], references: [id], onDelete: Cascade)
   url              String
   normalizedDomain String
   status           String         @default("UNCHECKED")
@@ -224,14 +596,17 @@ model Website {
   updatedAt        DateTime       @updatedAt
   audits           WebsiteAudit[]
 
+  @@index([opportunityId])
   @@index([leadId])
   @@index([normalizedDomain])
 }
 
 model WebsiteAudit {
   id                  String         @id @default(cuid())
-  leadId              String
-  lead                Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  opportunityId       String?
+  opportunity         Opportunity?   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId              String?
+  lead                Lead?          @relation(fields: [leadId], references: [id], onDelete: Cascade)
   websiteId           String?
   website             Website?       @relation(fields: [websiteId], references: [id])
   status              AuditStatus    @default(PENDING)
@@ -251,13 +626,16 @@ model WebsiteAudit {
   createdAt           DateTime       @default(now())
   analyses            LeadAnalysis[]
 
+  @@index([opportunityId])
   @@index([leadId])
 }
 
 model LeadAnalysis {
   id                String         @id @default(cuid())
-  leadId            String
-  lead              Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  opportunityId     String?
+  opportunity       Opportunity?   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId            String?
+  lead              Lead?          @relation(fields: [leadId], references: [id], onDelete: Cascade)
   websiteAuditId    String?
   websiteAudit      WebsiteAudit?  @relation(fields: [websiteAuditId], references: [id])
   status            AnalysisStatus @default(PENDING)
@@ -271,60 +649,70 @@ model LeadAnalysis {
   createdAt         DateTime       @default(now())
   completedAt       DateTime?
 
+  @@index([opportunityId])
   @@index([leadId])
   @@index([inputFingerprint])
 }
 
 model Contact {
-  id                     String   @id @default(cuid())
-  leadId                 String
-  lead                   Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  type                   String
-  value                  String
-  sourceUrl              String?
-  sourceProvider         String?
-  retrievedAt            DateTime @default(now())
-  verificationStatus     String   @default("UNVERIFIED")
-  lawfulBasisNotes       String?
-  isPublicBusinessContact Boolean  @default(true)
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  id                      String       @id @default(cuid())
+  opportunityId           String?
+  opportunity             Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId                  String?
+  lead                    Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type                    String
+  value                   String
+  sourceUrl               String?
+  sourceProvider          String?
+  retrievedAt             DateTime     @default(now())
+  verificationStatus      String       @default("UNVERIFIED")
+  lawfulBasisNotes        String?
+  isPublicBusinessContact Boolean      @default(true)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
 
+  @@index([opportunityId])
   @@index([leadId])
 }
 
 model OutreachDraft {
-  id            String              @id @default(cuid())
-  leadId        String
-  lead          Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  channel       String
-  language      String              @default("fa")
-  subject       String?
-  body          String
-  status        OutreachDraftStatus @default(DRAFT)
-  generatedBy   String              @default("GEMINI")
-  reviewedAt    DateTime?
+  id             String              @id @default(cuid())
+  opportunityId  String?
+  opportunity    Opportunity?        @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId         String?
+  lead           Lead?               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel        String
+  language       String              @default("fa")
+  subject        String?
+  body           String
+  status         OutreachDraftStatus @default(DRAFT)
+  generatedBy    String              @default("GEMINI")
+  reviewedAt     DateTime?
   manuallySentAt DateTime?
-  responseNotes String?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  responseNotes  String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
+  @@index([opportunityId])
   @@index([leadId])
 }
 
 model Activity {
-  id          String    @id @default(cuid())
-  leadId      String?
-  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  campaignId  String?
-  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  userId      String?
-  user        User?     @relation(fields: [userId], references: [id])
-  type        String
-  description String
-  metadata    Json      @default("{}")
-  createdAt   DateTime  @default(now())
+  id            String       @id @default(cuid())
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  leadId        String?
+  lead          Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaignId    String?
+  campaign      Campaign?    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?        @relation(fields: [userId], references: [id])
+  type          String
+  description   String
+  metadata      Json         @default("{}")
+  createdAt     DateTime     @default(now())
 
+  @@index([opportunityId])
   @@index([leadId])
   @@index([campaignId])
 }
@@ -355,4 +743,3 @@ model JobRun {
   @@index([queueName, status])
   @@index([externalQueueJobId])
 }
-
