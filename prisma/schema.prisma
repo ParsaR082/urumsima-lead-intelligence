@@ -1,0 +1,358 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum LeadStatus {
+  NEW
+  NEEDS_REVIEW
+  QUALIFIED
+  HIGH_PRIORITY
+  CONTACT_RESEARCH
+  OUTREACH_DRAFT_READY
+  CONTACTED_MANUALLY
+  REPLIED
+  MEETING
+  WON
+  LOST
+  DO_NOT_CONTACT
+  ARCHIVED
+}
+
+enum WebsiteStatus {
+  NO_WEBSITE_FOUND
+  NOT_RESEARCHED
+  CONFIRMED_UNAVAILABLE
+  REACHABLE
+  UNREACHABLE
+}
+
+enum CampaignStatus {
+  DRAFT
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  CANCELLED
+}
+
+enum AuditStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum AnalysisStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum OutreachDraftStatus {
+  DRAFT
+  REVIEWED
+  SENT_MANUALLY
+  REPLIED
+  OPTED_OUT
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  name         String
+  role         Role       @default(MEMBER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  activities   Activity[]
+}
+
+model Industry {
+  id        String     @id @default(cuid())
+  key       String     @unique
+  name      String
+  parentId  String?
+  parent    Industry?  @relation("IndustryHierarchy", fields: [parentId], references: [id])
+  children  Industry[] @relation("IndustryHierarchy")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  leads     Lead[]
+  campaigns Campaign[]
+}
+
+model DiscoveryProvider {
+  id                  String       @id @default(cuid())
+  key                 String       @unique
+  displayName         String
+  enabled             Boolean      @default(true)
+  configurationStatus String       @default("CONFIGURED")
+  termsNotes          String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  leadSources         LeadSource[]
+}
+
+model Campaign {
+  id           String         @id @default(cuid())
+  name         String
+  countryCode  String
+  countryName  String
+  city         String
+  region       String?
+  industryId   String?
+  industry     Industry?      @relation(fields: [industryId], references: [id])
+  keywords     Json           @default("[]")
+  languages    Json           @default("[]")
+  providerKeys Json           @default("[]")
+  maxResults   Int            @default(50)
+  filters      Json           @default("{}")
+  status       CampaignStatus @default(DRAFT)
+  progress     Json           @default("{\"discovered\":0,\"processed\":0,\"total\":0}")
+  createdAt    DateTime       @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+  updatedAt    DateTime       @updatedAt
+  leads        CampaignLead[]
+  activities   Activity[]
+}
+
+model CampaignLead {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId     String
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  addedAt    DateTime @default(now())
+
+  @@unique([campaignId, leadId])
+}
+
+model Lead {
+  id                     String         @id @default(cuid())
+  name                   String
+  normalizedName         String
+  description            String?
+  industryId             String?
+  industry               Industry?      @relation(fields: [industryId], references: [id])
+  countryCode            String
+  countryName            String
+  city                   String
+  region                 String?
+  address                String?
+  normalizedAddress      String?
+  websiteUrl             String?
+  normalizedDomain       String?
+  phone                  String?
+  email                  String?
+  instagramUrl           String?
+  facebookUrl            String?
+  whatsappPhone          String?
+  linkedinCompanyUrl     String?
+  latitude               Float?
+  longitude              Float?
+  websiteStatus          WebsiteStatus  @default(NOT_RESEARCHED)
+  leadStatus             LeadStatus     @default(NEW)
+  isDoNotContact         Boolean        @default(false)
+  businessPotentialScore Int?
+  websiteQualityScore    Int?
+  serviceFitScore        Int?
+  opportunityScore       Int?
+  scoreExplanation       String?
+  lastDiscoveredAt       DateTime?
+  lastAuditedAt          DateTime?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  sources                LeadSource[]
+  websites               Website[]
+  audits                 WebsiteAudit[]
+  analyses               LeadAnalysis[]
+  contacts               Contact[]
+  outreachDrafts         OutreachDraft[]
+  activities             Activity[]
+  campaigns              CampaignLead[]
+
+  @@index([normalizedDomain])
+  @@index([normalizedName])
+  @@index([countryCode, city])
+  @@index([leadStatus])
+  @@index([opportunityScore])
+}
+
+model LeadSource {
+  id                 String            @id @default(cuid())
+  leadId             String
+  lead               Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  providerId         String
+  provider           DiscoveryProvider @relation(fields: [providerId], references: [id])
+  externalId         String
+  sourceUrl          String?
+  retrievedAt        DateTime          @default(now())
+  fieldProvenance    Json              @default("{}")
+  permittedMetadata  Json              @default("{}")
+  verificationStatus String            @default("UNVERIFIED")
+  createdAt          DateTime          @default(now())
+
+  @@unique([providerId, externalId])
+  @@index([leadId])
+}
+
+model Website {
+  id               String         @id @default(cuid())
+  leadId           String
+  lead             Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  url              String
+  normalizedDomain String
+  status           String         @default("UNCHECKED")
+  httpStatus       Int?
+  lastCheckedAt    DateTime?
+  redirectChain    Json           @default("[]")
+  metadata         Json           @default("{}")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  audits           WebsiteAudit[]
+
+  @@index([leadId])
+  @@index([normalizedDomain])
+}
+
+model WebsiteAudit {
+  id                  String         @id @default(cuid())
+  leadId              String
+  lead                Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  websiteId           String?
+  website             Website?       @relation(fields: [websiteId], references: [id])
+  status              AuditStatus    @default(PENDING)
+  startedAt           DateTime?
+  completedAt         DateTime?
+  pageCount           Int            @default(0)
+  technicalScore      Int?
+  performanceScore    Int?
+  accessibilityScore  Int?
+  bestPracticesScore  Int?
+  seoScore            Int?
+  metrics             Json           @default("{}")
+  findings            Json           @default("[]")
+  evidence            Json           @default("{}")
+  toolVersions        Json           @default("{}")
+  errorMessage        String?
+  createdAt           DateTime       @default(now())
+  analyses            LeadAnalysis[]
+
+  @@index([leadId])
+}
+
+model LeadAnalysis {
+  id                String         @id @default(cuid())
+  leadId            String
+  lead              Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  websiteAuditId    String?
+  websiteAudit      WebsiteAudit?  @relation(fields: [websiteAuditId], references: [id])
+  status            AnalysisStatus @default(PENDING)
+  model             String
+  promptVersion     String
+  inputFingerprint  String
+  businessSummary   String?
+  structuredResult  Json           @default("{}")
+  tokenUsage        Json           @default("{}")
+  errorMessage      String?
+  createdAt         DateTime       @default(now())
+  completedAt       DateTime?
+
+  @@index([leadId])
+  @@index([inputFingerprint])
+}
+
+model Contact {
+  id                     String   @id @default(cuid())
+  leadId                 String
+  lead                   Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type                   String
+  value                  String
+  sourceUrl              String?
+  sourceProvider         String?
+  retrievedAt            DateTime @default(now())
+  verificationStatus     String   @default("UNVERIFIED")
+  lawfulBasisNotes       String?
+  isPublicBusinessContact Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([leadId])
+}
+
+model OutreachDraft {
+  id            String              @id @default(cuid())
+  leadId        String
+  lead          Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel       String
+  language      String              @default("fa")
+  subject       String?
+  body          String
+  status        OutreachDraftStatus @default(DRAFT)
+  generatedBy   String              @default("GEMINI")
+  reviewedAt    DateTime?
+  manuallySentAt DateTime?
+  responseNotes String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([leadId])
+}
+
+model Activity {
+  id          String    @id @default(cuid())
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  type        String
+  description String
+  metadata    Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([leadId])
+  @@index([campaignId])
+}
+
+model AppSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model JobRun {
+  id                 String    @id @default(cuid())
+  queueName          String
+  jobType            String
+  externalQueueJobId String?
+  status             String    @default("WAITING")
+  progress           Int       @default(0)
+  attempts           Int       @default(0)
+  errorMessage       String?
+  payload            Json?
+  result             Json?
+  createdAt          DateTime  @default(now())
+  startedAt          DateTime?
+  completedAt        DateTime?
+
+  @@index([queueName, status])
+  @@index([externalQueueJobId])
+}
+
