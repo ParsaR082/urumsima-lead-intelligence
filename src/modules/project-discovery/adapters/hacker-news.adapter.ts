@@ -63,18 +63,32 @@ export class HackerNewsWhoIsHiringAdapter extends BaseProjectAdapter {
     const listings: RawDiscoveredListing[] = [];
 
     try {
-      // Find latest Ask HN stories
-      const topStoriesRes = await fetch("https://hacker-news.firebaseio.com/v0/askstories.json", {
-        headers: { "User-Agent": COMPLIANT_UA },
-        signal: AbortSignal.timeout(6000),
-      });
-
-      if (!topStoriesRes.ok) {
-        throw new Error(`HN top stories returned HTTP ${topStoriesRes.status}`);
+      // 1. Resolve monthly threads from official 'whoishiring' account
+      let targetIds: number[] = [];
+      try {
+        const userRes = await fetch("https://hacker-news.firebaseio.com/v0/user/whoishiring.json", {
+          headers: { "User-Agent": COMPLIANT_UA },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (userRes.ok) {
+          const userJson = await userRes.json();
+          targetIds = (userJson.submitted || []).slice(0, 5);
+        }
+      } catch (err) {
+        logger.warn("[HackerNewsAdapter] whoishiring user fetch failed, trying askstories fallback");
       }
 
-      const storyIds: number[] = await topStoriesRes.json();
-      const targetIds = storyIds.slice(0, 10);
+      // Fallback to askstories if user resolution failed
+      if (targetIds.length === 0) {
+        const topStoriesRes = await fetch("https://hacker-news.firebaseio.com/v0/askstories.json", {
+          headers: { "User-Agent": COMPLIANT_UA },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (topStoriesRes.ok) {
+          const storyIds: number[] = await topStoriesRes.json();
+          targetIds = storyIds.slice(0, 10);
+        }
+      }
 
       for (const id of targetIds) {
         const itemRes = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
@@ -89,10 +103,9 @@ export class HackerNewsWhoIsHiringAdapter extends BaseProjectAdapter {
             if (
               titleLower.includes("freelancer") ||
               titleLower.includes("seeking freelancer") ||
-              titleLower.includes("who wants to be hired") ||
               titleLower.includes("who is hiring")
             ) {
-              // We found the freelance thread! Get up to 15 top comments
+              // We found the thread! Get top comments
               const kids: number[] = (item.kids || []).slice(0, limit);
               for (const kidId of kids) {
                 const commentRes = await fetch(`https://hacker-news.firebaseio.com/v0/item/${kidId}.json`, {

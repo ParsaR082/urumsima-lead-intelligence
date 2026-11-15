@@ -16,19 +16,24 @@ export class ProjectScoringEngine {
   calculateScore(input: ScoreInput): ProjectScoreResult {
     const { normalized, classification } = input;
 
-    // If permanent employment vacancy, cap score strictly below 40
-    if (classification.isPermanentEmployment) {
+    // If permanent employment vacancy or general discussion, cap score strictly below 40
+    if (
+      classification.isPermanentEmployment ||
+      classification.intent === "PERMANENT_EMPLOYMENT_VACANCY" ||
+      classification.intent === "GENERAL_DISCUSSION" ||
+      classification.intent === "IRRELEVANT"
+    ) {
       return {
-        overallScore: 30,
-        skillsFitScore: 40,
-        budgetFitScore: 30,
-        clientCredibilityScore: 50,
-        feasibilityScore: 40,
-        commercialAttractivenessScore: 20,
+        overallScore: 28,
+        skillsFitScore: 35,
+        budgetFitScore: 20,
+        clientCredibilityScore: 40,
+        feasibilityScore: 30,
+        commercialAttractivenessScore: 15,
         freshnessScore: 50,
         priority: "LOW",
         status: "ARCHIVED",
-        explanation: "Permanent employment listing filtered out from freelance/outsourced project pipeline.",
+        explanation: `${classification.intent} listing filtered out from freelance/outsourced project pipeline.`,
       };
     }
 

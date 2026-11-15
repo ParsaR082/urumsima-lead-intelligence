@@ -32,10 +32,12 @@ storage/exports/*
 storage/screenshots/*
 storage/reports/*
 storage/opportunity-reports/*
+storage/live-verification/*
 !storage/exports/.gitkeep
 !storage/screenshots/.gitkeep
 !storage/reports/.gitkeep
 !storage/opportunity-reports/.gitkeep
+!storage/live-verification/.gitkeep
 
 # Playwright & test reports
 test-results/

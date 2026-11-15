@@ -102,27 +102,19 @@ Respond with STRICT JSON adhering to this schema:
     const hasFr = /[éèêàùç]/.test(text) || /\b(développement|projet|création|site web)\b/i.test(text);
 
     // 2. Detect Permanent Employment vs Freelance Contract
-    const employmentKeywords = [
-      "full-time",
-      "full time",
-      "vollzeit",
-      "cdi",
-      "permanent position",
-      "401k",
-      "health insurance",
-      "annual salary",
-      "in-house role",
-      "pension plan",
-      "paid vacation",
-    ];
-    const isEmployment = employmentKeywords.some((k) => text.includes(k)) || normalized.isEmploymentSignal;
+    // Use word boundaries so that "intern" does NOT match "internet", "international", etc.
+    const employmentRegex = /\b(full-time|full time|vollzeit|cdi|permanent position|401k|health insurance|annual salary|in-house role|pension plan|paid vacation|internship|intern|interns|praktikum|werkstudent|trainee|apprenticeship)\b/i;
+    const isEmployment = employmentRegex.test(text) || normalized.isEmploymentSignal;
+    const isDiscussion = /(\bhow to\b|\bquestion\b|\bdiscussion\b|\bportfolio review\b|\bwhat do you think\b|\blooking for advice\b)/i.test(text);
 
     // 3. Detect Intent
     let intent: OpportunityIntent = "CONTRACT_OPPORTUNITY";
-    if (isEmployment) {
-      intent = "PERMANENT_EMPLOYMENT_VACANCY";
-    } else if (raw.sourceKey.includes("ted") || text.includes("tender") || text.includes("ausschreibung")) {
+    if (raw.sourceKey.includes("ted") || text.includes("tender") || text.includes("ausschreibung") || text.includes("procurement")) {
       intent = "PUBLIC_TENDER";
+    } else if (isEmployment) {
+      intent = "PERMANENT_EMPLOYMENT_VACANCY";
+    } else if (isDiscussion) {
+      intent = "GENERAL_DISCUSSION";
     } else if (text.includes("rfp") || text.includes("request for proposal")) {
       intent = "REQUEST_FOR_PROPOSALS";
     } else if (text.includes("recommend") || text.includes("any agency") || text.includes("who can recommend")) {
@@ -135,14 +127,14 @@ Respond with STRICT JSON adhering to this schema:
       intent = "CONTRACT_OPPORTUNITY";
     }
 
-    const isQualifiedProject = !isEmployment;
+    const isQualifiedProject = !isEmployment && !isDiscussion;
 
     // 4. Detect Services
     const serviceCategories: ServiceCategory[] = [];
     if (/e-commerce|shop|online-shop|shopify|woocommerce|magento|فروشگاه/i.test(text)) {
       serviceCategories.push("ECOMMERCE_DEVELOPMENT");
     }
-    if (/redesign|re-design|überarbeitung|بازطراحی/i.test(text)) {
+    if (/redesign|re-design|überarbeitung|refactor|revamp|redesigning|بازطراحی/i.test(text)) {
       serviceCategories.push("WEBSITE_REDESIGN");
     }
     if (/mobile app|ios|android|react native|flutter|اپلیکیشن/i.test(text)) {
@@ -153,6 +145,9 @@ Respond with STRICT JSON adhering to this schema:
     }
     if (/ui\/ux|design|figma|wireframe|طراحی/i.test(text)) {
       serviceCategories.push("UI_UX_DESIGN");
+    }
+    if (/(\bseo\b|search engine optimization|suchmaschinenoptimierung|backlinks|keyword research)/i.test(text)) {
+      serviceCategories.push("SEO_OPTIMIZATION");
     }
     if (/backend|api|database|microservice|پایگاه داده/i.test(text)) {
       serviceCategories.push("BACKEND_API");
@@ -201,6 +196,7 @@ Respond with STRICT JSON adhering to this schema:
         WEB_APPLICATION: "توسعه وب‌اپلیکیشن اختصاصی",
         UI_UX_DESIGN: "طراحی رابط و تجربه کاربری (UI/UX)",
         WORDPRESS_SHOPIFY: "راه‌اندازی سایت وردپرس / شاپیفای",
+        SEO_OPTIMIZATION: "خدمات سئو و بهینه‌سازی موتور جستجو",
         BACKEND_API: "توسعه بک‌اند و وب‌سرویس API",
         CORPORATE_WEBSITE: "طراحی وبسایت شرکتی",
         CUSTOM_SOFTWARE: "توسعه نرم‌افزار و سیستم اختصاصی",

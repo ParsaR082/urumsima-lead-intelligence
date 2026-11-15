@@ -35,7 +35,7 @@ export class TedProcurementAdapter extends BaseProjectAdapter {
       const res = await fetch("https://api.ted.europa.eu/v3/notices/search", {
         method: "POST",
         headers: { "User-Agent": COMPLIANT_UA, "Content-Type": "application/json" },
-        body: JSON.stringify({ q: "CPV=72000000", limit: 1 }),
+        body: JSON.stringify({ query: "classification-cpv=72*", fields: ["publication-number"], limit: 1 }),
         signal: AbortSignal.timeout(6000),
       });
 
@@ -65,10 +65,10 @@ export class TedProcurementAdapter extends BaseProjectAdapter {
     const page = options.cursor ? parseInt(options.cursor, 10) : 1;
 
     try {
-      // CPV 72000000-5 = IT services: consulting, software development, Internet and support
+      // CPV 72* = IT services: consulting, software development, Internet and support
       const body = {
-        q: "CPV=72000000",
-        fields: ["ND", "TI", "AB", "CY", "DT", "VALUE"],
+        query: "classification-cpv=72* SORT BY publication-date DESC",
+        fields: ["publication-number", "notice-title", "buyer-name", "buyer-country", "publication-date"],
         limit,
         page,
       };
@@ -88,12 +88,19 @@ export class TedProcurementAdapter extends BaseProjectAdapter {
       const notices: any[] = json.notices || [];
 
       const listings: RawDiscoveredListing[] = notices.map((n: any) => {
-        const noticeId = n.ND || String(Math.random());
-        const originalUrl = `https://ted.europa.eu/en/notice/-/detail/${noticeId}`;
-        const title = this.sanitizeText(n.TI?.en || n.TI?.de || Object.values(n.TI || {})[0] || "Public IT Contract");
-        const summary = this.sanitizeText(n.AB?.en || n.AB?.de || Object.values(n.AB || {})[0] || "");
-        const countryCode = n.CY || "EU";
-        const publishedAt = n.DT ? new Date(n.DT) : new Date();
+        const noticeId = n["publication-number"] || n.ND || String(Math.random());
+        const originalUrl = n.links?.htmlDirect?.ENG || n.links?.html?.ENG || `https://ted.europa.eu/en/notice/-/detail/${noticeId}`;
+        const titleObj = n["notice-title"] || n.TI || {};
+        const title = this.sanitizeText(titleObj.eng || titleObj.en || titleObj.deu || titleObj.de || Object.values(titleObj)[0] || "Public IT Contract");
+        const buyerName = n["buyer-name"]?.eng?.[0] || n["buyer-name"]?.deu?.[0] || (Object.values(n["buyer-name"] || {})[0] as any)?.[0] || undefined;
+        const buyerCountry = Array.isArray(n["buyer-country"]) ? n["buyer-country"][0] : (n["buyer-country"] || "EU");
+        
+        let publishedAt = new Date();
+        if (n["publication-date"]) {
+          const cleanDateStr = String(n["publication-date"]).split("+")[0].split("Z")[0];
+          const d = new Date(cleanDateStr);
+          if (!isNaN(d.getTime())) publishedAt = d;
+        }
 
         return {
           sourceKey: this.sourceKey,
@@ -101,14 +108,20 @@ export class TedProcurementAdapter extends BaseProjectAdapter {
           originalUrl,
           canonicalUrl: originalUrl,
           originalTitle: title,
-          originalDescription: summary,
+          originalDescription: `EU Public Procurement IT Notice ${noticeId} published by ${buyerName || "Public Sector Entity"} in ${buyerCountry}.`,
           originalLanguage: "en",
-          countryCode,
-          budgetRaw: n.VALUE ? `${n.VALUE} EUR` : undefined,
-          budgetAmount: typeof n.VALUE === "number" ? n.VALUE : undefined,
+          countryCode: buyerCountry,
           budgetCurrency: "EUR",
+          clientRaw: {
+            companyName: buyerName,
+            country: buyerCountry,
+          },
           publishedAt,
-          rawMetadata: { cpv: "72000000", noticeData: n },
+          rawMetadata: {
+            publicationNumber: noticeId,
+            buyerName,
+            buyerCountry,
+          },
         };
       });
 

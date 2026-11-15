@@ -156,3 +156,4 @@ On application bootstrap and worker startup, `ProjectSourceRegistry.syncDatabase
 - Creates missing `SourceMonitoringConfig` rows in PostgreSQL if they do not yet exist.
 - Preserves administrator modifications to polling intervals or enabled states.
 - Ensures all sources can be toggled or tested on-demand via the dashboard at `/discover/projects`.
+

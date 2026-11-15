@@ -305,3 +305,4 @@ sudo journalctl -u urumsima-web -f
 # View live worker logs
 sudo journalctl -u urumsima-worker -f --output=cat
 ```
+

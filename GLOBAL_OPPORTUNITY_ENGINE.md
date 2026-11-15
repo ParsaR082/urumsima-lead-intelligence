@@ -258,3 +258,4 @@ The system is fully accessible via the web application dashboard at `/discover/p
 - `GET /api/projects/reports` - Historical daily reports list.
 - `POST /api/projects/reports/generate` - Manual report trigger.
 - `GET /api/projects/reports/[id]/download` - Secure CSV download stream.
+
