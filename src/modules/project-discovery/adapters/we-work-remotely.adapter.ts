@@ -189,3 +189,4 @@ export class WeWorkRemotelyProjectAdapter extends BaseProjectAdapter {
     };
   }
 }
+

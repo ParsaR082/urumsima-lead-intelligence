@@ -1,0 +1,8 @@
+﻿SourceKey,SourceName,TotalRetrieved,ValidNormalized,DirectClientProjects,AgencyRequests,FreelanceContracts,ContractorJobs,PermanentEmployment,PublicTenders,SelfPromotion,IrrelevantListings,InsufficientInfo,CommerciallyUsefulCount,CommerciallyUsefulPct,HighPriorityCount,CommercialRank
+ted-procurement,EU Tenders Electronic Daily (Public Procurement),20,20,0,0,0,0,0,20,0,0,0,20,100%,14,1
+freelancer-projects,Freelancer.com Worldwide Active Projects,55,55,9,0,1,0,0,0,0,45,0,10,18.2%,55,2
+workingnomads-projects,Working Nomads Remote Development & Tech Contracts,25,25,1,0,0,7,17,0,0,0,0,8,32%,1,3
+weworkremotely-projects,We Work Remotely Programming & Contract Projects,25,25,3,0,1,1,15,0,0,0,5,5,20%,5,4
+arbeitnow-projects,Arbeitnow European Tech & Contract Opportunities,25,25,0,0,0,4,21,0,0,0,0,4,16%,0,5
+remotive-projects,Remotive Public Projects & Contracts,16,16,1,0,0,2,4,0,0,9,0,3,18.8%,4,6
+hackernews-freelance,Hacker News Freelance & Contract Requests,19,19,0,0,0,0,14,0,0,0,5,0,0%,1,7

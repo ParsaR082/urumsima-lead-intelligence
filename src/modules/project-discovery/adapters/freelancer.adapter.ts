@@ -72,7 +72,7 @@ export class FreelancerProjectAdapter extends BaseProjectAdapter {
   }
 
   async fetchLatest(options: FetchOptions): Promise<SourceFetchResult> {
-    const limit = Math.min(options.limit || 20, 50);
+    const limit = Math.min(options.limit || 20, 100);
     const url = `https://www.freelancer.com/api/projects/0.1/projects/active/?limit=${limit}&compact=true&job_details=true`;
 
     try {
@@ -179,3 +179,4 @@ export class FreelancerProjectAdapter extends BaseProjectAdapter {
     };
   }
 }
+

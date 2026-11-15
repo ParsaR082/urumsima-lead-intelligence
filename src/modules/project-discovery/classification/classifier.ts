@@ -111,10 +111,18 @@ Respond with STRICT JSON adhering to this schema:
     const isEmployment = employmentRegex.test(text) || normalized.isEmploymentSignal;
     const isDiscussion = /(\bhow to\b|\bquestion\b|\bdiscussion\b|\bportfolio review\b|\bwhat do you think\b|\blooking for advice\b)/i.test(text);
 
+    // Physical errand / non-digital task detection (e.g. on Freelancer or classifieds)
+    const isPhysicalOrNonDigital =
+      /\b(document verification visit|visit location|in-person visit|visit amsterdam|physical visit|courier|pickup|pick up|delivery driver|mystery shopper|physical inspection|hardware repair|cleaner|plumber|handyman)\b/i.test(
+        text
+      ) && !/\b(website|software|web app|coding|code|developer|frontend|backend|ui\/ux|api|react|wordpress)\b/i.test(text);
+
     // 3. Detect Intent
     let intent: OpportunityIntent = "CONTRACT_OPPORTUNITY";
     if (isSelfPromotion) {
       intent = "SELF_PROMOTION";
+    } else if (isPhysicalOrNonDigital) {
+      intent = "IRRELEVANT";
     } else if (raw.sourceKey.includes("ted") || text.includes("tender") || text.includes("ausschreibung") || text.includes("procurement")) {
       intent = "PUBLIC_TENDER";
     } else if (isEmployment) {
@@ -139,7 +147,7 @@ Respond with STRICT JSON adhering to this schema:
       intent = "CONTRACT_OPPORTUNITY";
     }
 
-    const isQualifiedProject = !isEmployment && !isDiscussion && !isSelfPromotion;
+    const isQualifiedProject = !isEmployment && !isDiscussion && !isSelfPromotion && !isPhysicalOrNonDigital;
 
     // 4. Detect Services
     const serviceCategories: ServiceCategory[] = [];
@@ -168,7 +176,11 @@ Respond with STRICT JSON adhering to this schema:
       serviceCategories.push("WORDPRESS_SHOPIFY");
     }
     if (serviceCategories.length === 0) {
-      serviceCategories.push("CORPORATE_WEBSITE", "CUSTOM_SOFTWARE");
+      if (/website|webseite|web site|site web|portal|سایت|وبسایت/i.test(text)) {
+        serviceCategories.push("CORPORATE_WEBSITE");
+      } else if (/software|app|application|platform|system|code|entwickler|developer|program/i.test(text)) {
+        serviceCategories.push("CUSTOM_SOFTWARE");
+      }
     }
 
     // 5. Detect Technologies

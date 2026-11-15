@@ -16,16 +16,18 @@ export class ProjectScoringEngine {
   calculateScore(input: ScoreInput): ProjectScoreResult {
     const { normalized, classification } = input;
 
-    // If permanent employment vacancy, general discussion, or self-promotion, cap score strictly below 40
+    // If permanent employment vacancy, general discussion, self-promotion, or irrelevant, cap score strictly below 40
     if (
       classification.isPermanentEmployment ||
       classification.intent === "PERMANENT_EMPLOYMENT_VACANCY" ||
       classification.intent === "GENERAL_DISCUSSION" ||
       classification.intent === "SELF_PROMOTION" ||
-      classification.intent === "IRRELEVANT"
+      classification.intent === "IRRELEVANT" ||
+      classification.intent === "INSUFFICIENT_INFORMATION" ||
+      !classification.isQualifiedProject
     ) {
       return {
-        overallScore: classification.intent === "SELF_PROMOTION" ? 15 : 28,
+        overallScore: classification.intent === "SELF_PROMOTION" ? 15 : 24,
         skillsFitScore: 20,
         budgetFitScore: 10,
         clientCredibilityScore: 30,
@@ -58,16 +60,29 @@ export class ProjectScoringEngine {
     skillsFitScore = Math.min(100, skillsFitScore);
 
     // 2. Budget and Commercial Value (20%)
-    let budgetFitScore = 50; // Neutral baseline when not disclosed
+    let budgetFitScore = 50; // Neutral baseline when not disclosed - missing budget never disqualifies!
+    let budgetExplanation = "Budget undisclosed (scored neutrally, not disqualified)";
     if (normalized.budgetMax && normalized.budgetMax > 0) {
       const budgetEur = normalized.budgetCurrency === "USD" ? normalized.budgetMax * 0.92 : normalized.budgetMax;
-      if (budgetEur >= 5000) budgetFitScore = 95;
-      else if (budgetEur >= 2500) budgetFitScore = 85;
-      else if (budgetEur >= 1000) budgetFitScore = 75;
-      else if (budgetEur >= 500) budgetFitScore = 65;
-      else budgetFitScore = 45;
+      if (budgetEur >= 5000) {
+        budgetFitScore = 95;
+        budgetExplanation = `High-budget opportunity (${normalized.budgetCurrency} ${normalized.budgetMax})`;
+      } else if (budgetEur >= 2500) {
+        budgetFitScore = 85;
+        budgetExplanation = `Solid commercial budget (${normalized.budgetCurrency} ${normalized.budgetMax})`;
+      } else if (budgetEur >= 1000) {
+        budgetFitScore = 75;
+        budgetExplanation = `Moderate commercial budget (${normalized.budgetCurrency} ${normalized.budgetMax})`;
+      } else if (budgetEur >= 500) {
+        budgetFitScore = 65;
+        budgetExplanation = `Entry-level project budget (${normalized.budgetCurrency} ${normalized.budgetMax})`;
+      } else {
+        budgetFitScore = 45;
+        budgetExplanation = `Micro-budget project (${normalized.budgetCurrency} ${normalized.budgetMax})`;
+      }
     } else if (normalized.budgetType === "HOURLY" || classification.intent === "HOURLY_CONTRACT") {
       budgetFitScore = 75;
+      budgetExplanation = "Hourly billing contract model";
     }
 
     // 3. Client Credibility (15%)
@@ -77,9 +92,12 @@ export class ProjectScoringEngine {
     if (normalized.clientLocation) clientCredibilityScore += 5;
     clientCredibilityScore = Math.min(100, clientCredibilityScore);
 
-    // 4. Project Feasibility (15%)
+    // 4. Project Feasibility for Small Digital Agency (15%)
     let feasibilityScore = 70;
-    if (classification.serviceCategories.includes("CUSTOM_SOFTWARE") || classification.serviceCategories.includes("SAAS_DEVELOPMENT")) {
+    if (classification.intent === "PUBLIC_TENDER") {
+      // Public tenders require formal accreditation and legal consortiums, moderate feasibility for small agency
+      feasibilityScore = 60;
+    } else if (classification.serviceCategories.includes("CUSTOM_SOFTWARE") || classification.serviceCategories.includes("SAAS_DEVELOPMENT")) {
       feasibilityScore = 80;
     }
     if (
@@ -94,12 +112,14 @@ export class ProjectScoringEngine {
 
     // 5. Commercial Attractiveness (10%)
     let commercialAttractivenessScore = 70;
-    if (classification.intent === "AGENCY_SERVICE_REQUEST" || classification.intent === "PUBLIC_TENDER" || classification.intent === "REQUEST_FOR_PROPOSALS") {
+    if (classification.intent === "AGENCY_SERVICE_REQUEST") {
       commercialAttractivenessScore = 95;
     } else if (classification.intent === "DIRECT_FREELANCE_PROJECT" || classification.intent === "FIXED_PRICE_PROJECT") {
       commercialAttractivenessScore = 90;
-    } else if (classification.intent === "HOURLY_CONTRACT") {
+    } else if (classification.intent === "HOURLY_CONTRACT" || classification.intent === "CONTRACT_OPPORTUNITY") {
       commercialAttractivenessScore = 85;
+    } else if (classification.intent === "PUBLIC_TENDER" || classification.intent === "REQUEST_FOR_PROPOSALS") {
+      commercialAttractivenessScore = 75; // Moderate: institutional overhead
     }
 
     // 6. Freshness and Action Window (10%)
@@ -144,7 +164,7 @@ export class ProjectScoringEngine {
       status = "ARCHIVED";
     }
 
-    const explanation = `Score: ${overallScore}/100 (Skills: ${skillsFitScore}, Budget: ${budgetFitScore}, Client: ${clientCredibilityScore}, Feasibility: ${feasibilityScore}, Attractiveness: ${commercialAttractivenessScore}, Freshness: ${freshnessScore}). Intent: ${classification.intent}.`;
+    const explanation = `Score: ${overallScore}/100 | Fit: ${skillsFitScore}/100, Feasibility: ${feasibilityScore}/100, Attractiveness: ${commercialAttractivenessScore}/100. ${budgetExplanation}. Intent: ${classification.intent}. Remote: ${normalized.countryCode || "GLOBAL"}.`;
 
     return {
       overallScore,

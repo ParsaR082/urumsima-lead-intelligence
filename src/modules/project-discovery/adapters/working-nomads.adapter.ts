@@ -179,3 +179,4 @@ export class WorkingNomadsProjectAdapter extends BaseProjectAdapter {
     };
   }
 }
+

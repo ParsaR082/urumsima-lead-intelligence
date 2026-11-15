@@ -73,8 +73,10 @@ export class ArbeitnowProjectAdapter extends BaseProjectAdapter {
 
       const json = await res.json();
       const rawJobs: any[] = json.data || [];
+      const limit = options.limit || 25;
+      const targetJobs = rawJobs.slice(0, limit);
 
-      const listings: RawDiscoveredListing[] = rawJobs.map((job: any) => ({
+      const listings: RawDiscoveredListing[] = targetJobs.map((job: any) => ({
         sourceKey: this.sourceKey,
         externalId: String(job.slug || job.id || Math.random().toString()),
         originalUrl: job.url,
