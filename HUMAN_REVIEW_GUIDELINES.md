@@ -157,3 +157,4 @@ Reviewers must inspect each row in [`HUMAN_REVIEW_DATASET.csv`](file:///d:/Proje
 - **Reference Label:** `PERMANENT_EMPLOYMENT`
 - **Commercial Qualification:** `NOT_RELEVANT`
 - **Explanation:** Salaried internal corporate engineering role with 401k and healthcare benefits. Incompatible with B2B agency contract.
+

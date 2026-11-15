@@ -123,3 +123,4 @@ The consistency between the Development split (5.77%) and the Held-Out Evaluatio
 1. **Upstream Filtering Over Post-Classification:** Trying to fix non-digital freelance tasks via classifier heuristics is inefficient. The API query parameters on Freelancer.com must include skill IDs (`jobs[]=3,17,137`) at the adapter layer.
 2. **Decouple Public Procurement from Inbound Sales:** EU TED notices belong in an institutional RFP pipeline with ESPD qualification gating, not in the inbound B2B sales lead pipeline.
 3. **Transition to Supervised LLM Scoring in Phase 5:** Use Gemini 2.5 Flash for one-shot evaluation of borderline opportunities ($65 \le \text{Score} \le 80$) to verify agency suitability before notifying the sales team.
+

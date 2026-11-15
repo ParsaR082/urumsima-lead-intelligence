@@ -205,3 +205,4 @@ To prevent false positives from cluttering the sales pipeline, the system enforc
 1. **Financial Viability Floor:** Gross budget must be $\ge \$100$ USD (or equivalent in EUR/GBP/AUD). Micro-budgets below $100 are automatically disqualified.
 2. **Contractual Eligibility:** The client or platform must allow commercial B2B invoicing under an independent services agreement. Exclusive solo talent networks (e.g. Lemon.io) are suppressed.
 3. **Remote Delivery Feasibility:** The scope must be 100% deliverable via cloud repositories, Figma, and staging environments without mandatory physical on-site presence.
+

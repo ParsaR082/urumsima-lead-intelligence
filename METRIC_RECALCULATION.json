@@ -1,0 +1,983 @@
+{
+  "metadata": {
+    "canonicalDataset": "RECONCILED_OPPORTUNITY_DATASET.csv",
+    "datasetVersion": "1.0.0-reconciled-20261115",
+    "provenanceSnapshotTimestamp": "2026-11-15T07:19:06.938Z",
+    "auditExecutionTimestamp": "2026-11-15T08:27:13.590Z",
+    "totalRecords": 185,
+    "split": {
+      "developmentSampleCount": 112,
+      "developmentPercentage": 60.54,
+      "evaluationSampleCount": 73,
+      "evaluationPercentage": 39.46
+    },
+    "verifiedSourceDistribution": {
+      "freelancer-projects": 55,
+      "workingnomads-projects": 25,
+      "weworkremotely-projects": 25,
+      "remotive-projects": 16,
+      "arbeitnow-projects": 25,
+      "hackernews-freelance": 19,
+      "ted-procurement": 20
+    },
+    "verifiedReferenceLabelDistribution": {
+      "IRRELEVANT": 58,
+      "DIRECT_CLIENT_PROJECT": 8,
+      "CONTRACTOR_JOB": 11,
+      "PERMANENT_EMPLOYMENT": 78,
+      "INSUFFICIENT_INFORMATION": 10,
+      "PUBLIC_TENDER": 20
+    }
+  },
+  "fullDataset": {
+    "subsetName": "FULL_DATASET",
+    "totalRecords": 185,
+    "categoryMetrics": {
+      "DIRECT_CLIENT_PROJECT": {
+        "category": "DIRECT_CLIENT_PROJECT",
+        "actualSupport": 8,
+        "predictedSupport": 52,
+        "tp": 7,
+        "fp": 45,
+        "fn": 1,
+        "tn": 132,
+        "precision": 0.1346,
+        "precisionCI95": {
+          "lower": 0.0668,
+          "upper": 0.2527
+        },
+        "recall": 0.875,
+        "f1": 0.2333,
+        "fpr": 0.2542,
+        "fnr": 0.125
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "category": "AGENCY_SERVICE_REQUEST",
+        "actualSupport": 0,
+        "predictedSupport": 4,
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "tn": 181,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.4899
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0216,
+        "fnr": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "category": "FREELANCE_CONTRACT",
+        "actualSupport": 0,
+        "predictedSupport": 12,
+        "tp": 0,
+        "fp": 12,
+        "fn": 0,
+        "tn": 173,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.2425
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0649,
+        "fnr": 0
+      },
+      "CONTRACTOR_JOB": {
+        "category": "CONTRACTOR_JOB",
+        "actualSupport": 11,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 11,
+        "tn": 174,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "category": "PERMANENT_EMPLOYMENT",
+        "actualSupport": 78,
+        "predictedSupport": 87,
+        "tp": 69,
+        "fp": 18,
+        "fn": 9,
+        "tn": 89,
+        "precision": 0.7931,
+        "precisionCI95": {
+          "lower": 0.6965,
+          "upper": 0.8649
+        },
+        "recall": 0.8846,
+        "f1": 0.8364,
+        "fpr": 0.1682,
+        "fnr": 0.1154
+      },
+      "PUBLIC_TENDER": {
+        "category": "PUBLIC_TENDER",
+        "actualSupport": 20,
+        "predictedSupport": 26,
+        "tp": 20,
+        "fp": 6,
+        "fn": 0,
+        "tn": 159,
+        "precision": 0.7692,
+        "precisionCI95": {
+          "lower": 0.5795,
+          "upper": 0.8897
+        },
+        "recall": 1,
+        "f1": 0.8696,
+        "fpr": 0.0364,
+        "fnr": 0
+      },
+      "SELF_PROMOTION": {
+        "category": "SELF_PROMOTION",
+        "actualSupport": 0,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 185,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "category": "GENERAL_DISCUSSION",
+        "actualSupport": 0,
+        "predictedSupport": 4,
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "tn": 181,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.4899
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0216,
+        "fnr": 0
+      },
+      "IRRELEVANT": {
+        "category": "IRRELEVANT",
+        "actualSupport": 58,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 58,
+        "tn": 127,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "category": "INSUFFICIENT_INFORMATION",
+        "actualSupport": 10,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 175,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      }
+    },
+    "confusionMatrix": {
+      "DIRECT_CLIENT_PROJECT": {
+        "DIRECT_CLIENT_PROJECT": 7,
+        "AGENCY_SERVICE_REQUEST": 1,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "CONTRACTOR_JOB": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 11,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "DIRECT_CLIENT_PROJECT": 2,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 69,
+        "PUBLIC_TENDER": 6,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 1,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PUBLIC_TENDER": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 20,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "SELF_PROMOTION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "IRRELEVANT": {
+        "DIRECT_CLIENT_PROJECT": 39,
+        "AGENCY_SERVICE_REQUEST": 1,
+        "FREELANCE_CONTRACT": 12,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 4,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 2,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "DIRECT_CLIENT_PROJECT": 4,
+        "AGENCY_SERVICE_REQUEST": 2,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 3,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 1,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      }
+    },
+    "macroF1": 0.3232,
+    "weightedF1": 0.4567,
+    "commercialOpportunityPrecision": 0.0568,
+    "commercialOpportunityPrecisionCI95": {
+      "lower": 0.0245,
+      "upper": 0.1262
+    },
+    "totalClassifiedAsCommercial": 88,
+    "trulyActionableCount": 5
+  },
+  "developmentSample": {
+    "subsetName": "DEVELOPMENT_SAMPLE",
+    "totalRecords": 112,
+    "categoryMetrics": {
+      "DIRECT_CLIENT_PROJECT": {
+        "category": "DIRECT_CLIENT_PROJECT",
+        "actualSupport": 6,
+        "predictedSupport": 29,
+        "tp": 5,
+        "fp": 24,
+        "fn": 1,
+        "tn": 82,
+        "precision": 0.1724,
+        "precisionCI95": {
+          "lower": 0.076,
+          "upper": 0.3455
+        },
+        "recall": 0.8333,
+        "f1": 0.2857,
+        "fpr": 0.2264,
+        "fnr": 0.1667
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "category": "AGENCY_SERVICE_REQUEST",
+        "actualSupport": 0,
+        "predictedSupport": 3,
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "tn": 109,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.5615
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0268,
+        "fnr": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "category": "FREELANCE_CONTRACT",
+        "actualSupport": 0,
+        "predictedSupport": 8,
+        "tp": 0,
+        "fp": 8,
+        "fn": 0,
+        "tn": 104,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.3244
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0714,
+        "fnr": 0
+      },
+      "CONTRACTOR_JOB": {
+        "category": "CONTRACTOR_JOB",
+        "actualSupport": 7,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 7,
+        "tn": 105,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "category": "PERMANENT_EMPLOYMENT",
+        "actualSupport": 48,
+        "predictedSupport": 53,
+        "tp": 42,
+        "fp": 11,
+        "fn": 6,
+        "tn": 53,
+        "precision": 0.7925,
+        "precisionCI95": {
+          "lower": 0.6654,
+          "upper": 0.88
+        },
+        "recall": 0.875,
+        "f1": 0.8317,
+        "fpr": 0.1719,
+        "fnr": 0.125
+      },
+      "PUBLIC_TENDER": {
+        "category": "PUBLIC_TENDER",
+        "actualSupport": 12,
+        "predictedSupport": 16,
+        "tp": 12,
+        "fp": 4,
+        "fn": 0,
+        "tn": 96,
+        "precision": 0.75,
+        "precisionCI95": {
+          "lower": 0.505,
+          "upper": 0.8982
+        },
+        "recall": 1,
+        "f1": 0.8571,
+        "fpr": 0.04,
+        "fnr": 0
+      },
+      "SELF_PROMOTION": {
+        "category": "SELF_PROMOTION",
+        "actualSupport": 0,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 112,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "category": "GENERAL_DISCUSSION",
+        "actualSupport": 0,
+        "predictedSupport": 3,
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "tn": 109,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.5615
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0268,
+        "fnr": 0
+      },
+      "IRRELEVANT": {
+        "category": "IRRELEVANT",
+        "actualSupport": 33,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 33,
+        "tn": 79,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "category": "INSUFFICIENT_INFORMATION",
+        "actualSupport": 6,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 6,
+        "tn": 106,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      }
+    },
+    "confusionMatrix": {
+      "DIRECT_CLIENT_PROJECT": {
+        "DIRECT_CLIENT_PROJECT": 5,
+        "AGENCY_SERVICE_REQUEST": 1,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "CONTRACTOR_JOB": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 7,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "DIRECT_CLIENT_PROJECT": 1,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 42,
+        "PUBLIC_TENDER": 4,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 1,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PUBLIC_TENDER": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 12,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "SELF_PROMOTION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "IRRELEVANT": {
+        "DIRECT_CLIENT_PROJECT": 21,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 8,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 2,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 2,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "DIRECT_CLIENT_PROJECT": 2,
+        "AGENCY_SERVICE_REQUEST": 2,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 2,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      }
+    },
+    "macroF1": 0.3291,
+    "weightedF1": 0.4636,
+    "commercialOpportunityPrecision": 0.0577,
+    "commercialOpportunityPrecisionCI95": {
+      "lower": 0.0198,
+      "upper": 0.1564
+    },
+    "totalClassifiedAsCommercial": 52,
+    "trulyActionableCount": 3
+  },
+  "heldOutEvaluationSample": {
+    "subsetName": "HELD_OUT_EVALUATION_SAMPLE",
+    "totalRecords": 73,
+    "categoryMetrics": {
+      "DIRECT_CLIENT_PROJECT": {
+        "category": "DIRECT_CLIENT_PROJECT",
+        "actualSupport": 2,
+        "predictedSupport": 23,
+        "tp": 2,
+        "fp": 21,
+        "fn": 0,
+        "tn": 50,
+        "precision": 0.087,
+        "precisionCI95": {
+          "lower": 0.0242,
+          "upper": 0.268
+        },
+        "recall": 1,
+        "f1": 0.16,
+        "fpr": 0.2958,
+        "fnr": 0
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "category": "AGENCY_SERVICE_REQUEST",
+        "actualSupport": 0,
+        "predictedSupport": 1,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 72,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.7935
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0137,
+        "fnr": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "category": "FREELANCE_CONTRACT",
+        "actualSupport": 0,
+        "predictedSupport": 4,
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "tn": 69,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.4899
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0548,
+        "fnr": 0
+      },
+      "CONTRACTOR_JOB": {
+        "category": "CONTRACTOR_JOB",
+        "actualSupport": 4,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 69,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "category": "PERMANENT_EMPLOYMENT",
+        "actualSupport": 30,
+        "predictedSupport": 34,
+        "tp": 27,
+        "fp": 7,
+        "fn": 3,
+        "tn": 36,
+        "precision": 0.7941,
+        "precisionCI95": {
+          "lower": 0.632,
+          "upper": 0.8965
+        },
+        "recall": 0.9,
+        "f1": 0.8438,
+        "fpr": 0.1628,
+        "fnr": 0.1
+      },
+      "PUBLIC_TENDER": {
+        "category": "PUBLIC_TENDER",
+        "actualSupport": 8,
+        "predictedSupport": 10,
+        "tp": 8,
+        "fp": 2,
+        "fn": 0,
+        "tn": 63,
+        "precision": 0.8,
+        "precisionCI95": {
+          "lower": 0.4902,
+          "upper": 0.9433
+        },
+        "recall": 1,
+        "f1": 0.8889,
+        "fpr": 0.0308,
+        "fnr": 0
+      },
+      "SELF_PROMOTION": {
+        "category": "SELF_PROMOTION",
+        "actualSupport": 0,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 73,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "category": "GENERAL_DISCUSSION",
+        "actualSupport": 0,
+        "predictedSupport": 1,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 72,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0.7935
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0.0137,
+        "fnr": 0
+      },
+      "IRRELEVANT": {
+        "category": "IRRELEVANT",
+        "actualSupport": 25,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 25,
+        "tn": 48,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "category": "INSUFFICIENT_INFORMATION",
+        "actualSupport": 4,
+        "predictedSupport": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 69,
+        "precision": 0,
+        "precisionCI95": {
+          "lower": 0,
+          "upper": 0
+        },
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1
+      }
+    },
+    "confusionMatrix": {
+      "DIRECT_CLIENT_PROJECT": {
+        "DIRECT_CLIENT_PROJECT": 2,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "AGENCY_SERVICE_REQUEST": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "FREELANCE_CONTRACT": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "CONTRACTOR_JOB": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 4,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PERMANENT_EMPLOYMENT": {
+        "DIRECT_CLIENT_PROJECT": 1,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 27,
+        "PUBLIC_TENDER": 2,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "PUBLIC_TENDER": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 8,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "SELF_PROMOTION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "GENERAL_DISCUSSION": {
+        "DIRECT_CLIENT_PROJECT": 0,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 0,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "IRRELEVANT": {
+        "DIRECT_CLIENT_PROJECT": 18,
+        "AGENCY_SERVICE_REQUEST": 1,
+        "FREELANCE_CONTRACT": 4,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 2,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 0,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      },
+      "INSUFFICIENT_INFORMATION": {
+        "DIRECT_CLIENT_PROJECT": 2,
+        "AGENCY_SERVICE_REQUEST": 0,
+        "FREELANCE_CONTRACT": 0,
+        "CONTRACTOR_JOB": 0,
+        "PERMANENT_EMPLOYMENT": 1,
+        "PUBLIC_TENDER": 0,
+        "SELF_PROMOTION": 0,
+        "GENERAL_DISCUSSION": 1,
+        "IRRELEVANT": 0,
+        "INSUFFICIENT_INFORMATION": 0
+      }
+    },
+    "macroF1": 0.3154,
+    "weightedF1": 0.4485,
+    "commercialOpportunityPrecision": 0.0556,
+    "commercialOpportunityPrecisionCI95": {
+      "lower": 0.0154,
+      "upper": 0.1814
+    },
+    "totalClassifiedAsCommercial": 36,
+    "trulyActionableCount": 2
+  }
+}

@@ -144,3 +144,4 @@ The calibrated scoring engine is verified by comprehensive automated test suites
 - [`tests/integration/project-scenarios-a-h.test.ts`](file:///d:/Projects/lead/tests/integration/project-scenarios-a-h.test.ts) (8 tests passed)
 
 All 18 test suites (104 tests) pass with zero errors.
+
