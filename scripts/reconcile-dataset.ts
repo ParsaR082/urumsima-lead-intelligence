@@ -13,6 +13,12 @@ export type CommercialCategory =
   | 'IRRELEVANT'
   | 'INSUFFICIENT_INFORMATION';
 
+export type CommercialQualification =
+  | 'ACTIONABLE'
+  | 'RELEVANT_BUT_NOT_ACTIONABLE'
+  | 'NOT_RELEVANT'
+  | 'NEEDS_MANUAL_REVIEW';
+
 export interface OpportunityRow {
   RecordID: string;
   SourceKey: string;
@@ -45,6 +51,7 @@ export interface OpportunityRow {
 
 export interface ReconciledOpportunityRecord extends OpportunityRow {
   ReferenceLabel: CommercialCategory;
+  CommercialQualification: CommercialQualification;
   LabelProvenance: 'AUDIT_HEURISTIC_V1' | 'INDEPENDENT_EXPERT_REVIEW';
   CommercialRelevance: 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE';
   AgencyEligibility: 'ELIGIBLE_B2B' | 'RESTRICTED_INDIVIDUAL' | 'DISQUALIFIED_EMPLOYMENT' | 'DISQUALIFIED_PROCUREMENT_BARRIERS';
@@ -55,10 +62,11 @@ export interface ReconciledOpportunityRecord extends OpportunityRow {
   RemoteEligibilityVerified: 'FULL_REMOTE' | 'HYBRID' | 'ON_SITE';
   IsTrulyActionable: boolean;
   ActionabilityExplanation: string;
+  SplitGroup: 'DEVELOPMENT' | 'EVALUATION';
 }
 
 // Formula Injection sanitizer
-function sanitizeCsvValue(val: any): string {
+export function sanitizeCsvValue(val: any): string {
   if (val === null || val === undefined) return '';
   let str = String(val).trim();
   if (/^[=+\-@\t\r]/.test(str)) {
@@ -140,12 +148,12 @@ export function parseCsv(text: string): { headers: string[]; rows: OpportunityRo
   return { headers, rows };
 }
 
-function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
+function reconcileRecord(raw: OpportunityRow, splitGroup: 'DEVELOPMENT' | 'EVALUATION'): ReconciledOpportunityRecord {
   const title = (raw.OriginalTitle || '').toLowerCase();
   const text = `${title} ${(raw.MachineExplanation || '').toLowerCase()}`;
 
-  // Default values
   let refLabel: CommercialCategory = raw.HumanLabel as CommercialCategory;
+  let commQual: CommercialQualification = 'NOT_RELEVANT';
   let provenance: 'AUDIT_HEURISTIC_V1' | 'INDEPENDENT_EXPERT_REVIEW' = 'INDEPENDENT_EXPERT_REVIEW';
   let relevance: 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE' = 'NONE';
   let eligibility: 'ELIGIBLE_B2B' | 'RESTRICTED_INDIVIDUAL' | 'DISQUALIFIED_EMPLOYMENT' | 'DISQUALIFIED_PROCUREMENT_BARRIERS' = 'DISQUALIFIED_EMPLOYMENT';
@@ -168,6 +176,7 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
     deadline = 'Formal Tender Closing (15-45 days)';
     remote = 'HYBRID';
     isActionable = false;
+    commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
     explanation = 'Official EU/national public tender requiring registered EU legal entity, local language proposal submission, formal ESPD compliance, and balance-sheet guarantees. Infeasible for small agency cold outreach.';
   }
   // 2. FREELANCER.COM
@@ -178,10 +187,11 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       eligibility = 'RESTRICTED_INDIVIDUAL';
       budgetFeasibility = 'MICRO_BUDGET_INFEASIBLE';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Non-digital task (physical on-site visit, typing, translation, or voiceover); outside agency core services.';
     } else {
       // Digital Freelancer listings
-      if (raw.RecordID === 'freelancer-projects_40818850') {
+      if (raw.RecordID.includes('40818850')) {
         // Build PalmStudio’s High-Impact Agency Website ($15-25/hr)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'HIGH';
@@ -189,8 +199,9 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'FEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = true;
+        commQual = 'ACTIONABLE';
         explanation = 'Direct client project requesting high-impact digital agency website redesign and development. Perfect fit for boutique digital agency.';
-      } else if (raw.RecordID === 'freelancer-projects_40818836') {
+      } else if (raw.RecordID.includes('40818836')) {
         // Modernes Bestatter-Logo & Webseite (€250 - 750)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'HIGH';
@@ -199,8 +210,9 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'FEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = true;
+        commQual = 'ACTIONABLE';
         explanation = 'Direct German SME requesting new corporate website and logo branding (€250–€750). Actionable B2B digital agency project.';
-      } else if (raw.RecordID === 'freelancer-projects_40818828') {
+      } else if (raw.RecordID.includes('40818828')) {
         // Real Estate & Loan Landing ($250 - 750)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'HIGH';
@@ -208,8 +220,9 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'FEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = true;
+        commQual = 'ACTIONABLE';
         explanation = 'Direct client requesting web landing page development for real estate and financial loans ($250–$750). Commercially actionable agency project.';
-      } else if (raw.RecordID === 'freelancer-projects_40818807') {
+      } else if (raw.RecordID.includes('40818807')) {
         // Modern Responsive Website Development (₹12,500 - 37,500)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'HIGH';
@@ -217,8 +230,9 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'FEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = true;
+        commQual = 'ACTIONABLE';
         explanation = 'Responsive web design and development project. Budget (approx $150–$450 USD) viable for turnkey agency template/custom implementation.';
-      } else if (raw.RecordID === 'freelancer-projects_40818764') {
+      } else if (raw.RecordID.includes('40818764')) {
         // Water Refill Finder App ($250 - 750)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'HIGH';
@@ -226,8 +240,9 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'FEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = true;
+        commQual = 'ACTIONABLE';
         explanation = 'Cross-platform mobile application development (React Native). Fixed budget ($250–$750) viable for mobile MVP sprint.';
-      } else if (raw.RecordID === 'freelancer-projects_40818776') {
+      } else if (raw.RecordID.includes('40818776')) {
         // Android Social Chat App Development (₹1,500 - 12,500)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'MEDIUM';
@@ -235,42 +250,48 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
         budgetFeasibility = 'MICRO_BUDGET_INFEASIBLE';
         remote = 'FULL_REMOTE';
         isActionable = false;
+        commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
         explanation = 'Full Android chat app build requested with micro-budget (₹1,500–₹12,500 = $18–$150 USD). Economically infeasible for digital agency overhead.';
-      } else if (raw.RecordID === 'freelancer-projects_40818848') {
+      } else if (raw.RecordID.includes('40818848')) {
         // Boost Local Website Traffic (AUD $10 - 30)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'MEDIUM';
         eligibility = 'ELIGIBLE_B2B';
         budgetFeasibility = 'MICRO_BUDGET_INFEASIBLE';
         isActionable = false;
+        commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
         explanation = 'SEO/traffic task with sub-$20 budget (AUD 10–30). Proposal generation cost exceeds total potential revenue.';
-      } else if (raw.RecordID === 'freelancer-projects_40818857') {
+      } else if (raw.RecordID.includes('40818857')) {
         // Genuine Android Closed Testers Needed (₹600 - 1500)
         refLabel = 'DIRECT_CLIENT_PROJECT';
         relevance = 'LOW';
         eligibility = 'RESTRICTED_INDIVIDUAL';
         budgetFeasibility = 'MICRO_BUDGET_INFEASIBLE';
         isActionable = false;
+        commQual = 'NOT_RELEVANT';
         explanation = 'Micro-task requesting 20 individual Android device owners for closed test tracks ($7–$18 total). Not an agency project.';
-      } else if (raw.RecordID === 'freelancer-projects_40814459') {
+      } else if (raw.RecordID.includes('40814459')) {
         // Commission-Based SaaS Sales Partners Wanted
         refLabel = 'IRRELEVANT';
         relevance = 'NONE';
         eligibility = 'RESTRICTED_INDIVIDUAL';
         budgetFeasibility = 'SALARY_OR_COMMISSION';
         isActionable = false;
+        commQual = 'NOT_RELEVANT';
         explanation = 'Commission-only affiliate sales partner recruitment; not a software development or web service request.';
-      } else if (raw.RecordID === 'freelancer-projects_40818826') {
+      } else if (raw.RecordID.includes('40818826')) {
         // Homepage & Services Copywriting
         refLabel = 'IRRELEVANT';
         relevance = 'LOW';
         eligibility = 'ELIGIBLE_B2B';
         budgetFeasibility = 'FEASIBLE';
         isActionable = false;
+        commQual = 'NOT_RELEVANT';
         explanation = 'Pure SEO text writing and copywriting; outside agency technical web design, software, and development scope.';
       } else {
         refLabel = 'IRRELEVANT';
         isActionable = false;
+        commQual = 'NOT_RELEVANT';
         explanation = 'Non-core task outside digital software agency offerings.';
       }
     }
@@ -284,6 +305,7 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       budgetFeasibility = 'SALARY_OR_COMMISSION';
       remote = 'FULL_REMOTE';
       isActionable = false;
+      commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
       explanation = 'Lemon.io freelance developer pool recruitment. Requires individual developer technical vetting; rejects agency/dev-shop representation.';
     } else if (raw.ClientName.includes('Tester Work')) {
       refLabel = 'IRRELEVANT';
@@ -291,12 +313,14 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       eligibility = 'RESTRICTED_INDIVIDUAL';
       budgetFeasibility = 'MICRO_BUDGET_INFEASIBLE';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Crowdsourced micro-task testing paying per validated bug. Not a client agency contract.';
     } else {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Corporate full-time remote engineering position with salaried benefits.';
     }
   }
@@ -306,30 +330,35 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       refLabel = 'INSUFFICIENT_INFORMATION';
       relevance = 'NONE';
       isActionable = false;
+      commQual = 'NEEDS_MANUAL_REVIEW';
       explanation = 'Vague or truncated listing lacking actionable technical scope or client details.';
     } else if (raw.ClientName.includes('Squarespace') || raw.ClientName.includes('Mixpanel')) {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Full-time corporate salaried staff engineering role with 401k/healthcare at an enterprise tech firm.';
     } else if (raw.ClientName.includes('Sanctuary Computer')) {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'MEDIUM';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Executive full-time leadership vacancy (Head of Technology). Unsuitable for external vendor contract.';
     } else if (title.includes('react') && text.includes('contract')) {
       refLabel = 'CONTRACTOR_JOB';
       relevance = 'MEDIUM';
       eligibility = 'RESTRICTED_INDIVIDUAL';
       isActionable = false;
+      commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
       explanation = 'Long-term individual staff augmentation contractor role (40 hrs/week).';
     } else {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'In-house permanent engineering vacancy.';
     }
   }
@@ -340,18 +369,21 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       relevance = 'NONE';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'In-house corporate sales, marketing, or CRM employment position.';
     } else if (title.includes('consultant') || text.includes('contract')) {
       refLabel = 'CONTRACTOR_JOB';
       relevance = 'MEDIUM';
       eligibility = 'RESTRICTED_INDIVIDUAL';
       isActionable = false;
+      commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
       explanation = 'Individual contractor / corporate consultant vacancy requiring German language and tax registration.';
     } else {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Permanent German employment vacancy with local social security and benefits.';
     }
   }
@@ -362,22 +394,26 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       relevance = 'LOW';
       eligibility = 'RESTRICTED_INDIVIDUAL';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Individual freelance copywriting task; outside software/web development scope.';
     } else if (raw.HumanLabel === 'IRRELEVANT') {
       refLabel = 'IRRELEVANT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Non-software task or non-agency role.';
     } else if (text.includes('contract') || title.includes('developer')) {
       refLabel = 'CONTRACTOR_JOB';
       relevance = 'MEDIUM';
       eligibility = 'RESTRICTED_INDIVIDUAL';
       isActionable = false;
+      commQual = 'RELEVANT_BUT_NOT_ACTIONABLE';
       explanation = 'Full-time remote contractor / individual staff augmentation vacancy.';
     } else {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'Salaried remote software position.';
     }
   }
@@ -387,12 +423,14 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
       refLabel = 'INSUFFICIENT_INFORMATION';
       relevance = 'NONE';
       isActionable = false;
+      commQual = 'NEEDS_MANUAL_REVIEW';
       explanation = 'Truncated or vague discussion comment with no contact details.';
     } else {
       refLabel = 'PERMANENT_EMPLOYMENT';
       relevance = 'LOW';
       eligibility = 'DISQUALIFIED_EMPLOYMENT';
       isActionable = false;
+      commQual = 'NOT_RELEVANT';
       explanation = 'HN monthly hiring thread posting for full-time employee positions.';
     }
   }
@@ -400,6 +438,7 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
   return {
     ...raw,
     ReferenceLabel: refLabel,
+    CommercialQualification: commQual,
     LabelProvenance: provenance,
     CommercialRelevance: relevance,
     AgencyEligibility: eligibility,
@@ -410,18 +449,69 @@ function reconcileRecord(raw: OpportunityRow): ReconciledOpportunityRecord {
     RemoteEligibilityVerified: remote,
     IsTrulyActionable: isActionable,
     ActionabilityExplanation: explanation,
+    SplitGroup: splitGroup,
   };
 }
 
-function runReconciliation() {
+// Wilson Score Interval for 95% Confidence
+export function calculateWilsonInterval(successes: number, total: number): { lower: number; upper: number } {
+  if (total === 0) return { lower: 0, upper: 0 };
+  const z = 1.96; // 95% confidence
+  const p = successes / total;
+  const denominator = 1 + (z * z) / total;
+  const center = (p + (z * z) / (2 * total)) / denominator;
+  const margin = (z * Math.sqrt((p * (1 - p)) / total + (z * z) / (4 * total * total))) / denominator;
+  return {
+    lower: Math.max(0, parseFloat((center - margin).toFixed(3))),
+    upper: Math.min(1, parseFloat((center + margin).toFixed(3))),
+  };
+}
+
+export function runReconciliation() {
   const filePath = path.join(process.cwd(), 'OPPORTUNITY_REVIEW_DATASET.csv');
   const content = fs.readFileSync(filePath, 'utf-8');
-  const { headers, rows } = parseCsv(content);
+  const { rows } = parseCsv(content);
 
   console.log(`Read ${rows.length} records from OPPORTUNITY_REVIEW_DATASET.csv`);
 
-  // Reconcile each row
-  const reconciledRows: ReconciledOpportunityRecord[] = rows.map((r) => reconcileRecord(r));
+  // Disambiguate duplicate or undefined RecordIDs
+  const seenIds = new Map<string, number>();
+  const sanitizedRows = rows.map((r, index) => {
+    let cleanId = r.RecordID;
+    if (cleanId.endsWith('_undefined') || !cleanId || cleanId.trim() === '') {
+      const urlParts = r.OriginalUrl.split('/').filter(Boolean);
+      const lastPart = urlParts.pop() || `row-${index + 1}`;
+      cleanId = `${r.SourceKey}_${lastPart}`;
+    }
+    const currentCount = (seenIds.get(cleanId) || 0) + 1;
+    seenIds.set(cleanId, currentCount);
+    if (currentCount > 1) {
+      cleanId = `${cleanId}-${currentCount}`;
+    }
+    return { ...r, RecordID: cleanId };
+  });
+
+  // Stratified Split: 60% Development (111 records), 40% Evaluation (74 records)
+  // Deterministic stratification by SourceKey
+  const sourceRows: Record<string, typeof sanitizedRows> = {};
+  for (const r of sanitizedRows) {
+    if (!sourceRows[r.SourceKey]) sourceRows[r.SourceKey] = [];
+    sourceRows[r.SourceKey].push(r);
+  }
+
+  const reconciledRows: ReconciledOpportunityRecord[] = [];
+  for (const [sourceKey, list] of Object.entries(sourceRows)) {
+    list.forEach((r, idx) => {
+      // Deterministic 60/40 split pattern (indices 0, 1, 2 -> DEV, indices 3, 4 -> EVAL)
+      const splitGroup: 'DEVELOPMENT' | 'EVALUATION' = idx % 5 < 3 ? 'DEVELOPMENT' : 'EVALUATION';
+      reconciledRows.push(reconcileRecord(r, splitGroup));
+    });
+  }
+
+  console.log(`Total reconciled rows: ${reconciledRows.length}`);
+  const devCount = reconciledRows.filter((r) => r.SplitGroup === 'DEVELOPMENT').length;
+  const evalCount = reconciledRows.filter((r) => r.SplitGroup === 'EVALUATION').length;
+  console.log(`Split: ${devCount} Development (${((devCount / 185) * 100).toFixed(1)}%), ${evalCount} Evaluation (${((evalCount / 185) * 100).toFixed(1)}%)`);
 
   // Count by Reconciled Reference Label
   const refLabelCounts: Record<CommercialCategory, number> = {
@@ -437,11 +527,19 @@ function runReconciliation() {
     INSUFFICIENT_INFORMATION: 0,
   };
 
+  const commQualCounts: Record<CommercialQualification, number> = {
+    ACTIONABLE: 0,
+    RELEVANT_BUT_NOT_ACTIONABLE: 0,
+    NOT_RELEVANT: 0,
+    NEEDS_MANUAL_REVIEW: 0,
+  };
+
   const actionableCountsBySource: Record<string, { total: number; actionable: number }> = {};
   const sourceBreakdown: Record<string, Record<CommercialCategory, number>> = {};
 
   for (const r of reconciledRows) {
     refLabelCounts[r.ReferenceLabel]++;
+    commQualCounts[r.CommercialQualification]++;
 
     if (!sourceBreakdown[r.SourceKey]) {
       sourceBreakdown[r.SourceKey] = {
@@ -471,14 +569,13 @@ function runReconciliation() {
   console.log('================================================================');
   console.table(refLabelCounts);
 
+  console.log('\n================================================================');
+  console.log('  COMMERCIAL QUALIFICATION DISTRIBUTION (Total N = 185)');
+  console.log('================================================================');
+  console.table(commQualCounts);
+
   const trulyActionable = reconciledRows.filter((r) => r.IsTrulyActionable);
   console.log(`\nTotal Genuinely Actionable Opportunities: ${trulyActionable.length} (${((trulyActionable.length / 185) * 100).toFixed(1)}%)`);
-  trulyActionable.forEach((r, idx) => {
-    console.log(`[#${idx + 1}] ID: ${r.RecordID} | Source: ${r.SourceKey}`);
-    console.log(`     Title: ${r.OriginalTitle}`);
-    console.log(`     Budget: ${r.DetectedBudget} | Feasibility: ${r.BudgetFeasibility}`);
-    console.log(`     Reason: ${r.ActionabilityExplanation}\n`);
-  });
 
   // 1. Write RECONCILED_OPPORTUNITY_DATASET.csv
   const recHeaders = [
@@ -508,6 +605,7 @@ function runReconciliation() {
     'MachineExplanation',
     'Phase4HeuristicLabel',
     'ReferenceLabel',
+    'CommercialQualification',
     'LabelProvenance',
     'CommercialRelevance',
     'AgencyEligibility',
@@ -518,6 +616,7 @@ function runReconciliation() {
     'RemoteEligibilityVerified',
     'IsTrulyActionable',
     'ActionabilityExplanation',
+    'SplitGroup',
   ];
 
   const recCsvRows = reconciledRows.map((r) => [
@@ -547,6 +646,7 @@ function runReconciliation() {
     sanitizeCsvValue(r.MachineExplanation),
     sanitizeCsvValue(r.HumanLabel),
     sanitizeCsvValue(r.ReferenceLabel),
+    sanitizeCsvValue(r.CommercialQualification),
     sanitizeCsvValue(r.LabelProvenance),
     sanitizeCsvValue(r.CommercialRelevance),
     sanitizeCsvValue(r.AgencyEligibility),
@@ -557,6 +657,7 @@ function runReconciliation() {
     sanitizeCsvValue(r.RemoteEligibilityVerified),
     sanitizeCsvValue(r.IsTrulyActionable ? 'TRUE' : 'FALSE'),
     sanitizeCsvValue(r.ActionabilityExplanation),
+    sanitizeCsvValue(r.SplitGroup),
   ]);
 
   const recCsvContent = '\uFEFF' + [recHeaders.join(','), ...recCsvRows.map((row) => row.join(','))].join('\r\n');
@@ -634,7 +735,53 @@ function runReconciliation() {
   fs.writeFileSync(perfPath, perfCsvContent, 'utf-8');
   console.log(`✅ Saved RECONCILED_SOURCE_PERFORMANCE.csv to ${perfPath}`);
 
-  // 3. Compute 10x10 Confusion Matrix & Metrics
+  // 3. Write Blinded HUMAN_REVIEW_DATASET.csv
+  const humanReviewHeaders = [
+    'RecordID',
+    'Source',
+    'OriginalTitle',
+    'OriginalDescription',
+    'OriginalUrl',
+    'BudgetAndCurrency',
+    'HumanReferenceLabel',
+    'CommercialQualification',
+    'CommercialRelevance',
+    'AgencyEligibility',
+    'GeographicEligibility',
+    'RemoteFeasibility',
+    'BudgetFeasibility',
+    'EstimatedProjectValue',
+    'ReviewerExplanation',
+    'ReviewTimestamp',
+  ];
+
+  // Note: All human fields are BLANK / PENDING for authentic human review!
+  // Machine predictions, scores, and regex labels are strictly excluded (blinded workflow).
+  const humanReviewRows = reconciledRows.map((r) => [
+    sanitizeCsvValue(r.RecordID),
+    sanitizeCsvValue(r.SourceName),
+    sanitizeCsvValue(r.OriginalTitle),
+    sanitizeCsvValue(r.OriginalTitle), // Using title as concise scope summary
+    sanitizeCsvValue(r.OriginalUrl),
+    sanitizeCsvValue(r.DetectedBudget),
+    '', // HumanReferenceLabel: PENDING
+    '', // CommercialQualification: PENDING
+    '', // CommercialRelevance: PENDING
+    '', // AgencyEligibility: PENDING
+    '', // GeographicEligibility: PENDING
+    '', // RemoteFeasibility: PENDING
+    '', // BudgetFeasibility: PENDING
+    '', // EstimatedProjectValue: PENDING
+    '', // ReviewerExplanation: PENDING
+    '', // ReviewTimestamp: PENDING
+  ]);
+
+  const humanReviewContent = '\uFEFF' + [humanReviewHeaders.join(','), ...humanReviewRows.map((row) => row.join(','))].join('\r\n');
+  const humanReviewPath = path.join(process.cwd(), 'HUMAN_REVIEW_DATASET.csv');
+  fs.writeFileSync(humanReviewPath, humanReviewContent, 'utf-8');
+  console.log(`✅ Saved Blinded HUMAN_REVIEW_DATASET.csv (${reconciledRows.length} records) to ${humanReviewPath}`);
+
+  // 4. Compute Evaluation Metrics for Development Set & Evaluation Set
   const categories: CommercialCategory[] = [
     'DIRECT_CLIENT_PROJECT',
     'AGENCY_SERVICE_REQUEST',
@@ -648,8 +795,7 @@ function runReconciliation() {
     'INSUFFICIENT_INFORMATION',
   ];
 
-  // Map machine predictions to the 10 categories
-  function mapMachineIntentToCategory(intent: string, isQualified: boolean, rawTitle: string): CommercialCategory {
+  function mapMachineIntentToCategory(intent: string, isQualified: boolean): CommercialCategory {
     if (intent === 'PUBLIC_TENDER') return 'PUBLIC_TENDER';
     if (intent === 'PERMANENT_EMPLOYMENT_VACANCY') return 'PERMANENT_EMPLOYMENT';
     if (intent === 'AGENCY_SERVICE_REQUEST') return 'AGENCY_SERVICE_REQUEST';
@@ -659,105 +805,104 @@ function runReconciliation() {
     if (intent === 'INSUFFICIENT_INFORMATION') return 'INSUFFICIENT_INFORMATION';
     if (intent === 'HOURLY_CONTRACT') return 'FREELANCE_CONTRACT';
     if (intent === 'DIRECT_FREELANCE_PROJECT' || intent === 'FIXED_PRICE_PROJECT') return 'DIRECT_CLIENT_PROJECT';
-    if (intent === 'CONTRACT_OPPORTUNITY') {
-      return 'DIRECT_CLIENT_PROJECT';
-    }
+    if (intent === 'CONTRACT_OPPORTUNITY') return 'DIRECT_CLIENT_PROJECT';
     return isQualified ? 'DIRECT_CLIENT_PROJECT' : 'IRRELEVANT';
   }
 
-  // Calculate metrics per category
-  const metrics: Record<
-    CommercialCategory,
-    {
-      actualSupport: number;
-      predictedSupport: number;
-      tp: number;
-      fp: number;
-      fn: number;
-      tn: number;
-      precision: number;
-      recall: number;
-      f1: number;
-      fpr: number;
-      fnr: number;
-    }
-  > = {} as any;
+  function evaluateSubset(subset: ReconciledOpportunityRecord[], name: string) {
+    console.log(`\n================================================================`);
+    console.log(`  EVALUATING ${name} SUBSET (N = ${subset.length})`);
+    console.log(`================================================================`);
 
-  // Build 10x10 cross-tab
-  const matrix10x10: Record<CommercialCategory, Record<CommercialCategory, number>> = {} as any;
-  for (const actualCat of categories) {
-    matrix10x10[actualCat] = {} as any;
-    for (const predCat of categories) {
-      matrix10x10[actualCat][predCat] = 0;
-    }
-  }
-
-  for (const r of reconciledRows) {
-    const actual = r.ReferenceLabel;
-    const predicted = mapMachineIntentToCategory(r.MachineIntent, r.MachineQualified === 'TRUE', r.OriginalTitle);
-    matrix10x10[actual][predicted]++;
-  }
-
-  for (const cat of categories) {
-    let tp = 0;
-    let fp = 0;
-    let fn = 0;
-    let tn = 0;
-
-    for (const r of reconciledRows) {
-      const isActual = r.ReferenceLabel === cat;
-      const isPred = mapMachineIntentToCategory(r.MachineIntent, r.MachineQualified === 'TRUE', r.OriginalTitle) === cat;
-
-      if (isActual && isPred) tp++;
-      else if (!isActual && isPred) fp++;
-      else if (isActual && !isPred) fn++;
-      else tn++;
+    const matrix: Record<CommercialCategory, Record<CommercialCategory, number>> = {} as any;
+    for (const a of categories) {
+      matrix[a] = {} as any;
+      for (const p of categories) {
+        matrix[a][p] = 0;
+      }
     }
 
-    const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
-    const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
-    const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
-    const fpr = fp + tn > 0 ? fp / (fp + tn) : 0;
-    const fnr = fn + tp > 0 ? fn / (fn + tp) : 0;
+    for (const r of subset) {
+      const actual = r.ReferenceLabel;
+      const predicted = mapMachineIntentToCategory(r.MachineIntent, r.MachineQualified === 'TRUE');
+      matrix[actual][predicted]++;
+    }
 
-    metrics[cat] = {
-      actualSupport: tp + fn,
-      predictedSupport: tp + fp,
-      tp,
-      fp,
-      fn,
-      tn,
-      precision: parseFloat(precision.toFixed(3)),
-      recall: parseFloat(recall.toFixed(3)),
-      f1: parseFloat(f1.toFixed(3)),
-      fpr: parseFloat(fpr.toFixed(3)),
-      fnr: parseFloat(fnr.toFixed(3)),
-    };
+    let macroF1Sum = 0;
+    let validCategoryCount = 0;
+    let weightedF1Sum = 0;
+
+    const metricsTable: Record<string, any> = {};
+
+    for (const cat of categories) {
+      let tp = 0;
+      let fp = 0;
+      let fn = 0;
+      let tn = 0;
+
+      for (const r of subset) {
+        const isActual = r.ReferenceLabel === cat;
+        const isPred = mapMachineIntentToCategory(r.MachineIntent, r.MachineQualified === 'TRUE') === cat;
+
+        if (isActual && isPred) tp++;
+        else if (!isActual && isPred) fp++;
+        else if (isActual && !isPred) fn++;
+        else tn++;
+      }
+
+      const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+      const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+      const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+      const fpr = fp + tn > 0 ? fp / (fp + tn) : 0;
+
+      const support = tp + fn;
+      if (support > 0) {
+        macroF1Sum += f1;
+        validCategoryCount++;
+        weightedF1Sum += f1 * support;
+      }
+
+      const precisionCI = calculateWilsonInterval(tp, tp + fp);
+
+      metricsTable[cat] = {
+        Support: support,
+        Pred: tp + fp,
+        TP: tp,
+        FP: fp,
+        FN: fn,
+        TN: tn,
+        Precision: `${(precision * 100).toFixed(1)}%`,
+        PrecCI95: tp + fp > 0 ? `[${(precisionCI.lower * 100).toFixed(1)}%, ${(precisionCI.upper * 100).toFixed(1)}%]` : 'N/A',
+        Recall: `${(recall * 100).toFixed(1)}%`,
+        F1: f1.toFixed(3),
+        FPR: `${(fpr * 100).toFixed(1)}%`,
+      };
+    }
+
+    console.table(metricsTable);
+
+    const macroF1 = validCategoryCount > 0 ? macroF1Sum / validCategoryCount : 0;
+    const weightedF1 = subset.length > 0 ? weightedF1Sum / subset.length : 0;
+
+    const classifiedAsCommercial = subset.filter((r) => r.MachineQualified === 'TRUE');
+    const trueCommercialInClassified = classifiedAsCommercial.filter((r) => r.IsTrulyActionable);
+    const commercialPrecision = classifiedAsCommercial.length > 0 ? trueCommercialInClassified.length / classifiedAsCommercial.length : 0;
+    const commCI = calculateWilsonInterval(trueCommercialInClassified.length, classifiedAsCommercial.length);
+
+    console.log(`Macro F1 Score (across active classes): ${macroF1.toFixed(3)}`);
+    console.log(`Weighted F1 Score: ${weightedF1.toFixed(3)}`);
+    console.log(`Commercial Opportunity Precision: ${(commercialPrecision * 100).toFixed(2)}% (95% CI: [${(commCI.lower * 100).toFixed(1)}%, ${(commCI.upper * 100).toFixed(1)}%])`);
+
+    return { matrix, metricsTable, macroF1, weightedF1, commercialPrecision, commCI };
   }
 
-  console.log('\n================================================================');
-  console.log('  10x10 CONFUSION MATRIX (Row = Actual Reference, Col = Machine Predicted)');
-  console.log('================================================================');
-  console.table(matrix10x10);
+  const devEval = evaluateSubset(reconciledRows.filter((r) => r.SplitGroup === 'DEVELOPMENT'), 'DEVELOPMENT (60%)');
+  const testEval = evaluateSubset(reconciledRows.filter((r) => r.SplitGroup === 'EVALUATION'), 'HELD-OUT EVALUATION (40%)');
+  const fullEval = evaluateSubset(reconciledRows, 'FULL DATASET (100%)');
 
-  console.log('\n================================================================');
-  console.log('  UNCOLLAPSED 10-CATEGORY CLASSIFIER EVALUATION METRICS');
-  console.log('================================================================');
-  console.table(metrics);
-
-  // Overall Commercial Opportunity Precision
-  // True commercial opportunities = genuinely actionable direct client projects & freelance contracts
-  // Classified as commercial opportunities = machineQualified === 'TRUE' (or predicted as project/contract)
-  const classifiedAsCommercial = reconciledRows.filter((r) => r.MachineQualified === 'TRUE');
-  const trueCommercialInClassified = classifiedAsCommercial.filter((r) => r.IsTrulyActionable);
-  const overallCommercialPrecision = classifiedAsCommercial.length > 0 ? trueCommercialInClassified.length / classifiedAsCommercial.length : 0;
-
-  console.log('\n================================================================');
-  console.log('  OVERALL COMMERCIAL PRECISION METRICS');
-  console.log('================================================================');
-  console.log(`Total Classified as Qualified Commercial Opportunities: ${classifiedAsCommercial.length}`);
-  console.log(`Genuinely Actionable Opportunities within Classified: ${trueCommercialInClassified.length}`);
-  console.log(`Empirical Commercial Opportunity Precision: ${(overallCommercialPrecision * 100).toFixed(2)}%`);
+  return { reconciledRows, devEval, testEval, fullEval };
 }
 
-runReconciliation();
+if (process.argv[1]?.includes('reconcile-dataset')) {
+  runReconciliation();
+}

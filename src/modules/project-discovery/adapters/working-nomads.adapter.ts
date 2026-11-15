@@ -113,9 +113,10 @@ export class WorkingNomadsProjectAdapter extends BaseProjectAdapter {
 
       const listings: RawDiscoveredListing[] = devJobs.map((j: any) => {
         const tags = typeof j.tags === "string" ? j.tags.split(",").map((t: string) => t.trim()).filter(Boolean) : [];
+        const fallbackId = j.url ? j.url.split("/").filter(Boolean).pop() : undefined;
         return {
           sourceKey: this.sourceKey,
-          externalId: String(j.id),
+          externalId: String(j.id || j.pub_id || fallbackId || "wn-job"),
           originalUrl: j.url || `https://www.workingnomads.com/jobs?job_id=${j.id}`,
           canonicalUrl: j.url || `https://www.workingnomads.com/jobs?job_id=${j.id}`,
           originalTitle: this.sanitizeText(j.title),

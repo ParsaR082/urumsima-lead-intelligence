@@ -230,3 +230,4 @@ The table below reflects [`RECONCILED_SOURCE_PERFORMANCE.csv`](file:///d:/Projec
 3. **Mandatory Upstream Pre-Filtering (Phase 5):**
    - The engine must query Freelancer.com with specific category/skill IDs (`jobs[]=3,17,137` for PHP, WordPress, Web Design) to avoid ingesting 45+ non-digital tasks per batch.
    - EU TED procurement monitoring must either be decoupled into a specialized enterprise government contracting module or filtered through an ESPD-eligibility analyzer.
+

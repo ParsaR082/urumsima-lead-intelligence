@@ -163,3 +163,4 @@ To elevate commercial precision from **5.68%** to **$\ge 60\%$**, Phase 5 must i
 
 ### 4. Commercial Viability Budget Floor
 - Project requests with gross budgets $< \$100$ USD (e.g., AUD 10, INR 600) must be automatically marked `MICRO_BUDGET_INFEASIBLE` and disqualified from triggering agency notifications.
+

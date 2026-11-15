@@ -180,5 +180,14 @@ export interface ProjectScoreResult {
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
   status: "NEW" | "NEEDS_REVIEW" | "QUALIFIED" | "HIGH_PRIORITY" | "ARCHIVED";
   explanation: string;
+
+  // Multi-dimensional breakdown (Phase 4.2)
+  serviceRelevanceScore?: number;
+  clientPurchaseIntentScore?: number;
+  agencySuitabilityScore?: number;
+  marginScore?: number;
+  geographicEligibilityScore?: number;
+  remoteDeliveryFeasibilityScore?: number;
+  platformConstraintScore?: number;
 }
 
