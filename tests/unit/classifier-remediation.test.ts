@@ -55,7 +55,7 @@ describe("Classifier Remediation (Phase 4.4 - Rule Engine v2.0)", () => {
       expect(res.isQualifiedProject).toBe(false);
       expect(res.relevance).toBe("IRRELEVANT");
       expect(res.reasoning).toContain("NON_DIGITAL_SUPPRESSION");
-      expect(res.ruleVersion).toBe("v2.0-remediated");
+      expect(res.ruleVersion).toMatch(/^v2\.(0-remediated|1-employment-remediation)$/);
     });
 
     it("suppresses voiceover and audio narration tasks", () => {

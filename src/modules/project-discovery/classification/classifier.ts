@@ -118,11 +118,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "LOW",
         confidenceScore: 0.95,
         intentScore: 0,
-        reasoning: "Rule [v2.0-remediated/INSUFFICIENT_INFO]: Text is under minimum character threshold (<30 chars) or missing critical title/scope.",
+        reasoning: "Rule [v2.1-employment-remediation/INSUFFICIENT_INFO]: Text is under minimum character threshold (<30 chars) or missing critical title/scope.",
         relevance: "INSUFFICIENT_INFORMATION",
         clientIntent: "UNKNOWN",
         commercialActionability: "INSUFFICIENT_DETAILS",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -181,11 +181,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "LOW",
         confidenceScore: 0.95,
         intentScore: 10,
-        reasoning: `Rule [v2.0-remediated/NON_DIGITAL_SUPPRESSION]: ${nonDigitalReason}.`,
+        reasoning: `Rule [v2.1-employment-remediation/NON_DIGITAL_SUPPRESSION]: ${nonDigitalReason}.`,
         relevance: "IRRELEVANT",
         clientIntent: "UNKNOWN",
         commercialActionability: "INDIVIDUAL_ONLY",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -205,11 +205,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "LOW",
         confidenceScore: 0.95,
         intentScore: 15,
-        reasoning: "Rule [v2.0-remediated/SELF_PROMOTION]: Developer advertising individual services rather than client purchasing project.",
+        reasoning: "Rule [v2.1-employment-remediation/SELF_PROMOTION]: Developer advertising individual services rather than client purchasing project.",
         relevance: "IRRELEVANT",
         clientIntent: "SELF_PROMOTION",
         commercialActionability: "INDIVIDUAL_ONLY",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -227,11 +227,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "NORMAL",
         confidenceScore: 0.95,
         intentScore: 40,
-        reasoning: "Rule [v2.0-remediated/PUBLIC_TENDER]: Official public sector procurement tender subject to statutory EU/national bidding barriers.",
+        reasoning: "Rule [v2.1-employment-remediation/PUBLIC_TENDER]: Official public sector procurement tender subject to statutory EU/national bidding barriers.",
         relevance: isDigitalCore ? "RELEVANT" : "IRRELEVANT",
         clientIntent: "PUBLIC_TENDER",
         commercialActionability: "PROCUREMENT_BARRIERS",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -249,20 +249,20 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "LOW",
         confidenceScore: 0.9,
         intentScore: 20,
-        reasoning: "Rule [v2.0-remediated/GENERAL_DISCUSSION]: Community question, discussion, or feedback request without client hiring intent.",
+        reasoning: "Rule [v2.1-employment-remediation/GENERAL_DISCUSSION]: Community question, discussion, or feedback request without client hiring intent.",
         relevance: "IRRELEVANT",
         clientIntent: "GENERAL_DISCUSSION",
         commercialActionability: "INSUFFICIENT_DETAILS",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
-    // 8. Contractor Talent Network & B2B Consultant Disambiguation (Fixes the 11 Missed Contractor Jobs!)
+    // 8. Contractor Talent Network & B2B Staff Augmentation Disambiguation
     const isTalentNetwork = /\b(lemon\.io|toptal|gun\.io|arc\.dev|turing)\b/i.test(raw.clientRaw?.clientName || "") || /\b(lemon\.io|toptal|gun\.io)\b/i.test(text);
-    const isExplicitContractor = /\b(contractor|contract role|b2b contract|freelance developer|1099|consultant|contract-to-hire|staff augmentation)\b/i.test(text);
-    const hasEmployeeBenefits = /\b(401k|health insurance|annual salary|pension plan|paid vacation|festanstellung|cdi|social security|krankenversicherung)\b/i.test(text);
+    const isStaffAugmentation = /\b(contract role|contract-to-hire|staff augmentation|staff aug)\b/i.test(text);
+    const hasEmployeeBenefits = /\b(401k|401\(k\)|health insurance|annual salary|pension plan|paid vacation|festanstellung|cdi|social security|krankenversicherung|urlaubstage)\b/i.test(text);
 
-    if ((isTalentNetwork || isExplicitContractor) && !hasEmployeeBenefits) {
+    if ((isTalentNetwork || isStaffAugmentation) && !hasEmployeeBenefits) {
       return {
         intent: "CONTRACTOR_JOB",
         isQualifiedProject: false, // Disqualified for agency B2B representation because talent networks vet individual solo coders
@@ -274,19 +274,63 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "NORMAL",
         confidenceScore: 0.9,
         intentScore: 50,
-        reasoning: "Rule [v2.0-remediated/CONTRACTOR_JOB]: Long-term contractor or talent-network staff augmentation role requiring solo contributor vetting.",
+        reasoning: "Rule [v2.1-employment-remediation/CONTRACTOR_JOB]: Long-term contractor or talent-network staff augmentation role requiring solo contributor vetting.",
         relevance: "RELEVANT",
         clientIntent: "CONTRACTOR_VACANCY",
         commercialActionability: "INDIVIDUAL_ONLY",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
-    // 9. Permanent Corporate Employment Check
-    const employmentRegex = /\b(full-time|full time|vollzeit|cdi|permanent position|annual salary|in-house role|pension plan|paid vacation|internship|intern|interns|praktikum|werkstudent|trainee|apprenticeship|festanstellung)\b/i;
-    const isEmployment = (employmentRegex.test(text) || normalized.isEmploymentSignal) && !isExplicitContractor;
+    // 9. Employment Detection V3 (Multilingual German / English corporate employment detection & pipeline integrity)
+    const isJobBoardSource = /^(arbeitnow|weworkremotely|remotive|workingnomads)/i.test(raw.sourceKey);
+    const isProjectMarketplace = /^(freelancer-projects|upwork-rss|craigslist-gigs)/i.test(raw.sourceKey);
+    const isExplicitContract = /\b(contract|contractor|b2b contract|freelance|freelancer|freelance developer|1099|consultant)\b/i.test(text);
+    const hasExplicitClientRequest =
+      /\b(seeking (an )?agency|looking for (an )?agency|hire an agency|dev shop|web studio|client project|subcontracting opportunity|website development|webseite entwicklung|neugestaltung)\b/i.test(text);
+
+    // German AGG Gender Markers with hiring context
+    const hasAggMarker = /\b(m\/w\/d|m\/f\/d|w\/m\/d|m\/w\/x|f\/m\/d|gn)\b/i.test(text);
+    const hasGermanHiringContext =
+      /\b(wir suchen|team|entwickler|engineer|developer|job|stellen|position|unternehmen|karriere|ab sofort|standort|gehalt|bewerbung|arbeitgeber|festanstellung|vollzeit|teilzeit|mitarbeiter|mitarbeiterin|consultant|fachkraft|aufgaben|profil|bieten)\b/i.test(text);
+    const isGermanAggEmployment = hasAggMarker && (hasGermanHiringContext || isJobBoardSource);
+
+    // German Employment Terms & Phrases (Excludes bare "wir suchen" without corporate/team context)
+    const hasGermanEmploymentTerms =
+      /\b(festanstellung|vollzeit|teilzeit|unbefristet|befristet|stellenangebot|stellenanzeige|stellenbeschreibung|stellenmarkt|arbeitsort|standort|dienstsitz|arbeitgeber|arbeitsvertrag|arbeitszeit|urlaubstage|30 tage urlaub|jahresgehalt|grundgehalt|monatsgehalt|tarifvertrag|altersvorsorge|betriebliche altersvorsorge|bav|weiterbildungsbudget|jobrad|mitarbeiterbenefits|sozialleistungen|krankenversicherung|mitarbeiter|mitarbeiterin)\b/i.test(text) ||
+      /\b(wir suchen\s+(?:zur verstärkung|neue mitarbeiter|dich|einen mitarbeiter|eine mitarbeiterin|feste mitarbeiter|vollzeit|teilzeit|für unser team)|zur verstärkung unseres teams|unser team sucht|werde teil unseres teams|werde teil von|du bist zuständig für|das bringst du mit|was wir bieten|wir bieten dir|das bieten wir|jetzt bewerben|bewerbungsunterlagen|lebenslauf)\b/i.test(text) ||
+      /\b(praktikum|werkstudent|werkstudenten|trainee|ausbildung|duales studium)\b/i.test(text);
+
+    // English Employment Terms & Benefits
+    const hasEnglishEmploymentTerms =
+      /\b(full-time|full time|part-time|part time|permanent position|permanent role|permanent contract|salaried position|salaried role|annual salary|base salary|compensation package|ote|on-target earnings|in-house role|in-house position)\b/i.test(text) ||
+      /\b(401\(k\)|401k|health insurance|dental and vision|medical insurance|life insurance|pension plan|paid time off|\bpto\b|paid vacation|parental leave|maternity leave|paternity leave|equity package|stock options|equal opportunity employer|\beoe\b)\b/i.test(text) ||
+      /\b(join our team|we are hiring|we're hiring|hiring an engineer|hiring a developer|become part of our team|about the role|about the team|about you|what you'll do|what you will do|what we offer|our perks|perks & benefits|staff engineer|principal engineer|direct report|reporting to)\b/i.test(text) ||
+      /\b(internship|intern|interns|trainee|apprenticeship)\b/i.test(text);
+
+    // French Employment Terms
+    const hasFrenchEmploymentTerms =
+      /\b(cdi|cdd|temps plein|temps partiel|rémunération annuelle|salaire annuel|mutuelle d'entreprise|titres restaurant|rejoignez notre équipe)\b/i.test(text);
+
+    // Combined Employment Evidence
+    const hasEmploymentEvidence =
+      isGermanAggEmployment ||
+      hasGermanEmploymentTerms ||
+      hasEnglishEmploymentTerms ||
+      hasFrenchEmploymentTerms;
+
+    const isEmployment =
+      (hasEmploymentEvidence || normalized.isEmploymentSignal || (isJobBoardSource && normalized.isEmploymentSignal !== false && !isExplicitContract && !hasExplicitClientRequest)) &&
+      !(isProjectMarketplace && !hasEmploymentEvidence);
 
     if (isEmployment) {
+      let employmentReason = "Corporate salaried employment vacancy with employee benefits";
+      if (isGermanAggEmployment) employmentReason = "German AGG gender marker (m/w/d) with employer hiring context";
+      else if (hasGermanEmploymentTerms) employmentReason = "German employment vacancy keywords (Vollzeit/Festanstellung/Team/Gehalt)";
+      else if (hasEnglishEmploymentTerms) employmentReason = "English salaried employment terms (full-time/salary/benefits/team)";
+      else if (normalized.isEmploymentSignal) employmentReason = "Adapter signaled salaried employment vacancy";
+      else if (isJobBoardSource) employmentReason = "Job board listing without freelance client procurement contract";
+
       return {
         intent: "PERMANENT_EMPLOYMENT_VACANCY",
         isQualifiedProject: false,
@@ -296,13 +340,13 @@ Respond with STRICT JSON adhering to this schema:
         titleFa: `فرصت شغلی استخدام دائم: ${raw.originalTitle}`,
         summaryFa: "موقعیت شغلی برای استخدام دائمی با حقوق و مزایای سازمانی.",
         urgency: "LOW",
-        confidenceScore: 0.9,
-        intentScore: 25,
-        reasoning: "Rule [v2.0-remediated/PERMANENT_EMPLOYMENT]: Permanent corporate employment vacancy with salaried benefits.",
+        confidenceScore: 0.95,
+        intentScore: 20,
+        reasoning: `Rule [v2.1-employment-remediation/PERMANENT_EMPLOYMENT]: ${employmentReason}.`,
         relevance: isDigitalCore ? "RELEVANT" : "IRRELEVANT",
         clientIntent: "EMPLOYMENT",
         commercialActionability: "INDIVIDUAL_ONLY",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -322,11 +366,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: "HIGH",
         confidenceScore: 0.95,
         intentScore: 95,
-        reasoning: "Rule [v2.0-remediated/AGENCY_SERVICE_REQUEST]: Client explicitly seeking agency / dev-shop partnership.",
+        reasoning: "Rule [v2.1-employment-remediation/AGENCY_SERVICE_REQUEST]: Client explicitly seeking agency / dev-shop partnership.",
         relevance: "RELEVANT",
         clientIntent: "DIRECT_CLIENT_REQUEST",
         commercialActionability: "ACTIONABLE",
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -367,6 +411,36 @@ Respond with STRICT JSON adhering to this schema:
       ];
       for (const [pattern, tech] of techPatterns) {
         if (pattern.test(text)) techSet.add(tech);
+      }
+
+      // Positive Client Intent Gating: Must have verified project marketplace OR explicit client project procurement signals (Multilingual: EN, DE, FR, FA)
+      const hasClientProjectSignals =
+        /\b(build|develop|create|redesign|fix|integrate|setup|migrat|design|need|looking for|seeking|hire|want someone|rfp|quote|proposal|budget|hourly rate|client|entwickl|neugestalt|webdesign|überarbeit|programmier|erstell|gesucht|benötigt|développ|créer|création|recherch|conception)\b/i.test(text) ||
+        /[\u0600-\u06FF]/.test(text) ||
+        normalized.budgetType === "FIXED" ||
+        normalized.budgetType === "HOURLY" ||
+        Boolean(normalized.budgetAmount && normalized.budgetAmount > 0);
+
+      const isVerifiedClientProject = isProjectMarketplace || hasClientProjectSignals;
+
+      if (!isVerifiedClientProject) {
+        return {
+          intent: "CONTRACT_OPPORTUNITY",
+          isQualifiedProject: false,
+          isPermanentEmployment: false,
+          serviceCategories,
+          technologies: Array.from(techSet),
+          titleFa: `بررسی فرصت بالقوه: ${raw.originalTitle.slice(0, 70)}`,
+          summaryFa: "آگهی شامل کلیدواژه‌های فنی است اما فاقد درخواست مشخص کارفرما یا جزئیات برون‌سپاری پروژه است.",
+          urgency: "LOW",
+          confidenceScore: 0.75,
+          intentScore: 35,
+          reasoning: "Rule [v2.1-employment-remediation/AMBIGUOUS_TECH_SCOPE]: Contains digital core technologies but lacks explicit client project purchase intent or verified freelance contract signals. Requires manual review.",
+          relevance: "RELEVANT",
+          clientIntent: "UNKNOWN",
+          commercialActionability: "NEEDS_MANUAL_REVIEW",
+          ruleVersion: "v2.1-employment-remediation",
+        };
       }
 
       // Check Micro-Budget Feasibility
@@ -424,11 +498,11 @@ Respond with STRICT JSON adhering to this schema:
         urgency: text.includes("urgent") || text.includes("asap") ? "URGENT" : "NORMAL",
         confidenceScore: 0.9,
         intentScore: isMicroBudget ? 45 : 85,
-        reasoning: `Rule [v2.0-remediated/DIGITAL_CORE]: Matches digital core competency (${serviceCategories.join(", ")}). Actionability: ${commercialActionability}.`,
+        reasoning: `Rule [v2.1-employment-remediation/DIGITAL_CORE]: Matches digital core competency (${serviceCategories.join(", ")}). Actionability: ${commercialActionability}.`,
         relevance: "RELEVANT",
         clientIntent,
         commercialActionability,
-        ruleVersion: "v2.0-remediated",
+        ruleVersion: "v2.1-employment-remediation",
       };
     }
 
@@ -444,11 +518,11 @@ Respond with STRICT JSON adhering to this schema:
       urgency: "LOW",
       confidenceScore: 0.85,
       intentScore: 10,
-      reasoning: "Rule [v2.0-remediated/DEFAULT_IRRELEVANT]: Listing lacks positive digital core keywords (web, mobile, software, cloud, UI/UX, database). Defaulted to irrelevant.",
+      reasoning: "Rule [v2.1-employment-remediation/DEFAULT_IRRELEVANT]: Listing lacks positive digital core keywords (web, mobile, software, cloud, UI/UX, database). Defaulted to irrelevant.",
       relevance: "IRRELEVANT",
       clientIntent: "UNKNOWN",
       commercialActionability: "INSUFFICIENT_DETAILS",
-      ruleVersion: "v2.0-remediated",
+      ruleVersion: "v2.1-employment-remediation",
     };
   }
 }

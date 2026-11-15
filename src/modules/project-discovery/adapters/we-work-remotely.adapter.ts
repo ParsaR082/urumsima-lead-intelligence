@@ -15,7 +15,7 @@ const COMPLIANT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 export class WeWorkRemotelyProjectAdapter extends BaseProjectAdapter {
   sourceKey = "weworkremotely-projects";
   sourceName = "We Work Remotely Programming & Contract Projects";
-  category: SourceCategory = "FREELANCE";
+  category: SourceCategory = "JOB_BOARD";
   capabilities: SourceCapabilities = {
     hasPagination: false,
     hasTimestamps: true,
@@ -158,14 +158,14 @@ export class WeWorkRemotelyProjectAdapter extends BaseProjectAdapter {
   }
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {
-    const text = `${raw.originalTitle} ${raw.originalDescription}`.toLowerCase();
-    const isContract =
-      text.includes("contract") ||
-      text.includes("freelance") ||
-      text.includes("project") ||
-      text.includes("consultant") ||
-      text.includes("hourly");
-    const isEmploymentSignal = !isContract;
+    const text = `${raw.originalTitle} ${raw.originalDescription || ""}`.toLowerCase();
+    const isExplicitContract =
+      /\b(contractor|freelance|b2b contract|c2c|1099|hourly contract)\b/i.test(text);
+    const hasEmploymentTerms =
+      /\b(full-time|full time|permanent|annual salary|base salary|401k|401\(k\)|benefits|health insurance|pto|paid time off|join our team|we are hiring|we're hiring)\b/i.test(text);
+
+    // We Work Remotely is a remote employment job board; default to employment unless strictly marked as B2B/freelance contract
+    const isEmploymentSignal = !isExplicitContract || hasEmploymentTerms;
 
     return {
       sourceKey: this.sourceKey,

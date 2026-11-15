@@ -15,7 +15,7 @@ const COMPLIANT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 export class WorkingNomadsProjectAdapter extends BaseProjectAdapter {
   sourceKey = "workingnomads-projects";
   sourceName = "Working Nomads Remote Development & Tech Contracts";
-  category: SourceCategory = "FREELANCE";
+  category: SourceCategory = "JOB_BOARD";
   capabilities: SourceCapabilities = {
     hasPagination: false,
     hasTimestamps: true,
@@ -147,14 +147,12 @@ export class WorkingNomadsProjectAdapter extends BaseProjectAdapter {
   }
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {
-    const text = `${raw.originalTitle} ${raw.originalDescription}`.toLowerCase();
-    const isContract =
-      text.includes("contract") ||
-      text.includes("freelance") ||
-      text.includes("project") ||
-      text.includes("consultant") ||
-      text.includes("temporary");
-    const isEmploymentSignal = !isContract;
+    const text = `${raw.originalTitle} ${raw.originalDescription || ""}`.toLowerCase();
+    const isExplicitContract =
+      /\b(contractor|freelance|b2b contract|c2c|1099|hourly contract)\b/i.test(text);
+    const hasEmploymentTerms =
+      /\b(full-time|full time|permanent|annual salary|base salary|401k|401\(k\)|health insurance|benefits|pto|paid time off|join our team|we are hiring|we're hiring)\b/i.test(text);
+    const isEmploymentSignal = !isExplicitContract || hasEmploymentTerms;
 
     const tags: string[] = Array.isArray(raw.rawMetadata?.tags) ? raw.rawMetadata.tags : [];
 

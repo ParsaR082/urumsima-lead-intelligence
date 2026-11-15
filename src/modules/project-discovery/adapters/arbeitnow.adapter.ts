@@ -15,7 +15,7 @@ const COMPLIANT_UA = "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urums
 export class ArbeitnowProjectAdapter extends BaseProjectAdapter {
   sourceKey = "arbeitnow-projects";
   sourceName = "Arbeitnow European Tech & Contract Opportunities";
-  category: SourceCategory = "FREELANCE";
+  category: SourceCategory = "JOB_BOARD";
   capabilities: SourceCapabilities = {
     hasPagination: true,
     hasTimestamps: true,
@@ -113,11 +113,19 @@ export class ArbeitnowProjectAdapter extends BaseProjectAdapter {
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {
     const jobTypes = Array.isArray(raw.rawMetadata?.jobTypes) ? raw.rawMetadata.jobTypes : [];
-    const isContract = jobTypes.some((t: string) =>
+    const isExplicitContract = jobTypes.some((t: string) =>
       t.toLowerCase().includes("contract") ||
       t.toLowerCase().includes("freelance") ||
       t.toLowerCase().includes("projekt")
     );
+
+    const text = `${raw.originalTitle} ${raw.originalDescription || ""}`.toLowerCase();
+    const hasGermanEmployment =
+      /\b(m\/w\/d|m\/f\/d|w\/m\/d|m\/w\/x|f\/m\/d|gn)\b/i.test(text) ||
+      /\b(festanstellung|vollzeit|teilzeit|unbefristet|stellenangebot|stellenanzeige|wir suchen|arbeitgeber|jahresgehalt|urlaubstage)\b/i.test(text);
+
+    // Arbeitnow is primarily a German/EU tech job board. Default to employment unless explicitly contract without employment terms.
+    const isEmploymentSignal = !isExplicitContract || hasGermanEmployment;
 
     return {
       sourceKey: this.sourceKey,
@@ -127,7 +135,7 @@ export class ArbeitnowProjectAdapter extends BaseProjectAdapter {
       originalTitle: raw.originalTitle,
       originalDescription: raw.originalDescription,
       originalLanguage: raw.originalLanguage || "en",
-      countryCode: raw.countryCode || "EU",
+      countryCode: raw.countryCode || "DE",
       countryName: raw.countryCode === "DE" ? "Germany" : "European Union",
       city: raw.city,
       budgetType: "NOT_DISCLOSED",
@@ -137,7 +145,7 @@ export class ArbeitnowProjectAdapter extends BaseProjectAdapter {
       clientVerified: true,
       publishedAt: raw.publishedAt,
       requiredSkills: Array.isArray(raw.rawMetadata?.tags) ? raw.rawMetadata.tags : [],
-      isEmploymentSignal: !isContract,
+      isEmploymentSignal,
       rawMetadata: raw.rawMetadata || {},
     };
   }

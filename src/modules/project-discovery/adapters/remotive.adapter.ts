@@ -15,7 +15,7 @@ const COMPLIANT_UA = "UrumSima-Opportunity-Intelligence/2.0 (contact: info@urums
 export class RemotiveProjectAdapter extends BaseProjectAdapter {
   sourceKey = "remotive-projects";
   sourceName = "Remotive Public Projects & Contracts";
-  category: SourceCategory = "FREELANCE";
+  category: SourceCategory = "JOB_BOARD";
   capabilities: SourceCapabilities = {
     hasPagination: false,
     hasTimestamps: true,
@@ -110,11 +110,13 @@ export class RemotiveProjectAdapter extends BaseProjectAdapter {
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {
     const jobTypeStr = String(raw.rawMetadata?.jobType || "").toLowerCase();
-    const isContractOrFreelance =
+    const isExplicitContract =
       jobTypeStr.includes("contract") ||
-      jobTypeStr.includes("freelance") ||
-      jobTypeStr.includes("project");
-    const isEmploymentSignal = !isContractOrFreelance;
+      jobTypeStr.includes("freelance");
+    const text = `${raw.originalTitle} ${raw.originalDescription || ""}`.toLowerCase();
+    const hasEmploymentTerms =
+      /\b(full-time|full time|permanent|annual salary|base salary|401k|401\(k\)|health insurance|benefits|pto|paid time off|join our team|we are hiring|we're hiring)\b/i.test(text);
+    const isEmploymentSignal = !isExplicitContract || hasEmploymentTerms;
 
     let budgetMin: number | undefined;
     let budgetMax: number | undefined;
