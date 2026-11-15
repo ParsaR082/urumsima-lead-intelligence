@@ -16,20 +16,21 @@ export class ProjectScoringEngine {
   calculateScore(input: ScoreInput): ProjectScoreResult {
     const { normalized, classification } = input;
 
-    // If permanent employment vacancy or general discussion, cap score strictly below 40
+    // If permanent employment vacancy, general discussion, or self-promotion, cap score strictly below 40
     if (
       classification.isPermanentEmployment ||
       classification.intent === "PERMANENT_EMPLOYMENT_VACANCY" ||
       classification.intent === "GENERAL_DISCUSSION" ||
+      classification.intent === "SELF_PROMOTION" ||
       classification.intent === "IRRELEVANT"
     ) {
       return {
-        overallScore: 28,
-        skillsFitScore: 35,
-        budgetFitScore: 20,
-        clientCredibilityScore: 40,
-        feasibilityScore: 30,
-        commercialAttractivenessScore: 15,
+        overallScore: classification.intent === "SELF_PROMOTION" ? 15 : 28,
+        skillsFitScore: 20,
+        budgetFitScore: 10,
+        clientCredibilityScore: 30,
+        feasibilityScore: 20,
+        commercialAttractivenessScore: 10,
         freshnessScore: 50,
         priority: "LOW",
         status: "ARCHIVED",
@@ -43,10 +44,16 @@ export class ProjectScoringEngine {
       skillsFitScore += 20;
     }
     if (classification.technologies.length > 0) {
-      skillsFitScore += 15;
+      skillsFitScore += 10;
     }
-    if (classification.intent === "DIRECT_FREELANCE_PROJECT" || classification.intent === "REQUEST_FOR_PROPOSALS") {
-      skillsFitScore += 5;
+    if (
+      classification.intent === "DIRECT_FREELANCE_PROJECT" ||
+      classification.intent === "FIXED_PRICE_PROJECT" ||
+      classification.intent === "HOURLY_CONTRACT" ||
+      classification.intent === "AGENCY_SERVICE_REQUEST" ||
+      classification.intent === "REQUEST_FOR_PROPOSALS"
+    ) {
+      skillsFitScore += 10;
     }
     skillsFitScore = Math.min(100, skillsFitScore);
 
@@ -59,7 +66,7 @@ export class ProjectScoringEngine {
       else if (budgetEur >= 1000) budgetFitScore = 75;
       else if (budgetEur >= 500) budgetFitScore = 65;
       else budgetFitScore = 45;
-    } else if (normalized.budgetType === "HOURLY") {
+    } else if (normalized.budgetType === "HOURLY" || classification.intent === "HOURLY_CONTRACT") {
       budgetFitScore = 75;
     }
 
@@ -75,15 +82,23 @@ export class ProjectScoringEngine {
     if (classification.serviceCategories.includes("CUSTOM_SOFTWARE") || classification.serviceCategories.includes("SAAS_DEVELOPMENT")) {
       feasibilityScore = 80;
     }
-    if (classification.serviceCategories.includes("ECOMMERCE_DEVELOPMENT") || classification.serviceCategories.includes("WEBSITE_REDESIGN")) {
+    if (
+      classification.serviceCategories.includes("ECOMMERCE_DEVELOPMENT") ||
+      classification.serviceCategories.includes("WEBSITE_REDESIGN") ||
+      classification.serviceCategories.includes("CORPORATE_WEBSITE") ||
+      classification.serviceCategories.includes("WEB_APPLICATION") ||
+      classification.serviceCategories.includes("CROSS_PLATFORM_MOBILE")
+    ) {
       feasibilityScore = 90;
     }
 
     // 5. Commercial Attractiveness (10%)
     let commercialAttractivenessScore = 70;
-    if (classification.intent === "PUBLIC_TENDER" || classification.intent === "REQUEST_FOR_PROPOSALS") {
+    if (classification.intent === "AGENCY_SERVICE_REQUEST" || classification.intent === "PUBLIC_TENDER" || classification.intent === "REQUEST_FOR_PROPOSALS") {
       commercialAttractivenessScore = 95;
-    } else if (classification.intent === "DIRECT_FREELANCE_PROJECT") {
+    } else if (classification.intent === "DIRECT_FREELANCE_PROJECT" || classification.intent === "FIXED_PRICE_PROJECT") {
+      commercialAttractivenessScore = 90;
+    } else if (classification.intent === "HOURLY_CONTRACT") {
       commercialAttractivenessScore = 85;
     }
 

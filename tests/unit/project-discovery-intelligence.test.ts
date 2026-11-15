@@ -161,5 +161,103 @@ describe("Global Opportunity Monitoring Engine - Intelligence & Scoring", () => 
     expect(score.status).not.toBe("ARCHIVED");
     expect(score.budgetFitScore).toBe(50); // neutral baseline
   });
+
+  it("detects and archives developer self-promotion ([For Hire])", () => {
+    const raw: RawDiscoveredListing = {
+      sourceKey: "reddit-opportunities",
+      externalId: "hire-me-01",
+      originalUrl: "https://reddit.com/r/forhire/1",
+      originalTitle: "[For Hire] Full Stack Web Developer available for your projects ($35/hr)",
+      originalDescription: "I am a web developer looking for work. Check out my portfolio and contact me if you need website development.",
+    };
+    const norm: NormalizedProjectListing = {
+      sourceKey: "reddit-opportunities",
+      externalId: "hire-me-01",
+      originalUrl: raw.originalUrl,
+      originalTitle: raw.originalTitle,
+      requiredSkills: [],
+      isEmploymentSignal: false,
+      rawMetadata: {},
+    };
+
+    const classification = projectIntelligenceClassifier.classifyWithHeuristics(raw, norm);
+    expect(classification.intent).toBe("SELF_PROMOTION");
+    expect(classification.isQualifiedProject).toBe(false);
+
+    const score = projectScoringEngine.calculateScore({ normalized: norm, classification });
+    expect(score.overallScore).toBeLessThanOrEqual(25);
+    expect(score.priority).toBe("LOW");
+    expect(score.status).toBe("ARCHIVED");
+  });
+
+  it("detects fixed-price vs hourly contract vs agency requests", () => {
+    // Fixed price project
+    const rawFixed: RawDiscoveredListing = {
+      sourceKey: "freelancer-projects",
+      externalId: "fl-fixed-1",
+      originalUrl: "https://freelancer.com/projects/1",
+      originalTitle: "Build WordPress WooCommerce store with payment gateway",
+      originalDescription: "We have a fixed budget for this project. Fixed price $1,200.",
+    };
+    const normFixed: NormalizedProjectListing = {
+      sourceKey: "freelancer-projects",
+      externalId: "fl-fixed-1",
+      originalUrl: rawFixed.originalUrl,
+      originalTitle: rawFixed.originalTitle,
+      budgetType: "FIXED",
+      budgetAmount: 1200,
+      budgetMax: 1200,
+      requiredSkills: ["WordPress", "WooCommerce"],
+      isEmploymentSignal: false,
+      rawMetadata: {},
+    };
+    const classFixed = projectIntelligenceClassifier.classifyWithHeuristics(rawFixed, normFixed);
+    expect(classFixed.intent).toBe("FIXED_PRICE_PROJECT");
+    expect(classFixed.isQualifiedProject).toBe(true);
+
+    // Hourly contract
+    const rawHourly: RawDiscoveredListing = {
+      sourceKey: "freelancer-projects",
+      externalId: "fl-hourly-1",
+      originalUrl: "https://freelancer.com/projects/2",
+      originalTitle: "React Native Developer for mobile app ongoing sprint",
+      originalDescription: "Rate is $45 / hour, 20 hours per week.",
+    };
+    const normHourly: NormalizedProjectListing = {
+      sourceKey: "freelancer-projects",
+      externalId: "fl-hourly-1",
+      originalUrl: rawHourly.originalUrl,
+      originalTitle: rawHourly.originalTitle,
+      budgetType: "HOURLY",
+      budgetAmount: 45,
+      requiredSkills: ["React Native"],
+      isEmploymentSignal: false,
+      rawMetadata: {},
+    };
+    const classHourly = projectIntelligenceClassifier.classifyWithHeuristics(rawHourly, normHourly);
+    expect(classHourly.intent).toBe("HOURLY_CONTRACT");
+    expect(classHourly.isQualifiedProject).toBe(true);
+
+    // Agency request
+    const rawAgency: RawDiscoveredListing = {
+      sourceKey: "reddit-opportunities",
+      externalId: "agency-1",
+      originalUrl: "https://reddit.com/r/forhire/3",
+      originalTitle: "Looking for an agency or dev shop for custom SaaS platform",
+      originalDescription: "Seeking digital agency to handle our complete web portal build and maintenance.",
+    };
+    const normAgency: NormalizedProjectListing = {
+      sourceKey: "reddit-opportunities",
+      externalId: "agency-1",
+      originalUrl: rawAgency.originalUrl,
+      originalTitle: rawAgency.originalTitle,
+      requiredSkills: [],
+      isEmploymentSignal: false,
+      rawMetadata: {},
+    };
+    const classAgency = projectIntelligenceClassifier.classifyWithHeuristics(rawAgency, normAgency);
+    expect(classAgency.intent).toBe("AGENCY_SERVICE_REQUEST");
+    expect(classAgency.isQualifiedProject).toBe(true);
+  });
 });
 

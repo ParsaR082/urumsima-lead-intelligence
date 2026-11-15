@@ -20,6 +20,9 @@ export type HealthStatus = "HEALTHY" | "DEGRADED" | "ERROR" | "DISABLED";
 
 export type OpportunityIntent =
   | "DIRECT_FREELANCE_PROJECT"
+  | "FIXED_PRICE_PROJECT"
+  | "HOURLY_CONTRACT"
+  | "AGENCY_SERVICE_REQUEST"
   | "BUSINESS_SERVICE_REQUEST"
   | "DEVELOPER_RECOMMENDATION_REQUEST"
   | "QUOTATION_REQUEST"
@@ -28,6 +31,7 @@ export type OpportunityIntent =
   | "CONTRACT_OPPORTUNITY"
   | "PERMANENT_EMPLOYMENT_VACANCY"
   | "GENERAL_DISCUSSION"
+  | "SELF_PROMOTION"
   | "IRRELEVANT";
 
 export type ServiceCategory =

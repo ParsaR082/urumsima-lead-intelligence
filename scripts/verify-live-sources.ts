@@ -82,11 +82,14 @@ async function main() {
   const realSourceKeys = [
     "remotive-projects",
     "arbeitnow-projects",
+    "hackernews-freelance",
+    "ted-procurement",
+    "freelancer-projects",
+    "workingnomads-projects",
+    "weworkremotely-projects",
     "upwork-feed",
     "craigslist-gigs",
     "reddit-opportunities",
-    "hackernews-freelance",
-    "ted-procurement",
   ];
 
   const auditResults: LiveSourceAuditRecord[] = [];
@@ -115,31 +118,40 @@ async function main() {
   const sourceEndpoints: Record<string, string> = {
     "remotive-projects": "https://remotive.com/api/remote-jobs?category=software-dev&limit=15",
     "arbeitnow-projects": "https://www.arbeitnow.com/api/job-board-api?page=1",
+    "hackernews-freelance": "https://hacker-news.firebaseio.com/v0/askstories.json (Monthly freelance thread)",
+    "ted-procurement": "https://api.ted.europa.eu/v3/notices/search (POST CPV=72000000)",
+    "freelancer-projects": "https://www.freelancer.com/api/projects/0.1/projects/active/?limit=20&compact=true&job_details=true",
+    "workingnomads-projects": "https://www.workingnomads.com/api/exposed_jobs/",
+    "weworkremotely-projects": "https://weworkremotely.com/categories/remote-programming-jobs.rss",
     "upwork-feed": "https://www.upwork.com/ab/feed/jobs/rss?q=web+development&sort=recency",
     "craigslist-gigs": "https://sfbay.craigslist.org/search/cpg?format=rss (Multi-hub: SF, NY, Berlin, London)",
     "reddit-opportunities": "https://www.reddit.com/r/forhire/new.json?limit=25 (and r/freelance_forhire)",
-    "hackernews-freelance": "https://hacker-news.firebaseio.com/v0/askstories.json (Monthly freelance thread)",
-    "ted-procurement": "https://api.ted.europa.eu/v3/notices/search (POST CPV=72000000)",
   };
 
   const coverageLimits: Record<string, string> = {
     "remotive-projects": "Exclusively monitors tech listings posted on Remotive. Heavily biased towards full-time remote developer positions, with occasional contract/freelance posts. Does not cover general small local business requests.",
     "arbeitnow-projects": "European-centric job board API. Primarily covers German, UK, and European tech companies. Mostly in-house roles with a subset of freelance/contract positions.",
+    "hackernews-freelance": "Monitors the official monthly Hacker News 'Freelancer? Seeking Freelancer?' thread. Only refreshed heavily in the first 5-7 days of each calendar month.",
+    "ted-procurement": "European Union official public procurement portal (TED) under CPV 72000000. Strictly enterprise government tenders, public sector RFPs, and institutional contracts. Not suitable for rapid micro-freelance gigs.",
+    "freelancer-projects": "Official public active projects API. Covers global client projects across web, mobile, software, design, and SEO. Returns active RFPs with client budgets, skills, and timeline. Excludes sealed or internal NDA bids.",
+    "workingnomads-projects": "Exposed jobs API covering curated remote tech opportunities and development contracts worldwide. Requires filtering on category or tech tags.",
+    "weworkremotely-projects": "Public RSS feed for remote programming contracts and tech projects. Heavily biased towards senior developers and tech startups; updated continuously throughout the day.",
     "upwork-feed": "Permitted public RSS feed queries only. Subject to Cloudflare CDN rate limits and bot challenges when queried from data center IPs. Only returns titles and summaries from public RSS, not private client messages.",
     "craigslist-gigs": "Monitors computer/web gigs (cpg) across 4 specific cities: San Francisco, New York, Berlin, London. Does NOT provide global coverage for unmonitored cities.",
     "reddit-opportunities": "Only monitors r/forhire and r/freelance_forhire with filter for [Hiring] tag. Does not monitor other subreddits or direct messages.",
-    "hackernews-freelance": "Monitors the official monthly Hacker News 'Freelancer? Seeking Freelancer?' thread. Only refreshed heavily in the first 5-7 days of each calendar month.",
-    "ted-procurement": "European Union official public procurement portal (TED) under CPV 72000000. Strictly enterprise government tenders, public sector RFPs, and institutional contracts. Not suitable for rapid micro-freelance gigs.",
   };
 
   const natureMap: Record<string, string> = {
     "remotive-projects": "Mix of full-time remote engineering roles (70%) and contract/freelance projects (30%).",
     "arbeitnow-projects": "European IT job board; mostly full-time employment (80%) and contract opportunities (20%).",
+    "hackernews-freelance": "High-end tech contracts, startup consulting, and specialized engineering projects.",
+    "ted-procurement": "Formal EU public procurement tenders, municipal web portals, institutional IT contracts.",
+    "freelancer-projects": "100% genuine freelance projects, fixed-price client gigs, and hourly development contracts across web, mobile, and software.",
+    "workingnomads-projects": "Curated remote development contracts, engineering consulting, and technical freelance projects (40% contracts, 60% remote tech roles).",
+    "weworkremotely-projects": "Remote programming jobs and contracts, startup MVPs, and agency project opportunities.",
     "upwork-feed": "Direct freelance projects and agency contracts (Fixed price and hourly).",
     "craigslist-gigs": "Local small business web design, WordPress fixes, classified gigs, and local IT tasks.",
     "reddit-opportunities": "Direct client freelance posts, startup MVPs, and contract developer requests [Hiring].",
-    "hackernews-freelance": "High-end tech contracts, startup consulting, and specialized engineering projects.",
-    "ted-procurement": "Formal EU public procurement tenders, municipal web portals, institutional IT contracts.",
   };
 
   for (const sourceKey of realSourceKeys) {

@@ -6,6 +6,9 @@ import { CraigslistGigAdapter } from "./craigslist.adapter";
 import { RedditOpportunityAdapter } from "./reddit.adapter";
 import { HackerNewsWhoIsHiringAdapter } from "./hacker-news.adapter";
 import { TedProcurementAdapter } from "./ted-procurement.adapter";
+import { FreelancerProjectAdapter } from "./freelancer.adapter";
+import { WorkingNomadsProjectAdapter } from "./working-nomads.adapter";
+import { WeWorkRemotelyProjectAdapter } from "./we-work-remotely.adapter";
 import { MockProjectSourceAdapter } from "./mock-project.adapter";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
@@ -25,6 +28,9 @@ class ProjectSourceRegistry {
     this.register(new RedditOpportunityAdapter());
     this.register(new HackerNewsWhoIsHiringAdapter());
     this.register(new TedProcurementAdapter());
+    this.register(new FreelancerProjectAdapter());
+    this.register(new WorkingNomadsProjectAdapter());
+    this.register(new WeWorkRemotelyProjectAdapter());
     this.register(new MockProjectSourceAdapter());
   }
 

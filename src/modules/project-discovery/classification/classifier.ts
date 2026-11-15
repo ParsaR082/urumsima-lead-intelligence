@@ -101,7 +101,11 @@ Respond with STRICT JSON adhering to this schema:
     const hasDe = /[äöüß]/.test(text) || /\b(wir suchen|für unser|webseite|entwicklung)\b/i.test(text);
     const hasFr = /[éèêàùç]/.test(text) || /\b(développement|projet|création|site web)\b/i.test(text);
 
-    // 2. Detect Permanent Employment vs Freelance Contract
+    // 2. Detect Permanent Employment vs Freelance Contract vs Self-Promotion
+    // Self-promotion detection: developers advertising themselves, not clients hiring!
+    const selfPromotionRegex = /\b(\[for hire\]|for hire|hire me|i am a developer|i'm a developer|i am available|offering my services|check my portfolio|looking for work|looking for a job|ready for hire)\b/i;
+    const isSelfPromotion = selfPromotionRegex.test(raw.originalTitle) || (selfPromotionRegex.test(text) && !/\b(we are hiring|we're hiring|looking for developer|need developer|seeking agency)\b/i.test(text));
+
     // Use word boundaries so that "intern" does NOT match "internet", "international", etc.
     const employmentRegex = /\b(full-time|full time|vollzeit|cdi|permanent position|401k|health insurance|annual salary|in-house role|pension plan|paid vacation|internship|intern|interns|praktikum|werkstudent|trainee|apprenticeship)\b/i;
     const isEmployment = employmentRegex.test(text) || normalized.isEmploymentSignal;
@@ -109,25 +113,33 @@ Respond with STRICT JSON adhering to this schema:
 
     // 3. Detect Intent
     let intent: OpportunityIntent = "CONTRACT_OPPORTUNITY";
-    if (raw.sourceKey.includes("ted") || text.includes("tender") || text.includes("ausschreibung") || text.includes("procurement")) {
+    if (isSelfPromotion) {
+      intent = "SELF_PROMOTION";
+    } else if (raw.sourceKey.includes("ted") || text.includes("tender") || text.includes("ausschreibung") || text.includes("procurement")) {
       intent = "PUBLIC_TENDER";
     } else if (isEmployment) {
       intent = "PERMANENT_EMPLOYMENT_VACANCY";
     } else if (isDiscussion) {
       intent = "GENERAL_DISCUSSION";
+    } else if (/\b(agency|digital agency|software agency|web agency|dev shop|looking for an agency|seeking agency)\b/i.test(text)) {
+      intent = "AGENCY_SERVICE_REQUEST";
     } else if (text.includes("rfp") || text.includes("request for proposal")) {
       intent = "REQUEST_FOR_PROPOSALS";
-    } else if (text.includes("recommend") || text.includes("any agency") || text.includes("who can recommend")) {
+    } else if (text.includes("recommend") || text.includes("who can recommend")) {
       intent = "DEVELOPER_RECOMMENDATION_REQUEST";
     } else if (text.includes("quote") || text.includes("kostenvoranschlag") || text.includes("price estimate")) {
       intent = "QUOTATION_REQUEST";
+    } else if (normalized.budgetType === "HOURLY" || /\b(per hour|\/hr|\/hour|hourly rate|hourly project)\b/i.test(text)) {
+      intent = "HOURLY_CONTRACT";
+    } else if (normalized.budgetType === "FIXED" || /\b(fixed price|fixed budget|project budget|flat fee)\b/i.test(text)) {
+      intent = "FIXED_PRICE_PROJECT";
     } else if (text.includes("looking for developer") || text.includes("need a website") || text.includes("brauche website") || hasFa && text.includes("نیاز به")) {
       intent = "DIRECT_FREELANCE_PROJECT";
     } else {
       intent = "CONTRACT_OPPORTUNITY";
     }
 
-    const isQualifiedProject = !isEmployment && !isDiscussion;
+    const isQualifiedProject = !isEmployment && !isDiscussion && !isSelfPromotion;
 
     // 4. Detect Services
     const serviceCategories: ServiceCategory[] = [];
