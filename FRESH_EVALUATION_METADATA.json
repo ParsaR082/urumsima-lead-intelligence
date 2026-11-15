@@ -1,0 +1,160 @@
+{
+  "metadata": {
+    "datasetName": "FRESH_INDEPENDENT_EVALUATION_DATASET.csv",
+    "harvestPeriod": {
+      "startedAt": "2026-11-15T09:17:13.152Z",
+      "completedAt": "2026-11-15T09:17:28.344Z"
+    },
+    "frozenClassifierBaseline": {
+      "gitCommit": "ff0041758ee70c6d3902a5d7bef671c7598bb67f",
+      "ruleVersion": "v2.0-remediated",
+      "freezeStatus": "STRICTLY_FROZEN_NO_TUNING_PERMITTED"
+    },
+    "frozenBenchmarkExclusionFilter": {
+      "canonicalDataset": "RECONCILED_OPPORTUNITY_DATASET.csv",
+      "totalFrozenRecordsChecked": 185
+    },
+    "totalFreshRecordsCollected": 186,
+    "totalDuplicatesExcluded": 156,
+    "sourceBreakdown": {
+      "freelancer-projects": {
+        "fetched": 97,
+        "netAdded": 60,
+        "excludedBenchmark": 37,
+        "excludedBatch": 0
+      },
+      "arbeitnow-projects": {
+        "fetched": 100,
+        "netAdded": 75,
+        "excludedBenchmark": 25,
+        "excludedBatch": 0
+      },
+      "ted-procurement": {
+        "fetched": 60,
+        "netAdded": 49,
+        "excludedBenchmark": 11,
+        "excludedBatch": 0
+      },
+      "weworkremotely-projects": {
+        "fetched": 25,
+        "netAdded": 2,
+        "excludedBenchmark": 23,
+        "excludedBatch": 0
+      },
+      "workingnomads-projects": {
+        "fetched": 25,
+        "netAdded": 0,
+        "excludedBenchmark": 25,
+        "excludedBatch": 0
+      },
+      "remotive-projects": {
+        "fetched": 16,
+        "netAdded": 0,
+        "excludedBenchmark": 16,
+        "excludedBatch": 0
+      },
+      "hackernews-freelance": {
+        "fetched": 19,
+        "netAdded": 0,
+        "excludedBenchmark": 19,
+        "excludedBatch": 0
+      }
+    },
+    "excludedDuplicatesSummary": {
+      "totalBenchmarkDuplicatesExcluded": 156,
+      "totalBatchDuplicatesExcluded": 0,
+      "sampleExcludedRecords": [
+        {
+          "recordId": "freelancer-projects_40818867",
+          "sourceKey": "freelancer-projects",
+          "title": "Children’s Inspirational Honesty Story",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818863",
+          "sourceKey": "freelancer-projects",
+          "title": "Long-Term 2D Design Partner",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818855",
+          "sourceKey": "freelancer-projects",
+          "title": "Retyping and Translating a 99-Page Story into Spanish",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818857",
+          "sourceKey": "freelancer-projects",
+          "title": "Genuine Android Closed Testers Needed",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818850",
+          "sourceKey": "freelancer-projects",
+          "title": "Build PalmStudio’s High-Impact Agency Website",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818848",
+          "sourceKey": "freelancer-projects",
+          "title": "Boost Local Website Traffic",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40817588",
+          "sourceKey": "freelancer-projects",
+          "title": "Freelance Profile Setup Coaching",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818844",
+          "sourceKey": "freelancer-projects",
+          "title": "Develop Scalable Web Version for Global Tech Talent Platform",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818839",
+          "sourceKey": "freelancer-projects",
+          "title": "Perforated Tray Installation Shop Drawings",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818836",
+          "sourceKey": "freelancer-projects",
+          "title": "Modernes Bestatter-Logo & Webseite",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818833",
+          "sourceKey": "freelancer-projects",
+          "title": "9-12 वर्ष बच्चों की कहानी",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818831",
+          "sourceKey": "freelancer-projects",
+          "title": "Tech Product Branding & Graphics",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818830",
+          "sourceKey": "freelancer-projects",
+          "title": "Revit Designer for Residential Site Plans and Septic System Design",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40814459",
+          "sourceKey": "freelancer-projects",
+          "title": "Commission-Based SaaS Sales Partners Wanted",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        },
+        {
+          "recordId": "freelancer-projects_40818827",
+          "sourceKey": "freelancer-projects",
+          "title": "Fotografer Konten Media Sosial",
+          "reason": "EXISTS_IN_FROZEN_BENCHMARK"
+        }
+      ]
+    }
+  }
+}
