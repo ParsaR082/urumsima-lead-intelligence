@@ -175,3 +175,4 @@ describe('Phase 4.3 Forensic Metric Recalculation & Arithmetic Verification', ()
     expect(lines[4]).toContain('INR');
   });
 });
+

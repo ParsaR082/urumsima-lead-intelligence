@@ -73,5 +73,27 @@ export const ProjectClassificationResultSchema = z.object({
   confidenceScore: z.number().min(0).max(1),
   intentScore: z.number().min(0).max(100),
   reasoning: z.string(),
+  relevance: z.enum(["RELEVANT", "IRRELEVANT", "INSUFFICIENT_INFORMATION"]).optional(),
+  clientIntent: z.enum([
+    "DIRECT_CLIENT_REQUEST",
+    "FREELANCE_CONTRACT",
+    "EMPLOYMENT",
+    "CONTRACTOR_VACANCY",
+    "PUBLIC_TENDER",
+    "SELF_PROMOTION",
+    "GENERAL_DISCUSSION",
+    "UNKNOWN",
+  ]).optional(),
+  commercialActionability: z.enum([
+    "ACTIONABLE",
+    "MICRO_BUDGET_INFEASIBLE",
+    "PROCUREMENT_BARRIERS",
+    "INDIVIDUAL_ONLY",
+    "GEOGRAPHICALLY_RESTRICTED",
+    "INSUFFICIENT_DETAILS",
+    "CLOSED_OR_EXPIRED",
+    "NEEDS_MANUAL_REVIEW",
+  ]).optional(),
+  ruleVersion: z.string().optional(),
 });
 

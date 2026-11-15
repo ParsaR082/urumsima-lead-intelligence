@@ -167,6 +167,12 @@ export interface ProjectClassificationResult {
   confidenceScore: number; // 0.0 to 1.0
   intentScore: number; // 0 to 100
   reasoning: string;
+
+  // Taxonomy V2 3-Dimensional Decoupled Classification (Phase 4.4)
+  relevance?: "RELEVANT" | "IRRELEVANT" | "INSUFFICIENT_INFORMATION";
+  clientIntent?: "DIRECT_CLIENT_REQUEST" | "FREELANCE_CONTRACT" | "EMPLOYMENT" | "CONTRACTOR_VACANCY" | "PUBLIC_TENDER" | "SELF_PROMOTION" | "GENERAL_DISCUSSION" | "UNKNOWN";
+  commercialActionability?: "ACTIONABLE" | "MICRO_BUDGET_INFEASIBLE" | "PROCUREMENT_BARRIERS" | "INDIVIDUAL_ONLY" | "GEOGRAPHICALLY_RESTRICTED" | "INSUFFICIENT_DETAILS" | "CLOSED_OR_EXPIRED" | "NEEDS_MANUAL_REVIEW";
+  ruleVersion?: string;
 }
 
 export interface ProjectScoreResult {

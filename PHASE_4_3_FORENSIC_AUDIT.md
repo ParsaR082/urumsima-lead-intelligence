@@ -264,3 +264,4 @@ To prevent over-claiming, the engine strictly decouples distinct commercial conc
 4. [`METRIC_RECALCULATION.json`](file:///d:/Projects/lead/METRIC_RECALCULATION.json) — Full machine-readable recalculation of the 10x10 confusion matrix, per-class metrics, Wilson 95% CIs, and split benchmarks.
 5. [`METRIC_CONSISTENCY_TESTS.md`](file:///d:/Projects/lead/METRIC_CONSISTENCY_TESTS.md) — Technical documentation of the automated vitest test suite.
 6. [`tests/unit/metric-recalculation.test.ts`](file:///d:/Projects/lead/tests/unit/metric-recalculation.test.ts) — Automated vitest test suite asserting confusion matrix conservation and arithmetic formulas.
+

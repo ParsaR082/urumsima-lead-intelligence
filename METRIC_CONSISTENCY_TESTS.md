@@ -78,3 +78,4 @@ $$\text{Commercial Opportunity Precision} = \frac{\sum \text{Truly Actionable Pr
 | **Freelancer #40818836 Budget** | `€1,000 - €1,500 EUR` | `€ 250 - 750 (fixed price) EUR` | Arbitrarily inflated fixed budget in commercial table. | Asserts raw budget string contains `€ 250 - 750 (fixed price)`. |
 | **Freelancer #40818807 Budget** | `$1,500 - $3,000 USD` | `₹ 12500 - 37500 (fixed price) INR` | Arbitrarily converted Indian Rupee budget to higher USD figure. | Asserts raw budget string contains `₹ 12500 - 37500` and `INR`. |
 | **Freelancer #40818764 Budget** | `$750 - $1,500 USD` | `$ 250 - 750 (fixed price) USD` | Arbitrarily inflated fixed budget in commercial table. | Asserts raw budget string contains `$ 250 - 750 (fixed price)`. |
+
