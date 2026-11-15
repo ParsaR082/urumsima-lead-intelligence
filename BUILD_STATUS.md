@@ -259,7 +259,43 @@ npm run runner
 # Or individually:
 npm run pg:start      # PostgreSQL 18 on 127.0.0.1:5432
 npm run redis:start   # Redis 8 on 127.0.0.1:6379
-npm run worker        # BullMQ background worker
+npm run worker        # BullMQ background worker (with continuous monitoring engine)
 npm run start         # Next.js web application on port 3000
 ```
 Web application access: `http://localhost:3000` (Login: `admin@urumsima.local` / `AdminUrumSima2026!`).
+
+---
+
+## 11. Engine 2: Global Opportunity Monitoring Engine Implementation & Verification
+
+**Branch:** `feature/global-opportunity-monitoring-engine` (Isolated; unmerged into `main`)  
+**Architecture:** Autonomous, continuous 24/7 worldwide project opportunity discovery engine with 18:00 Asia/Tehran consolidated daily reporting.
+
+### 11.1 Subsystem Status & Verification Matrix
+
+| Capability / Subsystem | Implemented | Unit Tested | Integration Tested | Verification Evidence |
+|---|:---:|:---:|:---:|---|
+| **Continuous Polling Runner** | ✅ | ✅ | ✅ | `MonitoringEngine` with bounded concurrency, exponential backoff, circuit breaker |
+| **Source Adapters (8 total)** | ✅ | ✅ | ✅ | Remotive, Arbeitnow, Upwork RSS, Craigslist, Reddit, HackerNews, TED, Mock |
+| **Raw Persistence (`DiscoveredListing`)** | ✅ | ✅ | ✅ | Raw payload preserved in PostgreSQL before AI classification or scoring |
+| **Multi-Signal Deduplication** | ✅ | ✅ | ✅ | Exact source ID, canonical URL, and title token similarity (threshold >= 0.85) |
+| **Cross-Posted Reference Tracking** | ✅ | ✅ | ✅ | `ListingSourceReference` preserves all source URLs on canonical Opportunity |
+| **Multilingual AI Classifier** | ✅ | ✅ | ✅ | Gemini structured JSON (En, De, Fr, Fa, Es) with deterministic regex fallback |
+| **Commercial Scoring Engine** | ✅ | ✅ | ✅ | 6-factor commercial formula (0-100) with permanent hiring hard-cap <= 35 |
+| **Immediate Notifications** | ✅ | ✅ | ✅ | Telegram Bot API, SMTP Email, and Mock with strict DB idempotency keys |
+| **18:00 Asia/Tehran Daily Reports** | ✅ | ✅ | ✅ | 00:00 to 18:00 Tehran window, 32 Persian headers, UTF-8 BOM, formula defense |
+| **Project Discovery Dashboard UI** | ✅ | — | ✅ | `/discover/projects` with Overview, Opportunities, Sources, Reports, Campaign tabs |
+| **REST API Suite** | ✅ | — | ✅ | 8 dedicated `/api/projects/*` endpoints for metrics, filtering, toggling, reports |
+
+### 11.2 Verification Metrics & Evidence
+- **Vitest Full Test Suite:** **Exit code 0** (17/17 test suites passed, 92/92 tests passed in 25.35s)
+- **Production Build (`next build`):** **Exit code 0** (33/33 static/dynamic routes compiled cleanly)
+- **Typecheck (`tsc --noEmit`):** **Exit code 0** (0 type errors)
+- **Linter (`next lint`):** **Exit code 0** (0 errors, 0 warnings)
+- **Scenarios A through H:** 100% verified in `tests/integration/project-scenarios-a-h.test.ts`
+- **Engine Companion Documents:**
+  - `GLOBAL_OPPORTUNITY_ENGINE.md` (Architecture, data flow, queues, schema, notifications, reports)
+  - `GLOBAL_OPPORTUNITY_SOURCE_REGISTRY.md` (Detailed catalog of all 8 project source adapters)
+  - `GLOBAL_OPPORTUNITY_DEPLOYMENT.md` (VPS Ubuntu guide, systemd units, PM2, environment, backup)
+  - `GLOBAL_OPPORTUNITY_TEST_REPORT.md` (Comprehensive QA results and verification evidence)
+

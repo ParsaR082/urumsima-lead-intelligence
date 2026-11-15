@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -8,41 +8,18 @@ import {
   Sparkles,
   AlertCircle,
   Loader2,
-  ArrowLeft,
-  Globe,
   Briefcase,
   ExternalLink,
-  Code2,
-  DollarSign,
-  CheckCircle2,
+  Activity,
+  Radio,
+  FileSpreadsheet,
+  Download,
+  RefreshCw,
+  Search,
+  Play,
+  Calendar,
+  Layers,
 } from "lucide-react";
-
-const PROJECT_SOURCES = [
-  {
-    key: "PRJ-F04",
-    name: "Remotive Remote Software Projects (PRJ-F04)",
-    desc: "فید زنده پروژه‌های ریموت و قراردادهای توسعه وب و نرم‌افزار در مقیاس جهانی",
-    isRecommended: true,
-  },
-  {
-    key: "PRJ-F05",
-    name: "Arbeitnow European Tech Opportunities (PRJ-F05)",
-    desc: "پروژه‌ها و قراردادهای فنی شرکت‌های اروپایی و بین‌المللی",
-    isRecommended: true,
-  },
-  {
-    key: "PRJ-F02",
-    name: "Tenders Electronic Daily - EU TED (PRJ-F02)",
-    desc: "پایگاه مناقصات رسمی دولتی و عمومی اتحادیه اروپا و خریدهای فناوری",
-    isRecommended: false,
-  },
-  {
-    key: "FIXTURE-PRJ",
-    name: "مخزن تستی آفلاین پروژه‌ها (Project Fixture)",
-    desc: "داده‌های نمونه قطعی برای تست سریع خط لوله در حالت آفلاین",
-    isRecommended: false,
-  },
-];
 
 const SKILL_TAGS = [
   "Next.js",
@@ -59,71 +36,164 @@ const SKILL_TAGS = [
   "API Integration",
 ];
 
-export default function ProjectDiscoveryPage() {
+export default function GlobalProjectDiscoveryDashboard() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"overview" | "opportunities" | "sources" | "reports" | "campaign">("overview");
+
+  // Overview state
+  const [overview, setOverview] = useState<any>(null);
+
+  // Opportunities state
+  const [opportunities, setOpportunities] = useState<any[]>([]);
+  const [totalOpps, setTotalOpps] = useState(0);
+  const [oppSearch, setOppSearch] = useState("");
+  const [oppCountry, setOppCountry] = useState("ALL");
+  const [oppStatus, setOppStatus] = useState("ALL");
+  const [loadingOpps, setLoadingOpps] = useState(false);
+
+  // Sources state
+  const [sources, setSources] = useState<any[]>([]);
+  const [checkingSource, setCheckingSource] = useState<string | null>(null);
+
+  // Reports state
+  const [reports, setReports] = useState<any[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
+
+  // Manual campaign state
   const [name, setName] = useState("");
-  const [geographyMode, setGeographyMode] = useState<"WORLDWIDE" | "CUSTOM">("WORLDWIDE");
-  const [selectedSources, setSelectedSources] = useState<string[]>(["PRJ-F04", "PRJ-F05"]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>(["Next.js", "React", "TypeScript", "Node.js"]);
   const [customKeyword, setCustomKeyword] = useState("");
   const [budgetMin, setBudgetMin] = useState<number | "">("");
   const [budgetMax, setBudgetMax] = useState<number | "">("");
-  const [currency, setCurrency] = useState("EUR");
-  const [maxResults, setMaxResults] = useState(50);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [currency] = useState("EUR");
+  const [maxResults] = useState(50);
+  const [campaignLoading, setCampaignLoading] = useState(false);
+  const [campaignError, setCampaignError] = useState<string | null>(null);
 
-  // Recent project opportunities
-  const [recentProjects, setRecentProjects] = useState<any[]>([]);
-  const [loadingRecent, setLoadingRecent] = useState(true);
-
-  useEffect(() => {
-    fetchRecentProjects();
+  // 1. Fetch Overview
+  const fetchOverview = useCallback(async () => {
+    try {
+      const res = await fetch("/api/projects/overview");
+      const data = await res.json();
+      setOverview(data);
+    } catch {
+      // ignore
+    }
   }, []);
 
-  async function fetchRecentProjects() {
-    setLoadingRecent(true);
+  // 2. Fetch Opportunities
+  const fetchOpportunities = useCallback(async () => {
+    setLoadingOpps(true);
     try {
-      const res = await fetch("/api/opportunities?type=PROJECT&limit=6&sortBy=createdAt&sortOrder=desc");
-      const data = await res.json();
-      if (data.success) {
-        setRecentProjects(data.opportunities || []);
-      }
+      const params = new URLSearchParams({
+        search: oppSearch,
+        country: oppCountry,
+        status: oppStatus,
+        limit: "20",
+      });
+      const res = await fetch(`/api/projects/opportunities?${params.toString()}`);
+      const json = await res.json();
+      setOpportunities(json.data || []);
+      setTotalOpps(json.meta?.total || 0);
     } catch {
       // ignore
     } finally {
-      setLoadingRecent(false);
+      setLoadingOpps(false);
+    }
+  }, [oppSearch, oppCountry, oppStatus]);
+
+  // 3. Fetch Sources
+  const fetchSources = useCallback(async () => {
+    try {
+      const res = await fetch("/api/projects/sources");
+      const json = await res.json();
+      setSources(json.sources || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // 4. Fetch Reports
+  const fetchReports = useCallback(async () => {
+    setLoadingReports(true);
+    try {
+      const res = await fetch("/api/projects/reports");
+      const json = await res.json();
+      setReports(json.reports || []);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingReports(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchOverview();
+  }, [fetchOverview]);
+
+  useEffect(() => {
+    if (activeTab === "opportunities") fetchOpportunities();
+    if (activeTab === "sources") fetchSources();
+    if (activeTab === "reports") fetchReports();
+  }, [activeTab, fetchOpportunities, fetchSources, fetchReports]);
+
+  // Toggle Source active state
+  async function handleToggleSource(sourceKey: string, currentEnabled: boolean) {
+    try {
+      await fetch(`/api/projects/sources/${sourceKey}/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !currentEnabled }),
+      });
+      fetchSources();
+      fetchOverview();
+    } catch {
+      // ignore
     }
   }
 
-  function toggleSource(key: string) {
-    if (selectedSources.includes(key)) {
-      if (selectedSources.length > 1) {
-        setSelectedSources(selectedSources.filter((s) => s !== key));
-      }
-    } else {
-      setSelectedSources([...selectedSources, key]);
+  // Trigger manual source check
+  async function handleCheckSource(sourceKey: string) {
+    setCheckingSource(sourceKey);
+    try {
+      await fetch(`/api/projects/sources/${sourceKey}/check`, { method: "POST" });
+      fetchSources();
+      fetchOverview();
+    } catch {
+      // ignore
+    } finally {
+      setCheckingSource(null);
     }
   }
 
-  function toggleSkill(skill: string) {
-    if (selectedSkills.includes(skill)) {
-      setSelectedSkills(selectedSkills.filter((s) => s !== skill));
-    } else {
-      setSelectedSkills([...selectedSkills, skill]);
+  // Generate Daily Report
+  async function handleGenerateReport(force = false) {
+    setGeneratingReport(true);
+    try {
+      await fetch("/api/projects/reports/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forceRegenerate: force }),
+      });
+      fetchReports();
+      fetchOverview();
+    } catch {
+      // ignore
+    } finally {
+      setGeneratingReport(false);
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  // Handle Manual Campaign Submit
+  async function handleCampaignSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setLoading(true);
+    setCampaignError(null);
+    setCampaignLoading(true);
 
     const campaignName = name.trim() || `کشف پروژه‌ها - ${selectedSkills.slice(0, 3).join(", ")}`;
     const allKeywords = [...selectedSkills];
-    if (customKeyword.trim()) {
-      allKeywords.push(customKeyword.trim());
-    }
+    if (customKeyword.trim()) allKeywords.push(customKeyword.trim());
 
     try {
       const res = await fetch("/api/campaigns", {
@@ -132,13 +202,13 @@ export default function ProjectDiscoveryPage() {
         body: JSON.stringify({
           name: campaignName,
           discoveryMode: "PROJECT",
-          geographyMode,
+          geographyMode: "WORLDWIDE",
           countryCode: "GLOBAL",
           countryName: "Worldwide",
           city: "All",
           keywords: allKeywords,
           serviceCategories: selectedSkills,
-          providerKeys: selectedSources,
+          providerKeys: ["PRJ-F04", "PRJ-F05"],
           budgetMin: budgetMin !== "" ? Number(budgetMin) : null,
           budgetMax: budgetMax !== "" ? Number(budgetMax) : null,
           currency,
@@ -147,20 +217,17 @@ export default function ProjectDiscoveryPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "خطا در ایجاد کمپین کشف پروژه");
-      }
-
+      if (!res.ok) throw new Error(data.error || "خطا در ایجاد کمپین");
       router.push("/opportunities?type=PROJECT");
     } catch (err: any) {
-      setError(err.message);
+      setCampaignError(err.message);
     } finally {
-      setLoading(false);
+      setCampaignLoading(false);
     }
   }
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
+    <div className="p-8 max-w-7xl mx-auto space-y-8" dir="rtl">
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -170,121 +237,530 @@ export default function ProjectDiscoveryPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-                موتور کشف پروژه‌ها و مناقصات (Engine B)
-                <span className="text-xs font-mono bg-purple-500/20 text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/30">
-                  Global Project Intelligence
+                موتور پایش جهانی پروژه‌ها و تقاضا
+                <span className="text-xs font-mono bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Always-On VPS Engine
                 </span>
               </h1>
               <p className="text-sm text-slate-400 mt-1">
-                کشف پروژه‌های ریموت نرم‌افزاری، درخواست‌های پروپوزال (RFP) و مناقصات اتحادیه اروپا با تطبیق هوشمند پشته فناوری
+                پایش پیوسته بازارهای فریلنسری، آگهی‌های طبقه‌بندی‌شده، انجمن‌ها و مناقصات سراسر جهان با گزارش روزانه ۱۸:۰۰ به وقت تهران
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <Link
-            href="/discover"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition text-sm font-medium border border-slate-700"
+          <button
+            onClick={() => handleGenerateReport(true)}
+            disabled={generatingReport}
+            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition"
           >
-            <Briefcase className="w-4 h-4 text-blue-400" />
-            <span>جابجایی به کشف کسب‌وکارها (موتور A)</span>
-          </Link>
-          <Link
-            href="/opportunities?type=PROJECT"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 text-white hover:bg-purple-500 transition text-sm font-medium shadow-lg shadow-purple-600/20"
-          >
-            <span>مشاهده لیست پروژه‌ها</span>
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
+            {generatingReport ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 text-emerald-400" />}
+            تولید دستی گزارش ۱۸:۰۰
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left 2 Cols: Campaign Launcher */}
-        <div className="lg:col-span-2 space-y-6">
-          <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-xl">
-            <div className="border-b border-slate-800 pb-4">
-              <h2 className="text-base font-semibold text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                تنظیم و اجرای پویش کشف پروژه‌ها
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                منابع داده، مهارت‌های مورد نظر و بودجه را انتخاب کرده و استخراج مستقیم را آغاز کنید.
-              </p>
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab("overview")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+            activeTab === "overview"
+              ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
+              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+          }`}
+        >
+          <Activity className="w-4 h-4" />
+          پایش و وضعیت مانیتورینگ
+        </button>
+
+        <button
+          onClick={() => setActiveTab("opportunities")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+            activeTab === "opportunities"
+              ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
+              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+          }`}
+        >
+          <Briefcase className="w-4 h-4" />
+          فرصت‌های کشف‌شده ({totalOpps})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("sources")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+            activeTab === "sources"
+              ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
+              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+          }`}
+        >
+          <Radio className="w-4 h-4" />
+          مدیریت منابع و فیدها ({sources.length || 8})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("reports")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+            activeTab === "reports"
+              ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
+              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+          }`}
+        >
+          <FileSpreadsheet className="w-4 h-4" />
+          گزارش‌های روزانه ۱۸:۰۰ ({reports.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("campaign")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+            activeTab === "campaign"
+              ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
+              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          ایجاد کمپین دستی
+        </button>
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {/* Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400 font-medium">کشف‌شده امروز (پنجره ۱۸:۰۰ تهران)</span>
+                <span className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
+                  <Briefcase className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-3xl font-bold text-white mt-3">
+                {overview?.newOpportunitiesToday ?? 0}
+              </div>
+              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
+                <span>بازه: ۰۰:۰۰ تا ۱۸:۰۰ تهران</span>
+              </div>
             </div>
 
-            {error && (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-3">
-                <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                <span>{error}</span>
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400 font-medium">فرصت‌های با اولویت بالا (۷۰+)</span>
+                <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-3xl font-bold text-emerald-400 mt-3">
+                {overview?.highPriorityToday ?? 0}
+              </div>
+              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
+                <span>آماده ارسال نوتیفیکیشن فوری</span>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400 font-medium">منابع پایش فعال</span>
+                <span className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
+                  <Radio className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-3xl font-bold text-white mt-3">
+                {overview?.activeSources ?? 8} <span className="text-sm font-normal text-slate-500">/ {overview?.totalSources ?? 8}</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
+                <span>{overview?.failedSources ?? 0} منبع در حالت خطا یا قطع</span>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400 font-medium">هشدارهای در انتظار ارسال</span>
+                <span className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
+                  <Activity className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-3xl font-bold text-white mt-3">
+                {overview?.pendingNotifications ?? 0}
+              </div>
+              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
+                <span>تلگرام و ایمیل خودکار</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Engine Status & Schedule Banner */}
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/40 via-slate-900 to-slate-900 border border-purple-500/20 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
+                <h3 className="text-lg font-bold text-white">پایش ۲۴/۷ سرور VPS فعال است</h3>
+              </div>
+              <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+                موتور پایش به صورت خودکار فیدها و منابع Upwork، Remotive، Arbeitnow، Craigslist، Reddit، Hacker News و مناقصات اتحادیه اروپا (TED) را در بازه‌های زمانی مستقل مانیتور کرده و هر روز رأس ساعت ۱۸:۰۰ به وقت تهران گزارش CSV حاوی تمام رکوردهای واجد شرایط را تولید می‌کند.
+              </p>
+            </div>
+            <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800 text-center min-w-[200px]">
+              <span className="text-xs text-slate-400 block">گزارش روزانه بعدی</span>
+              <span className="text-xl font-mono font-bold text-purple-400 block mt-1">۱۸:۰۰ Asia/Tehran</span>
+              <span className="text-xs text-slate-500 block mt-1">امروز: {overview?.todayWindow?.dateStr || "1405/08/25"}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: OPPORTUNITIES */}
+      {activeTab === "opportunities" && (
+        <div className="space-y-4">
+          {/* Filters Bar */}
+          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap gap-3 items-center justify-between">
+            <div className="flex items-center gap-2 flex-1 min-w-[280px]">
+              <Search className="w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="جستجو در عنوان فارسی، اصلی یا توضیحات..."
+                value={oppSearch}
+                onChange={(e) => setOppSearch(e.target.value)}
+                className="bg-transparent border-none text-white text-sm focus:outline-none w-full"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={oppCountry}
+                onChange={(e) => setOppCountry(e.target.value)}
+                className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2"
+              >
+                <option value="ALL">همه کشورها</option>
+                <option value="GLOBAL">جهانی (Worldwide)</option>
+                <option value="DE">آلمان (Germany)</option>
+                <option value="US">ایالات متحده (USA)</option>
+                <option value="EU">اتحادیه اروپا (EU)</option>
+                <option value="IR">ایران (Iran)</option>
+              </select>
+
+              <select
+                value={oppStatus}
+                onChange={(e) => setOppStatus(e.target.value)}
+                className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2"
+              >
+                <option value="ALL">همه وضعیت‌ها</option>
+                <option value="HIGH_PRIORITY">اولویت بالا</option>
+                <option value="QUALIFIED">واجد شرایط</option>
+                <option value="NEW">جدید</option>
+                <option value="NEEDS_REVIEW">نیازمند بررسی</option>
+              </select>
+
+              <button
+                onClick={() => fetchOpportunities()}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Opportunities Table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            {loadingOpps ? (
+              <div className="p-12 text-center text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-400" />
+                در حال بارگذاری فرصت‌های کشف‌شده...
+              </div>
+            ) : opportunities.length === 0 ? (
+              <div className="p-12 text-center text-slate-400">
+                فرصتی با فیلترهای مشخص‌شده یافت نشد.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800 text-xs">
+                    <tr>
+                      <th className="p-4">عنوان و شرح فارسی</th>
+                      <th className="p-4">منبع و کشور</th>
+                      <th className="p-4">بودجه</th>
+                      <th className="p-4">امتیاز تناسب</th>
+                      <th className="p-4">زمان کشف</th>
+                      <th className="p-4">عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {opportunities.map((opp) => (
+                      <tr key={opp.id} className="hover:bg-slate-800/30 transition">
+                        <td className="p-4 max-w-md">
+                          <span className="font-bold text-white block text-sm">
+                            {opp.titleFa || opp.title}
+                          </span>
+                          <span className="text-xs text-slate-400 font-mono block mt-1 line-clamp-1">
+                            {opp.title}
+                          </span>
+                        </td>
+                        <td className="p-4 text-xs">
+                          <span className="bg-purple-500/10 text-purple-300 px-2 py-0.5 rounded border border-purple-500/20 inline-block mb-1">
+                            {opp.projectListing?.sourcePlatform || "پایش"}
+                          </span>
+                          <div className="text-slate-400">{opp.countryName || opp.countryCode || "جهانی"}</div>
+                        </td>
+                        <td className="p-4 text-xs text-emerald-400 font-mono">
+                          {opp.projectListing?.budgetMin || opp.projectListing?.budgetMax
+                            ? `${opp.projectListing.budgetMin || ""} - ${opp.projectListing.budgetMax || ""} ${opp.projectListing.currency || "EUR"}`
+                            : "نامشخص"}
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2 py-1 rounded text-xs font-bold ${
+                            (opp.scoreOverall ?? 0) >= 70
+                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                              : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                          }`}>
+                            {opp.scoreOverall ?? 0}/100
+                          </span>
+                        </td>
+                        <td className="p-4 text-xs text-slate-400 font-mono">
+                          {new Date(opp.createdAt).toLocaleDateString("fa-IR")}
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            {opp.projectListing?.originalUrl && (
+                              <a
+                                href={opp.projectListing.originalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                                title="مشاهده آگهی اصلی"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                            )}
+                            <Link
+                              href={`/opportunities/${opp.id}`}
+                              className="p-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white transition"
+                              title="مشاهده جزئیات در CRM"
+                            >
+                              <Layers className="w-4 h-4" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SOURCES */}
+      {activeTab === "sources" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-white">پیکربندی و نظارت بر منابع پایش سراسری</h3>
+            <button
+              onClick={() => fetchSources()}
+              className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-xl border border-slate-700 transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              تازه‌سازی وضعیت
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {sources.map((src) => (
+              <div key={src.id} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h4 className="text-base font-bold text-white">{src.sourceName}</h4>
+                    <span className="text-xs font-mono text-purple-400 mt-0.5 block">{src.sourceKey}</span>
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                    src.healthStatus === "HEALTHY"
+                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                      : "bg-red-500/10 text-red-400 border-red-500/30"
+                  }`}>
+                    {src.healthStatus}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-400">
+                  <div>
+                    <span className="text-slate-500 block">دسته منبع:</span>
+                    <span className="text-white font-medium">{src.category}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">روش دسترسی:</span>
+                    <span className="text-white font-medium">{src.accessMethod}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">تناوب بررسی:</span>
+                    <span className="text-white font-medium">هر {Math.round(src.pollIntervalSeconds / 60)} دقیقه</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">تعداد بررسی‌ها:</span>
+                    <span className="text-white font-medium">{src._count?.checkRuns ?? 0} بار</span>
+                  </div>
+                </div>
+
+                {src.lastErrorMessage && (
+                  <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-500/20 text-xs text-red-400">
+                    آخرین خطا: {src.lastErrorMessage}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                  <button
+                    onClick={() => handleToggleSource(src.sourceKey, src.enabled)}
+                    className={`text-xs px-3 py-1.5 rounded-xl font-medium transition ${
+                      src.enabled
+                        ? "bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                    }`}
+                  >
+                    {src.enabled ? "منبع فعال است" : "منبع غیرفعال است"}
+                  </button>
+
+                  <button
+                    onClick={() => handleCheckSource(src.sourceKey)}
+                    disabled={checkingSource === src.sourceKey}
+                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl transition disabled:opacity-50"
+                  >
+                    {checkingSource === src.sourceKey ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5" />
+                    )}
+                    بررسی فوری
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: DAILY REPORTS */}
+      {activeTab === "reports" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-white">گزارش‌های روزانه ۱۸:۰۰ به وقت تهران</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                فایل‌های CSV استاندارد با هدرهای کامل فارسی، سازگار با مایکروسافت اکسل و کدگذاری UTF-8 BOM
+              </p>
+            </div>
+            <button
+              onClick={() => handleGenerateReport(true)}
+              disabled={generatingReport}
+              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium rounded-xl transition"
+            >
+              {generatingReport ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              تولید مجدد گزارش امروز
+            </button>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            {loadingReports ? (
+              <div className="p-12 text-center text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-400" />
+                در حال بارگذاری لیست گزارش‌ها...
+              </div>
+            ) : reports.length === 0 ? (
+              <div className="p-12 text-center text-slate-400">
+                هنوز گزارشی برای نمایش ثبت نشده است. روی «تولید مجدد گزارش امروز» کلیک کنید.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800 text-xs">
+                    <tr>
+                      <th className="p-4">تاریخ گزارش</th>
+                      <th className="p-4">تعداد فرصت‌ها</th>
+                      <th className="p-4">اولویت بالا</th>
+                      <th className="p-4">نسخه</th>
+                      <th className="p-4">ارسال نوتیفیکیشن</th>
+                      <th className="p-4">دانلود فایل CSV</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {reports.map((rep) => (
+                      <tr key={rep.id} className="hover:bg-slate-800/30 transition">
+                        <td className="p-4 font-mono font-bold text-white flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-purple-400" />
+                          {rep.reportDate}
+                        </td>
+                        <td className="p-4 text-slate-300 font-bold">{rep.recordCount} رکورد</td>
+                        <td className="p-4 text-emerald-400 font-bold">{rep.highPriorityCount}</td>
+                        <td className="p-4 text-xs font-mono text-slate-400">v{rep.version}</td>
+                        <td className="p-4">
+                          <span className={`px-2 py-0.5 rounded text-xs ${
+                            rep.notificationSent
+                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                              : "bg-slate-800 text-slate-400"
+                          }`}>
+                            {rep.notificationSent ? "ارسال شد" : "ارسال نشده"}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <a
+                            href={`/api/projects/reports/${rep.id}/download`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-medium transition"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            دانلود CSV
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: MANUAL CAMPAIGN CREATION */}
+      {activeTab === "campaign" && (
+        <form onSubmit={handleCampaignSubmit} className="space-y-6">
+          <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+            <h3 className="text-base font-bold text-white">مشخصات کمپین جستجوی دستی</h3>
+
+            {campaignError && (
+              <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 text-sm text-red-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {campaignError}
               </div>
             )}
 
-            {/* Campaign Name */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                عنوان کمپین (اختیاری)
-              </label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">نام کمپین</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="مثال: پروژه‌های بین‌المللی Next.js و React اروپا"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                placeholder="مثال: جستجوی پروژه‌های وب و فرانت‌اند"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
               />
             </div>
 
-            {/* Geography Mode */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-2">
-                محدوده جغرافیایی
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setGeographyMode("WORLDWIDE")}
-                  className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-sm font-medium transition ${
-                    geographyMode === "WORLDWIDE"
-                      ? "bg-purple-600/20 border-purple-500 text-purple-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <Globe className="w-4 h-4" />
-                  <span>سراسر جهان / ریموت (پیش‌فرض)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGeographyMode("CUSTOM")}
-                  className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-sm font-medium transition ${
-                    geographyMode === "CUSTOM"
-                      ? "bg-purple-600/20 border-purple-500 text-purple-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <Briefcase className="w-4 h-4" />
-                  <span>اتحادیه اروپا و انگلستان</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Target Skills */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-2">
-                مهارت‌ها و فناوری‌های هدف (جهت فیلتر و امتیازدهی تناسب)
-              </label>
+              <label className="block text-xs font-medium text-slate-400 mb-2">انتخاب پشته‌های فناوری</label>
               <div className="flex flex-wrap gap-2">
                 {SKILL_TAGS.map((skill) => {
                   const isSelected = selectedSkills.includes(skill);
                   return (
                     <button
-                      type="button"
                       key={skill}
-                      onClick={() => toggleSkill(skill)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition border ${
+                      type="button"
+                      onClick={() => {
+                        if (isSelected) setSelectedSkills(selectedSkills.filter((s) => s !== skill));
+                        else setSelectedSkills([...selectedSkills, skill]);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
                         isSelected
-                          ? "bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-600/20"
-                          : "bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                          ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
+                          : "bg-slate-800 text-slate-400 hover:bg-slate-700"
                       }`}
                     >
                       {skill}
@@ -294,192 +770,17 @@ export default function ProjectDiscoveryPage() {
               </div>
             </div>
 
-            {/* Custom Keywords & Budget */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  کلمات کلیدی اختصاصی
-                </label>
-                <input
-                  type="text"
-                  value={customKeyword}
-                  onChange={(e) => setCustomKeyword(e.target.value)}
-                  placeholder="مثال: Redesign, Headless, Shopify"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  ارز و حداکثر نتایج
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="EUR">یورو (EUR)</option>
-                    <option value="USD">دلار (USD)</option>
-                    <option value="GBP">پوند (GBP)</option>
-                  </select>
-                  <select
-                    value={maxResults}
-                    onChange={(e) => setMaxResults(Number(e.target.value))}
-                    className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
-                  >
-                    <option value={25}>۲۵ نتیجه</option>
-                    <option value={50}>۵۰ نتیجه</option>
-                    <option value={100}>۱۰۰ نتیجه</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Sources Selection */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-2">
-                منابع داده و فیدهای پروژه (انتخاب حداقل یک مورد)
-              </label>
-              <div className="space-y-2">
-                {PROJECT_SOURCES.map((src) => {
-                  const isChecked = selectedSources.includes(src.key);
-                  return (
-                    <div
-                      key={src.key}
-                      onClick={() => toggleSource(src.key)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 ${
-                        isChecked
-                          ? "bg-purple-950/20 border-purple-500/50"
-                          : "bg-slate-950/50 border-slate-800/80 hover:border-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}}
-                        className="mt-1 accent-purple-600 rounded"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-white">{src.name}</span>
-                          {src.isRecommended && (
-                            <span className="text-[10px] bg-green-500/20 text-green-400 px-2 py-0.5 rounded font-mono">
-                              توصیه شده (زنده)
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-400 mt-0.5">{src.desc}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             <button
               type="submit"
-              disabled={loading || selectedSources.length === 0}
-              className="w-full bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-medium py-3 rounded-xl flex items-center justify-center gap-2 transition shadow-lg shadow-purple-600/25"
+              disabled={campaignLoading}
+              className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl transition flex items-center justify-center gap-2"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>در حال آماده‌سازی و ارسال به صف پردازش...</span>
-                </>
-              ) : (
-                <>
-                  <FolderGit2 className="w-5 h-5" />
-                  <span>شروع استخراج و کشف پروژه‌ها</span>
-                </>
-              )}
+              {campaignLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              شروع جستجوی فوری در منابع
             </button>
-          </form>
-        </div>
-
-        {/* Right Col: Live Project Opportunities Preview */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              آخرین پروژه‌های کشف شده
-            </h2>
-            <Link
-              href="/opportunities?type=PROJECT"
-              className="text-xs text-purple-400 hover:text-purple-300 transition"
-            >
-              همه ({recentProjects.length})
-            </Link>
           </div>
-
-          {loadingRecent ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
-            </div>
-          ) : recentProjects.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-center text-slate-400 text-xs">
-              هنوز پروژه‌ای ثبت نشده است. با دکمه بالا یک جستجو اجرا نمایید.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {recentProjects.map((p) => {
-                const prj = p.projectListing;
-                return (
-                  <div
-                    key={p.id}
-                    className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-medium text-white line-clamp-2 leading-snug">
-                        {p.title}
-                      </h3>
-                      {p.projectFitScore !== null && (
-                        <span className="text-xs font-mono font-bold bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded border border-purple-500/30">
-                          {p.projectFitScore}%
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-3 text-xs text-slate-400">
-                      <span>{prj?.clientDisplayName || "کارفرمای بین‌المللی"}</span>
-                      {prj?.clientLocation && (
-                        <span className="text-slate-500">• {prj.clientLocation}</span>
-                      )}
-                    </div>
-
-                    {Array.isArray(prj?.requiredSkills) && prj.requiredSkills.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {(prj.requiredSkills as string[]).slice(0, 4).map((s: string) => (
-                          <span
-                            key={s}
-                            className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                      <span className="text-xs text-slate-400 font-mono">
-                        {prj?.budgetMin ? `${prj.budgetMin} ${prj.currency || "EUR"}` : "بودجه توافقی"}
-                      </span>
-                      <Link
-                        href={`/opportunities/${p.id}`}
-                        className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1 font-medium"
-                      >
-                        <span>پروپوزال و جزئیات</span>
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+        </form>
+      )}
     </div>
   );
 }
-

@@ -315,7 +315,9 @@ model Opportunity {
   id                 String              @id @default(cuid())
   type               OpportunityType     @default(BUSINESS_LEAD)
   title              String
+  titleFa            String?
   summary            String?
+  summaryFa          String?
   status             OpportunityStatus   @default(NEW)
   priority           OpportunityPriority @default(MEDIUM)
   countryCode        String?
@@ -352,6 +354,9 @@ model Opportunity {
   outreachDrafts     OutreachDraft[]
   activities         Activity[]
   campaigns          CampaignOpportunity[]
+  listingReferences  ListingSourceReference[]
+  notifications      OpportunityNotification[]
+  discoveredListings DiscoveredListing[]
   mergesAsPrimary    OpportunityMerge[]    @relation("PrimaryOpportunity")
   mergesAsMerged     OpportunityMerge[]    @relation("MergedOpportunity")
 
@@ -410,6 +415,9 @@ model ProjectListingDetails {
   fullDescription              String?
   category                     String?
   projectType                  String?
+  intentType                   String?
+  technologies                 Json                 @default("[]")
+  urgency                      String?
   budgetType                   BudgetType           @default(NOT_DISCLOSED)
   budgetMin                    Float?
   budgetMax                    Float?
@@ -742,4 +750,185 @@ model JobRun {
 
   @@index([queueName, status])
   @@index([externalQueueJobId])
+}
+
+// -------------------------------------------------------------
+// Global Opportunity Monitoring Engine Models
+// -------------------------------------------------------------
+
+model SourceMonitoringConfig {
+  id                   String            @id @default(cuid())
+  sourceKey            String            @unique
+  sourceName           String
+  category             String            // FREELANCE, CLASSIFIED, SOCIAL, FORUM, PROCUREMENT, JOB_BOARD, OTHER
+  countryCoverage      Json              @default("[\"GLOBAL\"]")
+  languageCoverage     Json              @default("[\"en\"]")
+  accessMethod         String            // API, RSS, SCRAPE_PUBLIC, WEBHOOK, DATASET
+  pollIntervalSeconds  Int               @default(300) // Default 5 mins
+  concurrencyLimit     Int               @default(1)
+  enabled              Boolean           @default(true)
+  rateLimitRpm         Int               @default(30)
+  lastCheckAt          DateTime?
+  lastSuccessAt        DateTime?
+  lastFailureAt        DateTime?
+  consecutiveFailures  Int               @default(0)
+  backoffUntil         DateTime?
+  circuitBreakerOpen   Boolean           @default(false)
+  healthStatus         String            @default("HEALTHY") // HEALTHY, DEGRADED, ERROR, DISABLED
+  lastErrorMessage     String?
+  cursor               String?
+  lastSeenExternalId   String?
+  configPayload        Json              @default("{}")
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  checkRuns            SourceCheckRun[]
+  discoveredListings   DiscoveredListing[]
+
+  @@index([category])
+  @@index([healthStatus])
+  @@index([enabled])
+}
+
+model SourceCheckRun {
+  id              String                 @id @default(cuid())
+  sourceConfigId  String
+  sourceConfig    SourceMonitoringConfig @relation(fields: [sourceConfigId], references: [id], onDelete: Cascade)
+  startedAt       DateTime               @default(now())
+  completedAt     DateTime?
+  status          String                 @default("RUNNING") // RUNNING, COMPLETED, FAILED, CANCELLED
+  fetchedCount    Int                    @default(0)
+  newCount        Int                    @default(0)
+  duplicateCount  Int                    @default(0)
+  rejectedCount   Int                    @default(0)
+  errorCount      Int                    @default(0)
+  checkpoint      String?
+  errorSummary    String?
+  durationMs      Int?
+
+  @@index([sourceConfigId])
+  @@index([startedAt])
+  @@index([status])
+}
+
+model DiscoveredListing {
+  id                 String                  @id @default(cuid())
+  sourceConfigId     String?
+  sourceConfig       SourceMonitoringConfig? @relation(fields: [sourceConfigId], references: [id], onDelete: SetNull)
+  sourceKey          String
+  externalId         String
+  originalUrl        String
+  canonicalUrl       String?
+  originalTitle      String
+  originalDescription String?
+  originalLanguage   String?
+  countryCode        String?
+  city               String?
+  budgetRaw          String?
+  budgetAmount       Float?
+  budgetCurrency     String?
+  clientRaw          Json?
+  publishedAt        DateTime?
+  firstSeenAt        DateTime                @default(now())
+  lastSeenAt         DateTime                @default(now())
+  rawMetadata        Json                    @default("{}")
+  validationStatus   String                  @default("VALID") // VALID, INVALID, QUARANTINED
+  validationErrors   Json                    @default("[]")
+  processingStatus   String                  @default("PENDING") // PENDING, ENRICHING, ENRICHED, REJECTED, FAILED
+  opportunityId      String?
+  opportunity        Opportunity?            @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  sourceReferences   ListingSourceReference[]
+
+  @@unique([sourceKey, externalId])
+  @@index([sourceKey])
+  @@index([processingStatus])
+  @@index([validationStatus])
+  @@index([opportunityId])
+  @@index([firstSeenAt])
+}
+
+model ListingSourceReference {
+  id                 String             @id @default(cuid())
+  opportunityId      String
+  opportunity        Opportunity        @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  listingId          String
+  listing            DiscoveredListing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  sourceKey          String
+  originalUrl        String
+  publishedAt        DateTime?
+  firstSeenAt        DateTime           @default(now())
+  matchConfidence    Float              @default(1.0)
+  matchReason        String?
+  createdAt          DateTime           @default(now())
+
+  @@unique([opportunityId, listingId])
+  @@index([opportunityId])
+  @@index([listingId])
+  @@index([sourceKey])
+}
+
+model OpportunityNotification {
+  id               String       @id @default(cuid())
+  opportunityId    String
+  opportunity      Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  channel          String       // TELEGRAM, EMAIL
+  notificationType String       // IMMEDIATE_ALERT, DAILY_SUMMARY, CORRECTION
+  recipient        String
+  status           String       @default("PENDING") // PENDING, SENT, FAILED, RETRYING
+  idempotencyKey   String       @unique
+  attemptCount     Int          @default(0)
+  maxAttempts      Int          @default(3)
+  deliveredAt      DateTime?
+  lastError        String?
+  payload          Json         @default("{}")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([opportunityId])
+  @@index([channel, status])
+  @@index([createdAt])
+}
+
+model DailyReport {
+  id                  String    @id @default(cuid())
+  reportDate          String    // "2026-11-15" (calendar day in Asia/Tehran)
+  timezone            String    @default("Asia/Tehran")
+  windowStart         DateTime
+  windowEnd           DateTime
+  status              String    @default("GENERATING") // GENERATING, COMPLETED, FAILED
+  recordCount         Int       @default(0)
+  highPriorityCount   Int       @default(0)
+  worthReviewingCount Int       @default(0)
+  otherCount          Int       @default(0)
+  sourcesCheckedCount Int       @default(0)
+  sourcesFailedCount  Int       @default(0)
+  filePath            String?
+  fileSizeBytes       Int?
+  version             Int       @default(1)
+  notificationSent    Boolean   @default(false)
+  errorSummary        String?
+  generatedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([reportDate, version])
+  @@index([reportDate])
+  @@index([status])
+}
+
+model MonitoringEvent {
+  id        String   @id @default(cuid())
+  sourceKey String?
+  eventType String   // CIRCUIT_BREAKER_TRIPPED, SOURCE_RECOVERED, RATE_LIMIT_EXCEEDED, WORKER_STARTED, WORKER_SHUTDOWN, REPORT_FAILED
+  severity  String   // INFO, WARNING, ERROR, CRITICAL
+  message   String
+  details   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([sourceKey])
+  @@index([eventType])
+  @@index([createdAt])
 }

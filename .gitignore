@@ -31,9 +31,11 @@ yarn-error.log*
 storage/exports/*
 storage/screenshots/*
 storage/reports/*
+storage/opportunity-reports/*
 !storage/exports/.gitkeep
 !storage/screenshots/.gitkeep
 !storage/reports/.gitkeep
+!storage/opportunity-reports/.gitkeep
 
 # Playwright & test reports
 test-results/

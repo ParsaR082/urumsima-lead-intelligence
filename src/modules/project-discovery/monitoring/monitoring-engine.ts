@@ -1,0 +1,349 @@
+import prisma from "@/lib/db/prisma";
+import { projectSourceRegistry } from "../adapters/registry";
+import { projectIngestionService } from "../ingestion/ingestion-service";
+import { projectIntelligenceClassifier } from "../classification/classifier";
+import { projectScoringEngine } from "../scoring/scoring-engine";
+import { notificationService } from "../notifications/notification-service";
+import { dailyReportService } from "../reports/daily-report-service";
+import { calculateTehranReportWindow } from "../reports/report-window";
+import logger from "@/lib/logger";
+
+export interface SourceCheckSummary {
+  sourceKey: string;
+  success: boolean;
+  fetchedCount: number;
+  newCount: number;
+  duplicateCount: number;
+  errorCount: number;
+  durationMs: number;
+  error?: string;
+}
+
+export class GlobalOpportunityMonitoringEngine {
+  private isRunning = false;
+  private monitorInterval: NodeJS.Timeout | null = null;
+
+  async initialize(): Promise<void> {
+    logger.info("[MonitoringEngine] Initializing Global Opportunity Monitoring Engine...");
+    // 1. Sync registered adapters to DB configs
+    const syncedCount = await projectSourceRegistry.syncDatabaseConfigs();
+    logger.info(`[MonitoringEngine] Synced ${syncedCount} source configurations in database.`);
+
+    // 2. Log system event
+    await prisma.monitoringEvent.create({
+      data: {
+        eventType: "WORKER_STARTED",
+        severity: "INFO",
+        message: "Global Opportunity Monitoring Engine worker initialized successfully.",
+        details: { syncedSources: syncedCount },
+      },
+    }).catch(() => {});
+  }
+
+  /**
+   * Run a single source check cycle for all sources that are due for polling
+   */
+  async runDueSourceChecks(): Promise<SourceCheckSummary[]> {
+    const now = new Date();
+
+    // Query sources that are enabled, not in active backoff, and whose interval has elapsed
+    const configs = await prisma.sourceMonitoringConfig.findMany({
+      where: {
+        enabled: true,
+        circuitBreakerOpen: false,
+        OR: [
+          { backoffUntil: null },
+          { backoffUntil: { lte: now } },
+        ],
+      },
+    });
+
+    const summaries: SourceCheckSummary[] = [];
+
+    for (const config of configs) {
+      // Check if pollIntervalSeconds has elapsed since lastCheckAt
+      if (config.lastCheckAt) {
+        const elapsedSec = (now.getTime() - config.lastCheckAt.getTime()) / 1000;
+        if (elapsedSec < config.pollIntervalSeconds) {
+          continue; // Not due yet
+        }
+      }
+
+      const summary = await this.executeSourceCheck(config.sourceKey);
+      summaries.push(summary);
+    }
+
+    // Check if 18:00 Asia/Tehran daily report should run
+    await this.checkDailyReportSchedule();
+
+    return summaries;
+  }
+
+  /**
+   * Executes a safe, bounded monitoring run for a specific source adapter
+   */
+  async executeSourceCheck(sourceKey: string): Promise<SourceCheckSummary> {
+    const start = Date.now();
+    const adapter = projectSourceRegistry.get(sourceKey);
+
+    const config = await prisma.sourceMonitoringConfig.findUnique({
+      where: { sourceKey },
+    });
+
+    if (!adapter || !config) {
+      return {
+        sourceKey,
+        success: false,
+        fetchedCount: 0,
+        newCount: 0,
+        duplicateCount: 0,
+        errorCount: 1,
+        durationMs: Date.now() - start,
+        error: `Adapter or config not found for ${sourceKey}`,
+      };
+    }
+
+    // Create CheckRun record in DB
+    const checkRun = await prisma.sourceCheckRun.create({
+      data: {
+        sourceConfigId: config.id,
+        status: "RUNNING",
+        startedAt: new Date(),
+      },
+    });
+
+    let fetchedCount = 0;
+    let newCount = 0;
+    let duplicateCount = 0;
+    let errorCount = 0;
+    let errorSummary: string | undefined;
+
+    try {
+      logger.info(`[MonitoringEngine] Polling source: ${sourceKey} (cursor: ${config.cursor || "none"})`);
+
+      // 1. Fetch raw listings from adapter
+      const fetchRes = await adapter.fetchLatest({
+        cursor: config.cursor || undefined,
+        limit: 25,
+      });
+
+      fetchedCount = fetchRes.fetchedCount;
+      const listings = fetchRes.listings || [];
+
+      // 2. Process each listing through ingestion pipeline
+      for (const raw of listings) {
+        try {
+          const normalized = await adapter.normalizeListing(raw);
+          const ingestRes = await projectIngestionService.ingestListing(raw, normalized);
+
+          if (ingestRes.isNew) {
+            newCount++;
+
+            // Perform classification and scoring for brand new opportunities
+            try {
+              const classification = await projectIntelligenceClassifier.classify(raw, normalized);
+              const score = projectScoringEngine.calculateScore({ normalized, classification });
+
+              await prisma.opportunity.update({
+                where: { id: ingestRes.opportunityId },
+                data: {
+                  titleFa: classification.titleFa,
+                  summaryFa: classification.summaryFa,
+                  status: score.status as any,
+                  priority: score.priority as any,
+                  scoreOverall: score.overallScore,
+                  scoreExplanation: score.explanation,
+                  projectListing: {
+                    update: {
+                      intentType: classification.intent,
+                      technologies: classification.technologies,
+                      urgency: classification.urgency,
+                      skillsFitScore: score.skillsFitScore,
+                      budgetFitScore: score.budgetFitScore,
+                      clientCredibilityScore: score.clientCredibilityScore,
+                      feasibilityScore: score.feasibilityScore,
+                      commercialAttractivenessScore: score.commercialAttractivenessScore,
+                      freshnessScore: score.freshnessScore,
+                    },
+                  },
+                },
+              });
+
+              // Dispatch immediate provisional alert if qualified
+              await notificationService.notifyIfQualified(ingestRes.opportunityId);
+            } catch (classErr: any) {
+              logger.warn(`[MonitoringEngine] AI classification deferred for ${ingestRes.opportunityId}: ${classErr.message}`);
+            }
+          } else if (ingestRes.isDuplicate) {
+            duplicateCount++;
+          }
+        } catch (itemErr: any) {
+          errorCount++;
+          logger.error(`[MonitoringEngine] Item error on ${sourceKey}: ${itemErr.message}`);
+        }
+      }
+
+      // 3. Update CheckRun and Config on success
+      const durationMs = Date.now() - start;
+      await prisma.sourceCheckRun.update({
+        where: { id: checkRun.id },
+        data: {
+          status: "COMPLETED",
+          completedAt: new Date(),
+          fetchedCount,
+          newCount,
+          duplicateCount,
+          errorCount,
+          checkpoint: fetchRes.nextCursor,
+          durationMs,
+        },
+      });
+
+      await prisma.sourceMonitoringConfig.update({
+        where: { id: config.id },
+        data: {
+          lastCheckAt: new Date(),
+          lastSuccessAt: new Date(),
+          consecutiveFailures: 0,
+          backoffUntil: null,
+          healthStatus: "HEALTHY",
+          cursor: fetchRes.nextCursor || config.cursor,
+          lastErrorMessage: null,
+        },
+      });
+
+      logger.info(`[MonitoringEngine] Completed check for ${sourceKey}: ${newCount} new, ${duplicateCount} dup in ${durationMs}ms`);
+
+      return {
+        sourceKey,
+        success: true,
+        fetchedCount,
+        newCount,
+        duplicateCount,
+        errorCount,
+        durationMs,
+      };
+    } catch (err: any) {
+      errorSummary = err.message || "Unknown source fetch error";
+      const durationMs = Date.now() - start;
+      const nextFailures = config.consecutiveFailures + 1;
+
+      // Exponential backoff: 2^failures * 60 seconds (max 2 hours)
+      const backoffSec = Math.min(Math.pow(2, nextFailures) * 60, 7200);
+      const backoffUntil = new Date(Date.now() + backoffSec * 1000);
+      const circuitBreakerOpen = nextFailures >= 5;
+
+      await prisma.sourceCheckRun.update({
+        where: { id: checkRun.id },
+        data: {
+          status: "FAILED",
+          completedAt: new Date(),
+          errorCount: 1,
+          errorSummary,
+          durationMs,
+        },
+      });
+
+      await prisma.sourceMonitoringConfig.update({
+        where: { id: config.id },
+        data: {
+          lastCheckAt: new Date(),
+          lastFailureAt: new Date(),
+          consecutiveFailures: nextFailures,
+          backoffUntil,
+          circuitBreakerOpen,
+          healthStatus: circuitBreakerOpen ? "ERROR" : "DEGRADED",
+          lastErrorMessage: errorSummary,
+        },
+      });
+
+      if (circuitBreakerOpen) {
+        await prisma.monitoringEvent.create({
+          data: {
+            sourceKey,
+            eventType: "CIRCUIT_BREAKER_TRIPPED",
+            severity: "ERROR",
+            message: `Circuit breaker tripped for source ${sourceKey} after ${nextFailures} consecutive failures: ${errorSummary}`,
+            details: { consecutiveFailures: nextFailures, backoffUntil: backoffUntil.toISOString() },
+          },
+        }).catch(() => {});
+      }
+
+      logger.warn(`[MonitoringEngine] Source check failed for ${sourceKey}: ${errorSummary} (Backoff for ${backoffSec}s)`);
+
+      return {
+        sourceKey,
+        success: false,
+        fetchedCount: 0,
+        newCount: 0,
+        duplicateCount: 0,
+        errorCount: 1,
+        durationMs,
+        error: errorSummary,
+      };
+    }
+  }
+
+  /**
+   * Checks if current Tehran time is 18:00+ and today's report has not been generated yet
+   */
+  async checkDailyReportSchedule(): Promise<boolean> {
+    const now = new Date();
+    const window = calculateTehranReportWindow(now);
+
+    // Get current hour in Tehran
+    const tehranHour = parseInt(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Tehran",
+        hour: "numeric",
+        hour12: false,
+      }).format(now),
+      10
+    );
+
+    // If it's 18:00 or later in Tehran
+    if (tehranHour >= 18) {
+      const existingReport = await prisma.dailyReport.findFirst({
+        where: { reportDate: window.reportDateStr, status: "COMPLETED" },
+      });
+
+      if (!existingReport) {
+        logger.info(`[MonitoringEngine] 18:00 Asia/Tehran reached. Triggering daily report for ${window.reportDateStr}...`);
+        await dailyReportService.generateDailyReport();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Starts persistent monitoring loop (e.g. for worker process)
+   */
+  startContinuousMonitoring(intervalSeconds: number = 60) {
+    if (this.isRunning) return;
+    this.isRunning = true;
+    logger.info(`[MonitoringEngine] Starting continuous monitoring loop (${intervalSeconds}s interval)...`);
+
+    this.monitorInterval = setInterval(async () => {
+      try {
+        await this.runDueSourceChecks();
+      } catch (err: any) {
+        logger.error(`[MonitoringEngine] Error in monitoring cycle: ${err.message}`);
+      }
+    }, intervalSeconds * 1000);
+  }
+
+  stopContinuousMonitoring() {
+    if (this.monitorInterval) {
+      clearInterval(this.monitorInterval);
+      this.monitorInterval = null;
+    }
+    this.isRunning = false;
+    logger.info("[MonitoringEngine] Continuous monitoring stopped.");
+  }
+}
+
+export const globalOpportunityMonitoringEngine = new GlobalOpportunityMonitoringEngine();
+export default globalOpportunityMonitoringEngine;
+

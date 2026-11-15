@@ -1,0 +1,200 @@
+import prisma from "@/lib/db/prisma";
+import { NotificationChannelAdapter, NotificationMessage, NotificationSendResult } from "./types";
+import { TelegramNotificationAdapter } from "./telegram.adapter";
+import { EmailNotificationAdapter } from "./email.adapter";
+import logger from "@/lib/logger";
+
+export interface NotificationServiceOptions {
+  minScoreThreshold?: number;
+  notifyAllQualified?: boolean;
+}
+
+export class NotificationService {
+  private channels: NotificationChannelAdapter[] = [];
+  private minScoreThreshold: number;
+  private notifyAllQualified: boolean;
+
+  constructor(options: NotificationServiceOptions = {}) {
+    this.minScoreThreshold = options.minScoreThreshold ?? (parseInt(process.env.NOTIFICATION_MIN_SCORE || "70", 10));
+    this.notifyAllQualified = options.notifyAllQualified ?? (process.env.NOTIFY_ALL_QUALIFIED === "true");
+
+    this.registerChannel(new TelegramNotificationAdapter());
+    this.registerChannel(new EmailNotificationAdapter());
+  }
+
+  registerChannel(channel: NotificationChannelAdapter) {
+    this.channels.push(channel);
+  }
+
+  setChannels(channels: NotificationChannelAdapter[]) {
+    this.channels = channels;
+  }
+
+  /**
+   * Evaluates an opportunity and immediately dispatches alerts across enabled channels if qualified
+   */
+  async notifyIfQualified(opportunityId: string): Promise<{ notified: boolean; channelsNotified: string[] }> {
+    const opp = await prisma.opportunity.findUnique({
+      where: { id: opportunityId },
+      include: {
+        projectListing: true,
+        sources: true,
+      },
+    });
+
+    if (!opp) return { notified: false, channelsNotified: [] };
+
+    const score = opp.scoreOverall ?? 0;
+    const isPermanent = opp.type === "EMPLOYMENT_SIGNAL" || opp.projectListing?.isEmploymentSignal;
+
+    // Filter out permanent employment or below-threshold opportunities
+    if (isPermanent) {
+      return { notified: false, channelsNotified: [] };
+    }
+
+    if (!this.notifyAllQualified && score < this.minScoreThreshold) {
+      return { notified: false, channelsNotified: [] };
+    }
+
+    // Build Persian notification payload
+    const publishedDate = opp.projectListing?.postedDate || opp.firstSeenAt;
+    const discoveredDate = opp.createdAt;
+
+    const timeOptions: Intl.DateTimeFormatOptions = {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Tehran",
+    };
+
+    const publishedTimeStr = publishedDate ? new Intl.DateTimeFormat("fa-IR", timeOptions).format(publishedDate) : "نامشخص";
+    const discoveredTimeStr = new Intl.DateTimeFormat("fa-IR", timeOptions).format(discoveredDate);
+
+    const budgetStr = opp.projectListing?.budgetMin || opp.projectListing?.budgetMax
+      ? `${opp.projectListing.budgetMin || ""} تا ${opp.projectListing.budgetMax || ""} ${opp.projectListing.currency || "EUR"}`.trim()
+      : "نامشخص";
+
+    const msg: NotificationMessage = {
+      opportunityId: opp.id,
+      titleFa: opp.titleFa || opp.title,
+      originalTitle: opp.title,
+      country: opp.countryName || opp.countryCode || "بین‌المللی",
+      city: opp.city || undefined,
+      budget: budgetStr,
+      sourceName: opp.projectListing?.sourcePlatform || "پایش جهانی",
+      publishedTimeStr,
+      discoveredTimeStr,
+      score,
+      summaryFa: opp.summaryFa || opp.summary || "بدون شرح",
+      servicesRequired: (opp.projectListing?.requiredSkills as string[]) || ["توسعه وب و نرم‌افزار"],
+      originalUrl: opp.projectListing?.originalUrl || opp.projectListing?.canonicalUrl || "https://urumsima.local",
+    };
+
+    const channelsNotified: string[] = [];
+
+    for (const ch of this.channels) {
+      if (!ch.isEnabled()) continue;
+
+      const idempotencyKey = `opp_${opp.id}_${ch.channel}_IMMEDIATE_ALERT`;
+
+      // Check existing notification
+      const existing = await prisma.opportunityNotification.findUnique({
+        where: { idempotencyKey },
+      });
+
+      if (existing && existing.status === "SENT") {
+        continue; // Already successfully delivered
+      }
+
+      // Record pending attempt
+      const notificationRecord = await prisma.opportunityNotification.upsert({
+        where: { idempotencyKey },
+        create: {
+          opportunityId: opp.id,
+          channel: ch.channel,
+          notificationType: "IMMEDIATE_ALERT",
+          recipient: ch.channel === "TELEGRAM" ? (process.env.TELEGRAM_CHAT_ID || "channel") : (process.env.EMAIL_TO || "email"),
+          status: "PENDING",
+          idempotencyKey,
+          payload: msg as any,
+        },
+        update: {
+          attemptCount: { increment: 1 },
+        },
+      });
+
+      try {
+        const sendResult = await ch.sendOpportunityAlert(msg);
+        if (sendResult.success) {
+          await prisma.opportunityNotification.update({
+            where: { id: notificationRecord.id },
+            data: {
+              status: "SENT",
+              deliveredAt: new Date(),
+              lastError: null,
+            },
+          });
+          channelsNotified.push(ch.channel);
+          logger.info(`[NotificationService] Delivered alert for opp ${opp.id} via ${ch.channel}`);
+        } else {
+          await prisma.opportunityNotification.update({
+            where: { id: notificationRecord.id },
+            data: {
+              status: "FAILED",
+              lastError: sendResult.error || "Unknown delivery error",
+            },
+          });
+          logger.warn(`[NotificationService] Delivery failed on ${ch.channel}: ${sendResult.error}`);
+        }
+      } catch (err: any) {
+        await prisma.opportunityNotification.update({
+          where: { id: notificationRecord.id },
+          data: {
+            status: "FAILED",
+            lastError: err.message,
+          },
+        });
+        logger.error(`[NotificationService] Exception on ${ch.channel}: ${err.message}`);
+      }
+    }
+
+    return {
+      notified: channelsNotified.length > 0,
+      channelsNotified,
+    };
+  }
+
+  /**
+   * Broadcast daily report notification across enabled channels
+   */
+  async notifyDailyReport(report: {
+    reportDate: string;
+    totalCount: number;
+    highPriorityCount: number;
+    worthReviewingCount: number;
+    otherCount: number;
+    sourcesChecked: number;
+    sourcesFailed: number;
+    csvFilePath?: string;
+    downloadUrl?: string;
+  }): Promise<string[]> {
+    const channelsNotified: string[] = [];
+
+    for (const ch of this.channels) {
+      if (!ch.isEnabled()) continue;
+      try {
+        const res = await ch.sendDailyReportAlert(report);
+        if (res.success) {
+          channelsNotified.push(ch.channel);
+        }
+      } catch (err: any) {
+        logger.error(`[NotificationService] Daily report alert failed on ${ch.channel}: ${err.message}`);
+      }
+    }
+
+    return channelsNotified;
+  }
+}
+
+export const notificationService = new NotificationService();
+export default notificationService;
+

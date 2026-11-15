@@ -1,0 +1,89 @@
+import { ProjectSourceAdapter } from "../domain/types";
+import { RemotiveProjectAdapter } from "./remotive.adapter";
+import { ArbeitnowProjectAdapter } from "./arbeitnow.adapter";
+import { UpworkRssAdapter } from "./upwork-rss.adapter";
+import { CraigslistGigAdapter } from "./craigslist.adapter";
+import { RedditOpportunityAdapter } from "./reddit.adapter";
+import { HackerNewsWhoIsHiringAdapter } from "./hacker-news.adapter";
+import { TedProcurementAdapter } from "./ted-procurement.adapter";
+import { MockProjectSourceAdapter } from "./mock-project.adapter";
+import prisma from "@/lib/db/prisma";
+import logger from "@/lib/logger";
+
+class ProjectSourceRegistry {
+  private adapters = new Map<string, ProjectSourceAdapter>();
+
+  constructor() {
+    this.registerDefaults();
+  }
+
+  private registerDefaults() {
+    this.register(new RemotiveProjectAdapter());
+    this.register(new ArbeitnowProjectAdapter());
+    this.register(new UpworkRssAdapter());
+    this.register(new CraigslistGigAdapter());
+    this.register(new RedditOpportunityAdapter());
+    this.register(new HackerNewsWhoIsHiringAdapter());
+    this.register(new TedProcurementAdapter());
+    this.register(new MockProjectSourceAdapter());
+  }
+
+  register(adapter: ProjectSourceAdapter) {
+    this.adapters.set(adapter.sourceKey, adapter);
+    logger.info(`[ProjectSourceRegistry] Registered adapter: ${adapter.sourceKey} (${adapter.sourceName})`);
+  }
+
+  get(sourceKey: string): ProjectSourceAdapter | undefined {
+    return this.adapters.get(sourceKey);
+  }
+
+  getAll(): ProjectSourceAdapter[] {
+    return Array.from(this.adapters.values());
+  }
+
+  has(sourceKey: string): boolean {
+    return this.adapters.has(sourceKey);
+  }
+
+  /**
+   * Synchronize all registered adapters with the database SourceMonitoringConfig table.
+   * This guarantees persistence of intervals, cursors, and backoffs without hardcoded DB rows.
+   */
+  async syncDatabaseConfigs(): Promise<number> {
+    let synced = 0;
+    for (const adapter of this.adapters.values()) {
+      try {
+        await prisma.sourceMonitoringConfig.upsert({
+          where: { sourceKey: adapter.sourceKey },
+          create: {
+            sourceKey: adapter.sourceKey,
+            sourceName: adapter.sourceName,
+            category: adapter.category,
+            countryCoverage: adapter.capabilities.countryCoverage,
+            languageCoverage: adapter.capabilities.supportedLanguages,
+            accessMethod: adapter.capabilities.accessMethod,
+            pollIntervalSeconds: adapter.capabilities.recommendedPollIntervalSeconds,
+            rateLimitRpm: adapter.capabilities.rateLimitRpm,
+            enabled: adapter.sourceKey !== "mock-project-source", // mock disabled in production by default
+            healthStatus: "HEALTHY",
+          },
+          update: {
+            sourceName: adapter.sourceName,
+            category: adapter.category,
+            countryCoverage: adapter.capabilities.countryCoverage,
+            languageCoverage: adapter.capabilities.supportedLanguages,
+            accessMethod: adapter.capabilities.accessMethod,
+          },
+        });
+        synced++;
+      } catch (err: any) {
+        logger.error(`[ProjectSourceRegistry] Failed syncing DB config for ${adapter.sourceKey}: ${err.message}`);
+      }
+    }
+    return synced;
+  }
+}
+
+export const projectSourceRegistry = new ProjectSourceRegistry();
+export default projectSourceRegistry;
+

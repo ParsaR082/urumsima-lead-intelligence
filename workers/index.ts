@@ -8,6 +8,7 @@ import { ingestBusinessLead, ingestProjectListing } from "../src/modules/opportu
 import { processAndSaveDiscoveredLead } from "../src/modules/lead-management/lead-service";
 import { runWebsiteAudit } from "../src/modules/website-analysis/audit-service";
 import { analyzeLeadWithGemini, analyzeOpportunityWithGemini } from "../src/modules/ai-scoring/gemini-service";
+import { globalOpportunityMonitoringEngine } from "../src/modules/project-discovery/monitoring/monitoring-engine";
 import logger from "../src/lib/logger";
 import dotenv from "dotenv";
 
@@ -320,9 +321,17 @@ discoveryWorker.on("ready", () => logger.info("Discovery worker is listening for
 auditWorker.on("ready", () => logger.info("Website audit worker is listening for jobs."));
 aiWorker.on("ready", () => logger.info("AI analysis worker is listening for jobs."));
 
+// Start Global Opportunity Monitoring Engine (Continuous Worldwide Poller)
+globalOpportunityMonitoringEngine.initialize().then(() => {
+  globalOpportunityMonitoringEngine.startContinuousMonitoring(60);
+}).catch((err) => {
+  logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
+});
+
 // Graceful shutdown
 async function shutdown() {
   logger.info("Stopping all background workers...");
+  globalOpportunityMonitoringEngine.stopContinuousMonitoring();
   await Promise.all([discoveryWorker.close(), auditWorker.close(), aiWorker.close()]);
   await prisma.$disconnect();
   process.exit(0);

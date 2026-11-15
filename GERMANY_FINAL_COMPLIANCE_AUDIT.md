@@ -156,3 +156,4 @@ All four previous `react-hooks/exhaustive-deps` warnings were completely resolve
 3. `src/app/(dashboard)/opportunities/[id]/page.tsx`: wrapped `fetchOpportunity` in `useCallback(..., [id])`.
 4. `src/app/(dashboard)/settings/sources/page.tsx`: wrapped `fetchSources` in `useCallback(..., [domainFilter])`.
 Result: `✔ No ESLint warnings or errors`.
+
