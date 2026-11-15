@@ -1,0 +1,142 @@
+{
+  "metadata": {
+    "phase": "Phase 4.4.2 — Fresh Dataset Forensic Audit & Commercial Opportunity Validation",
+    "executedAt": "2026-11-15T10:04:49.140Z",
+    "baselineCommit": "244d1ca221fcd376049ecb97f69c5dceae061427",
+    "classifierVersion": "v2.0-remediated",
+    "classifierStatus": "STRICTLY_FROZEN_NO_TUNING_PERMITTED",
+    "evaluationMode": "MACHINE_ASSISTED_FORENSIC_AUDIT_NOT_HUMAN_GROUND_TRUTH"
+  },
+  "datasetReconciliation": {
+    "canonicalBenchmarkRecords": 185,
+    "freshIndependentRecords": 186,
+    "uniqueStableIds": 186,
+    "duplicateIds": 0,
+    "duplicateUrls": 0,
+    "benchmarkOverlapCount": 0,
+    "sourceBreakdown": {
+      "arbeitnow-projects": 75,
+      "freelancer-projects": 60,
+      "ted-procurement": 49,
+      "weworkremotely-projects": 2,
+      "remotive-projects": 0,
+      "workingnomads-projects": 0,
+      "hackernews-freelance": 0
+    }
+  },
+  "reconciliationOfPredictions": {
+    "totalEvaluated": 186,
+    "relevanceDimension": {
+      "relevant": 108,
+      "irrelevant": 78,
+      "insufficient": 0,
+      "sum": 186
+    },
+    "clientIntentDimension": {
+      "directClientRequest": 59,
+      "freelanceContract": 2,
+      "employment": 15,
+      "contractorVacancy": 2,
+      "publicTender": 49,
+      "selfPromotion": 1,
+      "unknown": 58,
+      "sum": 186
+    },
+    "commercialActionabilityDimension": {
+      "actionable": 58,
+      "insufficientDetails": 51,
+      "individualOnly": 25,
+      "microBudgetInfeasible": 3,
+      "procurementBarriers": 49,
+      "sum": 186
+    },
+    "relationshipExplanation": "Binary Relevance is Dimension A (108 Relevant + 78 Irrelevant = 186). Commercially Qualified (58) is a strict subset of the 108 Relevant records that satisfied Intent and Actionability. All 58 qualified records are RELEVANT (58/58). The 3 disqualified direct projects were rejected under Dimension C due to sub-$100 micro-budgets (58 actionable + 3 micro-budget = 61 potential direct projects)."
+  },
+  "auditOf58CommerciallyQualifiedPredictions": {
+    "totalAudited": 58,
+    "sourceOrigin": {
+      "arbeitnow-projects": 50,
+      "freelancer-projects": 7,
+      "weworkremotely-projects": 1
+    },
+    "evidenceBasedAuditStatus": {
+      "EMPLOYMENT": 51,
+      "CLEAR_DIRECT_REQUEST": 5,
+      "CLEAR_FREELANCE_CONTRACT": 1,
+      "IRRELEVANT": 1,
+      "PUBLIC_TENDER": 0,
+      "CONTRACTOR_NETWORK": 0,
+      "INSUFFICIENT_EVIDENCE": 0,
+      "total": 58
+    },
+    "agencyFitCategories": {
+      "Category A — Direct Client Opportunities": 5,
+      "Category B — Freelance Contracts": 1,
+      "Category C — Employment": 51,
+      "Category D — Contractor Network Vacancies": 0,
+      "Category E — Public Procurement": 0,
+      "Category F — Irrelevant": 1,
+      "Category G — Insufficient Information": 0,
+      "total": 58
+    },
+    "precisionMetrics": {
+      "rawCommercialYield": 58,
+      "employmentFalsePositives": 51,
+      "employmentErrorRatePct": 87.93,
+      "irrelevantFalsePositives": 1,
+      "genuineDirectOrContractOpportunities": 6,
+      "trueCommercialPrecisionPct": 10.34,
+      "primeTier1AgencyCandidates": 3,
+      "primeCommercialPrecisionPct": 5.17
+    }
+  },
+  "actionableAgencyCandidates": {
+    "totalCandidates": 6,
+    "tier1PrimeCandidates": 3,
+    "tier2ConditionalLowMarginCandidates": 3,
+    "records": [
+      {
+        "id": "freelancer-projects_40818973",
+        "tier": "TIER_1_PRIME",
+        "budget": "$50/hr USD"
+      },
+      {
+        "id": "freelancer-projects_40818922",
+        "tier": "TIER_1_PRIME",
+        "budget": "$250-$750 USD"
+      },
+      {
+        "id": "freelancer-projects_40818858",
+        "tier": "TIER_1_PRIME",
+        "budget": "$15-$25/hr USD"
+      },
+      {
+        "id": "freelancer-projects_40818947",
+        "tier": "TIER_2_CONDITIONAL",
+        "budget": "$8-$15/hr USD"
+      },
+      {
+        "id": "freelancer-projects_40818897",
+        "tier": "TIER_2_CONDITIONAL",
+        "budget": "₹12,500-₹37,500 INR"
+      },
+      {
+        "id": "freelancer-projects_40818896",
+        "tier": "TIER_2_CONDITIONAL",
+        "budget": "₹1,500-₹12,500 INR"
+      }
+    ]
+  },
+  "investigatedAnomalies": {
+    "historicalIdDiscrepancy": {
+      "queriedId": "freelancer-projects_408188794",
+      "canonicalId": "freelancer-projects_40818794",
+      "url": "https://www.freelancer.com/projects/virtual-private-server/Migrate-Node-Application-New-VPS",
+      "discrepancyAnalysis": "Typographical insertion of an extra \"8\" (408188794 vs 40818794). All other adjacent benchmark IDs started with 408188xx (e.g. 40818850, 40818836, 40818807), creating cognitive pattern-completion error. The underlying Freelancer project ID in the harvested raw payload and canonical dataset is 40818794 (8 digits). Historical raw payload is completely verified and untouched."
+    }
+  },
+  "inaccessibleOrUnverifiedListings": {
+    "count": 0,
+    "note": "All 186 listings in the fresh dataset were harvested live via authenticated/public APIs and RSS feeds. Current active/closed status reflects historical snapshot open state at harvest time; no outbound HTTP calls were made during audit turn to avoid platform polling."
+  }
+}
