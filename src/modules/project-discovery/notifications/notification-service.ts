@@ -2,6 +2,7 @@ import prisma from "@/lib/db/prisma";
 import { NotificationChannelAdapter, NotificationMessage, NotificationSendResult } from "./types";
 import { TelegramNotificationAdapter } from "./telegram.adapter";
 import { EmailNotificationAdapter } from "./email.adapter";
+import { WhatsAppNotificationAdapter } from "./whatsapp.adapter";
 import logger from "@/lib/logger";
 
 export interface NotificationServiceOptions {
@@ -20,6 +21,7 @@ export class NotificationService {
 
     this.registerChannel(new TelegramNotificationAdapter());
     this.registerChannel(new EmailNotificationAdapter());
+    this.registerChannel(new WhatsAppNotificationAdapter());
   }
 
   registerChannel(channel: NotificationChannelAdapter) {
@@ -47,8 +49,8 @@ export class NotificationService {
     const score = opp.scoreOverall ?? 0;
     const isPermanent = opp.type === "EMPLOYMENT_SIGNAL" || opp.projectListing?.isEmploymentSignal;
 
-    // Filter out permanent employment or below-threshold opportunities
-    if (isPermanent) {
+    // Filter out permanent employment, archived, or below-threshold opportunities
+    if (isPermanent || opp.status === "ARCHIVED") {
       return { notified: false, channelsNotified: [] };
     }
 
@@ -87,6 +89,11 @@ export class NotificationService {
       summaryFa: opp.summaryFa || opp.summary || "بدون شرح",
       servicesRequired: (opp.projectListing?.requiredSkills as string[]) || ["توسعه وب و نرم‌افزار"],
       originalUrl: opp.projectListing?.originalUrl || opp.projectListing?.canonicalUrl || "https://urumsima.local",
+      hasDirectContact: opp.hasDirectContact,
+      primaryContactMethod: opp.primaryContactMethod || undefined,
+      primaryContactValue: opp.primaryContactValue || undefined,
+      primaryContactUrl: opp.primaryContactUrl || undefined,
+      primaryContactVerificationStatus: opp.primaryContactVerificationStatus || undefined,
     };
 
     const channelsNotified: string[] = [];
@@ -101,8 +108,31 @@ export class NotificationService {
         where: { idempotencyKey },
       });
 
-      if (existing && existing.status === "SENT") {
-        continue; // Already successfully delivered
+      if (existing && (existing.status === "SENT" || existing.status === "SKIPPED")) {
+        continue; // Already successfully delivered or intentionally skipped
+      }
+
+      // Check if channel is WhatsApp and platform is excluded (e.g. Freelancer.com, Fiverr)
+      if (ch.channel === "WHATSAPP" && this.isWhatsAppExcludedPlatform(opp, msg)) {
+        logger.info(`[NotificationService] WhatsApp alert skipped for excluded platform (freelancer.com / fiverr): opp=${opp.id}`);
+        await prisma.opportunityNotification.upsert({
+          where: { idempotencyKey },
+          create: {
+            opportunityId: opp.id,
+            channel: ch.channel,
+            notificationType: "IMMEDIATE_ALERT",
+            recipient: process.env.WHATSAPP_RECIPIENT_PHONE || "whatsapp",
+            status: "SKIPPED",
+            idempotencyKey,
+            lastError: "FILTERED_FREELANCER_FIVERR",
+            payload: msg as any,
+          },
+          update: {
+            status: "SKIPPED",
+            lastError: "FILTERED_FREELANCER_FIVERR",
+          },
+        });
+        continue;
       }
 
       // Record pending attempt
@@ -112,7 +142,12 @@ export class NotificationService {
           opportunityId: opp.id,
           channel: ch.channel,
           notificationType: "IMMEDIATE_ALERT",
-          recipient: ch.channel === "TELEGRAM" ? (process.env.TELEGRAM_CHAT_ID || "channel") : (process.env.EMAIL_TO || "email"),
+          recipient:
+            ch.channel === "WHATSAPP"
+              ? (process.env.WHATSAPP_RECIPIENT_PHONE || "whatsapp")
+              : ch.channel === "TELEGRAM"
+              ? (process.env.TELEGRAM_CHAT_ID || "channel")
+              : (process.env.EMAIL_TO || "email"),
           status: "PENDING",
           idempotencyKey,
           payload: msg as any,
@@ -192,6 +227,34 @@ export class NotificationService {
     }
 
     return channelsNotified;
+  }
+
+  /**
+   * Helper to check if an opportunity originates from platforms excluded from WhatsApp (e.g. Freelancer.com, Fiverr)
+   */
+  private isWhatsAppExcludedPlatform(opp: any, msg: NotificationMessage): boolean {
+    const sourcePlatform = (opp.projectListing?.sourcePlatform || opp.source || "").toLowerCase();
+    const originalUrl = (msg.originalUrl || opp.projectListing?.originalUrl || opp.projectListing?.canonicalUrl || "").toLowerCase();
+    const contactUrl = (msg.primaryContactUrl || "").toLowerCase();
+
+    if (
+      sourcePlatform === "freelancer-projects" ||
+      sourcePlatform.includes("freelancer") ||
+      sourcePlatform.includes("fiverr")
+    ) {
+      return true;
+    }
+
+    if (
+      originalUrl.includes("freelancer.com") ||
+      originalUrl.includes("fiverr.com") ||
+      contactUrl.includes("freelancer.com") ||
+      contactUrl.includes("fiverr.com")
+    ) {
+      return true;
+    }
+
+    return false;
   }
 }
 

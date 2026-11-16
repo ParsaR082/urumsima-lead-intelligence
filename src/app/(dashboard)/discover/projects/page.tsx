@@ -19,6 +19,14 @@ import {
   Play,
   Calendar,
   Layers,
+  Mail,
+  Phone,
+  Globe,
+  Lock,
+  CheckCircle2,
+  MessageSquare,
+  QrCode,
+  X,
 } from "lucide-react";
 
 const SKILL_TAGS = [
@@ -48,7 +56,8 @@ export default function GlobalProjectDiscoveryDashboard() {
   const [totalOpps, setTotalOpps] = useState(0);
   const [oppSearch, setOppSearch] = useState("");
   const [oppCountry, setOppCountry] = useState("ALL");
-  const [oppStatus, setOppStatus] = useState("ALL");
+  const [oppStatus, setOppStatus] = useState("QUALIFIED");
+  const [directContactOnly, setDirectContactOnly] = useState(false);
   const [loadingOpps, setLoadingOpps] = useState(false);
 
   // Sources state
@@ -60,6 +69,23 @@ export default function GlobalProjectDiscoveryDashboard() {
   const [loadingReports, setLoadingReports] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
 
+  // WhatsApp connection state & modal
+  const [showWaModal, setShowWaModal] = useState(false);
+  const [waState, setWaState] = useState<{
+    isConnected: boolean;
+    status: string;
+    userPhone: string | null;
+    qrDataUrl: string | null;
+    lastConnectedAt: string | null;
+  }>({
+    isConnected: false,
+    status: "DISCONNECTED",
+    userPhone: null,
+    qrDataUrl: null,
+    lastConnectedAt: null,
+  });
+  const [waLoading, setWaLoading] = useState(false);
+
   // Manual campaign state
   const [name, setName] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>(["Next.js", "React", "TypeScript", "Node.js"]);
@@ -70,6 +96,9 @@ export default function GlobalProjectDiscoveryDashboard() {
   const [maxResults] = useState(50);
   const [campaignLoading, setCampaignLoading] = useState(false);
   const [campaignError, setCampaignError] = useState<string | null>(null);
+  const [campaignSuccess, setCampaignSuccess] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>("");
 
   // 1. Fetch Overview
   const fetchOverview = useCallback(async () => {
@@ -90,8 +119,11 @@ export default function GlobalProjectDiscoveryDashboard() {
         search: oppSearch,
         country: oppCountry,
         status: oppStatus,
-        limit: "20",
+        limit: "25",
       });
+      if (directContactOnly) {
+        params.set("directContactOnly", "true");
+      }
       const res = await fetch(`/api/projects/opportunities?${params.toString()}`);
       const json = await res.json();
       setOpportunities(json.data || []);
@@ -101,7 +133,7 @@ export default function GlobalProjectDiscoveryDashboard() {
     } finally {
       setLoadingOpps(false);
     }
-  }, [oppSearch, oppCountry, oppStatus]);
+  }, [oppSearch, oppCountry, oppStatus, directContactOnly]);
 
   // 3. Fetch Sources
   const fetchSources = useCallback(async () => {
@@ -128,15 +160,73 @@ export default function GlobalProjectDiscoveryDashboard() {
     }
   }, []);
 
+  // 5. Fetch WhatsApp Status
+  const fetchWhatsAppStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/whatsapp/status");
+      const data = await res.json();
+      if (data.success) {
+        setWaState({
+          isConnected: !!data.isConnected,
+          status: data.status,
+          userPhone: data.userPhone,
+          qrDataUrl: data.qrDataUrl,
+          lastConnectedAt: data.lastConnectedAt,
+        });
+      }
+    } catch {}
+  }, []);
+
+  // Auto-refresh overview every 4 seconds for 100% real-time live statistics
   useEffect(() => {
     fetchOverview();
-  }, [fetchOverview]);
+    fetchWhatsAppStatus();
+    setLastUpdatedTime(new Date().toLocaleTimeString("fa-IR"));
+
+    const interval = setInterval(() => {
+      fetchOverview();
+      setLastUpdatedTime(new Date().toLocaleTimeString("fa-IR"));
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, [fetchOverview, fetchWhatsAppStatus]);
 
   useEffect(() => {
-    if (activeTab === "opportunities") fetchOpportunities();
-    if (activeTab === "sources") fetchSources();
-    if (activeTab === "reports") fetchReports();
+    if (!showWaModal) return;
+    fetchWhatsAppStatus();
+    const interval = setInterval(fetchWhatsAppStatus, 2500);
+    return () => clearInterval(interval);
+  }, [showWaModal, fetchWhatsAppStatus]);
+
+  useEffect(() => {
+    if (activeTab === "opportunities") {
+      fetchOpportunities();
+      const interval = setInterval(fetchOpportunities, 6000);
+      return () => clearInterval(interval);
+    }
+    if (activeTab === "sources") {
+      fetchSources();
+      const interval = setInterval(fetchSources, 10000);
+      return () => clearInterval(interval);
+    }
+    if (activeTab === "reports") {
+      fetchReports();
+    }
   }, [activeTab, fetchOpportunities, fetchSources, fetchReports]);
+
+  // Manual instant refresh
+  async function handleManualRefresh() {
+    setIsRefreshing(true);
+    await Promise.all([
+      fetchOverview(),
+      fetchWhatsAppStatus(),
+      activeTab === "opportunities" ? fetchOpportunities() : Promise.resolve(),
+      activeTab === "sources" ? fetchSources() : Promise.resolve(),
+      activeTab === "reports" ? fetchReports() : Promise.resolve(),
+    ]);
+    setLastUpdatedTime(new Date().toLocaleTimeString("fa-IR"));
+    setTimeout(() => setIsRefreshing(false), 400);
+  }
 
   // Toggle Source active state
   async function handleToggleSource(sourceKey: string, currentEnabled: boolean) {
@@ -189,6 +279,7 @@ export default function GlobalProjectDiscoveryDashboard() {
   async function handleCampaignSubmit(e: React.FormEvent) {
     e.preventDefault();
     setCampaignError(null);
+    setCampaignSuccess(null);
     setCampaignLoading(true);
 
     const campaignName = name.trim() || `کشف پروژه‌ها - ${selectedSkills.slice(0, 3).join(", ")}`;
@@ -218,7 +309,14 @@ export default function GlobalProjectDiscoveryDashboard() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در ایجاد کمپین");
-      router.push("/opportunities?type=PROJECT");
+
+      setCampaignSuccess(`کمپین «${campaignName}» با موفقیت ثبت شد و به صف اجرای پس‌زمینه اضافه گردید. نتایج به صورت خودکار در تب «فرصت‌های کشف‌شده» قرار می‌گیرند.`);
+      setName("");
+      setCustomKeyword("");
+      setBudgetMin("");
+      setBudgetMax("");
+      fetchOverview();
+      fetchOpportunities();
     } catch (err: any) {
       setCampaignError(err.message);
     } finally {
@@ -250,7 +348,56 @@ export default function GlobalProjectDiscoveryDashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Live Polling Badge with Instant Refresh Button */}
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs shadow-inner">
+            <span className="flex h-2.5 w-2.5 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span className="text-emerald-400 font-bold">آمار زنده (Live)</span>
+            {lastUpdatedTime && (
+              <span className="text-slate-500 text-[11px] font-mono border-r border-slate-800 pr-2">
+                {lastUpdatedTime}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              title="به‌روزرسانی آنی آمار و فرصت‌ها"
+              className="p-1 hover:text-white text-slate-400 rounded-lg hover:bg-slate-800 transition"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowWaModal(true);
+              fetchWhatsAppStatus();
+            }}
+            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border transition ${
+              waState.isConnected
+                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
+                : "bg-purple-600 hover:bg-purple-500 text-white border-purple-500 shadow-sm shadow-purple-600/30"
+            }`}
+          >
+            {waState.isConnected ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <MessageSquare className="w-4 h-4 text-emerald-400" />
+                <span>واتساپ متصل است {waState.userPhone ? `(+${waState.userPhone})` : ""}</span>
+              </>
+            ) : (
+              <>
+                <QrCode className="w-4 h-4" />
+                <span>اتصال واتساپ (QR Code)</span>
+              </>
+            )}
+          </button>
+
           <button
             onClick={() => handleGenerateReport(true)}
             disabled={generatingReport}
@@ -329,10 +476,11 @@ export default function GlobalProjectDiscoveryDashboard() {
       {activeTab === "overview" && (
         <div className="space-y-6">
           {/* Stat Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* Card 1: Discovered Today */}
             <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">کشف‌شده امروز (پنجره ۱۸:۰۰ تهران)</span>
+                <span className="text-xs text-slate-400 font-medium">کشف‌شده امروز</span>
                 <span className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
                   <Briefcase className="w-4 h-4" />
                 </span>
@@ -340,26 +488,47 @@ export default function GlobalProjectDiscoveryDashboard() {
               <div className="text-3xl font-bold text-white mt-3">
                 {overview?.newOpportunitiesToday ?? 0}
               </div>
-              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                <span>بازه: ۰۰:۰۰ تا ۱۸:۰۰ تهران</span>
+              <div className="text-xs text-slate-500 mt-2 flex items-center justify-between">
+                <span>پنجره امروز تهران</span>
+                <span className="text-slate-400 font-mono">کل: {overview?.totalProjectOpportunities ?? 0}</span>
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+            {/* Card 2: Direct Contact */}
+            <div className="p-5 rounded-2xl bg-slate-900 border border-emerald-500/30 relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">فرصت‌های با اولویت بالا (۷۰+)</span>
+                <span className="text-xs text-emerald-400 font-medium">تماس مستقیم (بدون واسطه)</span>
                 <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Sparkles className="w-4 h-4" />
+                  <Mail className="w-4 h-4" />
                 </span>
               </div>
               <div className="text-3xl font-bold text-emerald-400 mt-3">
-                {overview?.highPriorityToday ?? 0}
+                {overview?.directContactToday ?? 0}
               </div>
-              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                <span>آماده ارسال نوتیفیکیشن فوری</span>
+              <div className="text-xs text-slate-500 mt-2 flex items-center justify-between">
+                <span>تلفن، ایمیل، واتساپ</span>
+                <span className="text-emerald-400/80 font-mono">کل: {overview?.directContactTotal ?? 0}</span>
               </div>
             </div>
 
+            {/* Card 3: High Priority / Qualified */}
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400 font-medium">اولویت بالا (۷۰+)</span>
+                <span className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-3xl font-bold text-purple-400 mt-3">
+                {overview?.highPriorityToday ?? 0}
+              </div>
+              <div className="text-xs text-slate-500 mt-2 flex items-center justify-between">
+                <span>واجد شرایط و بودجه‌دار</span>
+                <span className="text-purple-400/80 font-mono">کل: {overview?.highPriorityTotal ?? 0}</span>
+              </div>
+            </div>
+
+            {/* Card 4: Active Monitoring Sources */}
             <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-400 font-medium">منابع پایش فعال</span>
@@ -368,25 +537,32 @@ export default function GlobalProjectDiscoveryDashboard() {
                 </span>
               </div>
               <div className="text-3xl font-bold text-white mt-3">
-                {overview?.activeSources ?? 8} <span className="text-sm font-normal text-slate-500">/ {overview?.totalSources ?? 8}</span>
+                {overview?.activeSources ?? 0} <span className="text-sm font-normal text-slate-500">/ {overview?.totalSources ?? 0}</span>
               </div>
-              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                <span>{overview?.failedSources ?? 0} منبع در حالت خطا یا قطع</span>
+              <div className="text-xs text-slate-500 mt-2 flex items-center justify-between">
+                <span>{overview?.failedSources ? `${overview.failedSources} منبع خطا` : "همه منابع عملیاتی"}</span>
+                <span className="text-emerald-400 text-[10px]">VPS Active</span>
               </div>
             </div>
 
+            {/* Card 5: Sent Notifications (WhatsApp & Messenger) */}
             <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">هشدارهای در انتظار ارسال</span>
-                <span className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
-                  <Activity className="w-4 h-4" />
+                <span className="text-xs text-slate-400 font-medium">هشدارهای ارسالی به واتساپ</span>
+                <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <MessageSquare className="w-4 h-4" />
                 </span>
               </div>
-              <div className="text-3xl font-bold text-white mt-3">
-                {overview?.pendingNotifications ?? 0}
+              <div className="text-3xl font-bold text-emerald-400 mt-3">
+                {overview?.sentNotificationsToday ?? overview?.totalSentNotifications ?? 0}
               </div>
-              <div className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                <span>تلگرام و ایمیل خودکار</span>
+              <div className="text-xs text-slate-500 mt-2 flex items-center justify-between">
+                <span>ارسال مستقیم بلادرنگ</span>
+                {overview?.pendingNotifications > 0 ? (
+                  <span className="text-amber-400 font-mono text-[11px]">{overview.pendingNotifications} در صف</span>
+                ) : (
+                  <span className="text-slate-400 font-mono text-[11px]">کل: {overview?.totalSentNotifications ?? 0}</span>
+                )}
               </div>
             </div>
           </div>
@@ -428,6 +604,20 @@ export default function GlobalProjectDiscoveryDashboard() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDirectContactOnly(!directContactOnly)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                  directContactOnly
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm shadow-emerald-500/20"
+                    : "bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200"
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${directContactOnly ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
+                <span>فقط تماس مستقیم</span>
+                {directContactOnly && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+              </button>
+
               <select
                 value={oppCountry}
                 onChange={(e) => setOppCountry(e.target.value)}
@@ -446,11 +636,10 @@ export default function GlobalProjectDiscoveryDashboard() {
                 onChange={(e) => setOppStatus(e.target.value)}
                 className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2"
               >
-                <option value="ALL">همه وضعیت‌ها</option>
-                <option value="HIGH_PRIORITY">اولویت بالا</option>
-                <option value="QUALIFIED">واجد شرایط</option>
-                <option value="NEW">جدید</option>
+                <option value="QUALIFIED">فقط پروژه‌های تجاری واجد شرایط (پیش‌فرض)</option>
+                <option value="HIGH_PRIORITY">اولویت بالا (۷۰+)</option>
                 <option value="NEEDS_REVIEW">نیازمند بررسی</option>
+                <option value="ALL">تمام پروژه‌های فعال</option>
               </select>
 
               <button
@@ -479,6 +668,7 @@ export default function GlobalProjectDiscoveryDashboard() {
                   <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800 text-xs">
                     <tr>
                       <th className="p-4">عنوان و شرح فارسی</th>
+                      <th className="p-4">تماس مستقیم (بدون واسطه)</th>
                       <th className="p-4">منبع و کشور</th>
                       <th className="p-4">بودجه</th>
                       <th className="p-4">امتیاز تناسب</th>
@@ -489,13 +679,54 @@ export default function GlobalProjectDiscoveryDashboard() {
                   <tbody className="divide-y divide-slate-800/60">
                     {opportunities.map((opp) => (
                       <tr key={opp.id} className="hover:bg-slate-800/30 transition">
-                        <td className="p-4 max-w-md">
+                        <td className="p-4 max-w-xs">
                           <span className="font-bold text-white block text-sm">
                             {opp.titleFa || opp.title}
                           </span>
                           <span className="text-xs text-slate-400 font-mono block mt-1 line-clamp-1">
                             {opp.title}
                           </span>
+                        </td>
+                        <td className="p-4 text-xs">
+                          {opp.hasDirectContact ? (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1.5 font-medium text-emerald-300">
+                                {opp.primaryContactMethod === "EMAIL" && <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                {opp.primaryContactMethod === "WHATSAPP" && <MessageSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                {opp.primaryContactMethod === "PHONE" && <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                {opp.primaryContactMethod === "WEBSITE_FORM" && <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                {opp.primaryContactMethod !== "EMAIL" && opp.primaryContactMethod !== "WHATSAPP" && opp.primaryContactMethod !== "PHONE" && opp.primaryContactMethod !== "WEBSITE_FORM" && (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                )}
+                                <span className="truncate max-w-[190px] font-mono text-[11px] dir-ltr text-left select-all" title={opp.primaryContactValue || ""}>
+                                  {opp.primaryContactValue || "تماس مستقیم"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-sans">
+                                  {opp.primaryContactMethod === "EMAIL" ? "ایمیل مستقیم" :
+                                   opp.primaryContactMethod === "WHATSAPP" ? "واتساپ مستقیم" :
+                                   opp.primaryContactMethod === "PHONE" ? "تلفن مستقیم" :
+                                   opp.primaryContactMethod === "WEBSITE_FORM" ? "فرم وب‌سایت" :
+                                   opp.primaryContactMethod === "SOCIAL_PROFILE" ? "شبکه اجتماعی" :
+                                   opp.primaryContactMethod || "مستقیم"}
+                                </span>
+                                <span className="text-[10px] text-slate-500">
+                                  (عمومی)
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-slate-500 space-y-0.5">
+                              <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                                <Lock className="w-3 h-3 text-slate-500 shrink-0" />
+                                <span>فاقد تماس مستقیم</span>
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                نیازمند پلتفرم واسطه
+                              </div>
+                            </div>
+                          )}
                         </td>
                         <td className="p-4 text-xs">
                           <span className="bg-purple-500/10 text-purple-300 px-2 py-0.5 rounded border border-purple-500/20 inline-block mb-1">
@@ -722,64 +953,259 @@ export default function GlobalProjectDiscoveryDashboard() {
 
       {/* TAB 5: MANUAL CAMPAIGN CREATION */}
       {activeTab === "campaign" && (
-        <form onSubmit={handleCampaignSubmit} className="space-y-6">
-          <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <h3 className="text-base font-bold text-white">مشخصات کمپین جستجوی دستی</h3>
+        <div className="space-y-6">
+          {/* Informative Explanation Banner */}
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/40 via-slate-900 to-slate-900 border border-purple-500/20 space-y-3">
+            <div className="flex items-center gap-2.5 text-purple-400 font-bold text-base">
+              <Sparkles className="w-5 h-5 text-purple-400" />
+              <span>کمپین دستی چیست و چگونه کار می‌کند؟</span>
+            </div>
+            <p className="text-sm text-slate-300 leading-relaxed max-w-4xl">
+              سیستم پایش خودکار موتور B هم‌اکنون به صورت پیوسته (۲۴ ساعته) تمام منابع، شبکه‌های اجتماعی، فیدهای بین‌المللی و مناقصات را اسکن کرده و به واتساپ شما می‌فرستد. 
+              بخش <b className="text-white">کمپین دستی</b> برای مواقعی است که می‌خواهید خارج از روال عادی، یک جستجوی متمرکز بر روی کلیدواژه‌ها یا مهارت‌های خاص (مثلاً فقط پروژه‌های Shopify یا Next.js با بودجه خاص) تعریف و اجرا کنید.
+            </p>
+            <div className="flex items-center gap-2 text-xs text-slate-400 pt-1">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>تمام نتایج کشف‌شده از این کمپین، مستقیماً در دیتابیس ثبت شده و در همین صفحه (تب «فرصت‌های کشف‌شده») نمایش داده خواهند شد.</span>
+            </div>
+          </div>
 
-            {campaignError && (
-              <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 text-sm text-red-300 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {campaignError}
+          {campaignSuccess && (
+            <div className="p-5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-emerald-300 space-y-3">
+              <div className="flex items-center gap-2 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <span>{campaignSuccess}</span>
+              </div>
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("opportunities")}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+                >
+                  <Briefcase className="w-4 h-4" />
+                  مشاهده نتایج در تب فرصت‌ها
+                </button>
+                <Link
+                  href="/opportunities?type=PROJECT"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium border border-slate-700 transition flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  مشاهده در نمای یکپارچه فرصت‌ها
+                </Link>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleCampaignSubmit} className="space-y-6">
+            <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Layers className="w-5 h-5 text-purple-400" />
+                مشخصات کمپین جستجوی دستی
+              </h3>
+
+              {campaignError && (
+                <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 text-sm text-red-300 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {campaignError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">نام کمپین</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="مثال: جستجوی پروژه‌های وب و فرانت‌اند"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">کلیدواژه سفارشی (اختیاری)</label>
+                  <input
+                    type="text"
+                    value={customKeyword}
+                    onChange={(e) => setCustomKeyword(e.target.value)}
+                    placeholder="مثال: CRM, Telegram Bot, Figma, Flutter"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-2">انتخاب پشته‌های فناوری</label>
+                <div className="flex flex-wrap gap-2">
+                  {SKILL_TAGS.map((skill) => {
+                    const isSelected = selectedSkills.includes(skill);
+                    return (
+                      <button
+                        key={skill}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) setSelectedSkills(selectedSkills.filter((s) => s !== skill));
+                          else setSelectedSkills([...selectedSkills, skill]);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                          isSelected
+                            ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
+                            : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                        }`}
+                      >
+                        {skill}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">حداقل بودجه (یورو/دلار - اختیاری)</label>
+                  <input
+                    type="number"
+                    value={budgetMin}
+                    onChange={(e) => setBudgetMin(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="مثال: 500"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">حداکثر بودجه (اختیاری)</label>
+                  <input
+                    type="number"
+                    value={budgetMax}
+                    onChange={(e) => setBudgetMax(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="مثال: 5000"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={campaignLoading}
+                className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-purple-600/20"
+              >
+                {campaignLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                شروع جستجوی فوری در منابع و ثبت نتایج
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* WHATSAPP CONNECTION MODAL */}
+      {showWaModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-6 relative shadow-2xl">
+            <button
+              onClick={() => setShowWaModal(false)}
+              className="absolute top-5 left-5 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center mx-auto mb-3">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-white">اتصال مستقیم به واتساپ (WhatsApp Web)</h3>
+              <p className="text-xs text-slate-400">
+                ارسال خودکار فایل‌های روزانه CSV و هشدارهای لحظه‌ای پروژه‌ها به واتساپ شما
+              </p>
+            </div>
+
+            {waState.isConnected ? (
+              <div className="p-6 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div>
+                  <h4 className="text-white font-bold text-sm">واتساپ شما متصل است</h4>
+                  <p className="text-xs text-emerald-400 font-mono mt-1">
+                    شماره متصل: +{waState.userPhone}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
+                    سیستم ۲۴ ساعته پایش هر پروژه جدید را فوراً به این واتساپ ارسال کرده و رأس ساعت ۱۸:۰۰ فایل اکسل را می‌فرستد.
+                  </p>
+                </div>
+                <button
+                  onClick={async () => {
+                    setWaLoading(true);
+                    await fetch("/api/whatsapp/status", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "disconnect" }),
+                    });
+                    await fetchWhatsAppStatus();
+                    setWaLoading(false);
+                  }}
+                  disabled={waLoading}
+                  className="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 text-xs font-semibold rounded-xl border border-red-500/30 transition w-full"
+                >
+                  {waLoading ? "در حال قطع اتصال..." : "قطع اتصال و خروج از حساب"}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {waState.qrDataUrl ? (
+                  <div className="p-4 bg-white rounded-2xl max-w-[240px] mx-auto shadow-inner">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={waState.qrDataUrl}
+                      alt="WhatsApp QR Code"
+                      className="w-full h-auto aspect-square"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-60 flex flex-col items-center justify-center text-slate-400 bg-slate-950/40 rounded-2xl border border-slate-800">
+                    <Loader2 className="w-8 h-8 animate-spin text-purple-400 mb-2" />
+                    <span className="text-xs">در حال بارگذاری بارکد اتصال...</span>
+                  </div>
+                )}
+
+                <div className="bg-slate-950/50 p-4 rounded-2xl border border-slate-800 space-y-2 text-xs text-slate-300">
+                  <span className="font-bold text-white block">مراحل اسکن:</span>
+                  <div className="flex items-start gap-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-800 text-purple-400 flex items-center justify-center shrink-0 font-bold text-[10px]">۱</span>
+                    <span>واتساپ را در گوشی موبایل خود باز کنید.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-800 text-purple-400 flex items-center justify-center shrink-0 font-bold text-[10px]">۲</span>
+                    <span>وارد <b className="text-white">تنظیمات (Settings)</b> &gt; <b className="text-white">دستگاه‌های متصل (Linked Devices)</b> شوید.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="w-5 h-5 rounded-full bg-slate-800 text-purple-400 flex items-center justify-center shrink-0 font-bold text-[10px]">۳</span>
+                    <span>روی <b className="text-white">Link a Device (اتصال یک دستگاه)</b> زده و بارکد بالا را اسکن کنید.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    onClick={async () => {
+                      setWaLoading(true);
+                      await fetch("/api/whatsapp/status", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "reconnect" }),
+                      });
+                      await fetchWhatsAppStatus();
+                      setWaLoading(false);
+                    }}
+                    disabled={waLoading}
+                    className="flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${waLoading ? "animate-spin" : ""}`} />
+                    تولید مجدد بارکد (Refresh QR)
+                  </button>
+                  <span className="text-[11px] text-slate-500">خودکار هر ۲.۵ ثانیه بررسی می‌شود</span>
+                </div>
               </div>
             )}
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">نام کمپین</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="مثال: جستجوی پروژه‌های وب و فرانت‌اند"
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-purple-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-2">انتخاب پشته‌های فناوری</label>
-              <div className="flex flex-wrap gap-2">
-                {SKILL_TAGS.map((skill) => {
-                  const isSelected = selectedSkills.includes(skill);
-                  return (
-                    <button
-                      key={skill}
-                      type="button"
-                      onClick={() => {
-                        if (isSelected) setSelectedSkills(selectedSkills.filter((s) => s !== skill));
-                        else setSelectedSkills([...selectedSkills, skill]);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
-                        isSelected
-                          ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
-                          : "bg-slate-800 text-slate-400 hover:bg-slate-700"
-                      }`}
-                    >
-                      {skill}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={campaignLoading}
-              className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl transition flex items-center justify-center gap-2"
-            >
-              {campaignLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              شروع جستجوی فوری در منابع
-            </button>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

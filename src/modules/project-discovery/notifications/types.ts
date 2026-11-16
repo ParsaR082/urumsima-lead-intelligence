@@ -12,6 +12,11 @@ export interface NotificationMessage {
   summaryFa: string;
   servicesRequired: string[];
   originalUrl: string;
+  hasDirectContact?: boolean;
+  primaryContactMethod?: string;
+  primaryContactValue?: string;
+  primaryContactUrl?: string;
+  primaryContactVerificationStatus?: string;
 }
 
 export interface NotificationSendResult {
@@ -21,7 +26,7 @@ export interface NotificationSendResult {
 }
 
 export interface NotificationChannelAdapter {
-  channel: "TELEGRAM" | "EMAIL";
+  channel: "TELEGRAM" | "EMAIL" | "WHATSAPP";
   isEnabled(): boolean;
   sendOpportunityAlert(message: NotificationMessage): Promise<NotificationSendResult>;
   sendDailyReportAlert(report: {

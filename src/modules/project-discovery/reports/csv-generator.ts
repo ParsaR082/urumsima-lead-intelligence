@@ -29,7 +29,11 @@ export const PERSIAN_REPORT_HEADERS = [
   "واحد پول",
   "مهلت پروژه",
   "فوریت",
-  "اطلاعات تماس عمومی",
+  "Direct Contact (ارتباط مستقیم)",
+  "Contact Method (روش ارتباط)",
+  "Contact Value (اطلاعات تماس)",
+  "Contact Source URL (URL منبع تماس)",
+  "Contact Verification Status (وضعیت اعتبارسنجی)",
   "وضعیت آگهی",
   "امتیاز تناسب",
   "امتیاز اطمینان",
@@ -63,6 +67,11 @@ export interface OpportunityReportRowData {
   budgetCurrency?: string | null;
   deadline?: Date | null;
   urgency?: string | null;
+  hasDirectContact?: boolean | null;
+  contactMethod?: string | null;
+  contactValue?: string | null;
+  contactSourceUrl?: string | null;
+  contactVerificationStatus?: string | null;
   publicContact?: string | null;
   listingStatus?: string | null;
   scoreOverall?: number | null;
@@ -132,7 +141,11 @@ export class OpportunityReportCsvGenerator {
         this.escapeCell(row.budgetCurrency || "EUR"),
         this.escapeCell(row.deadline ? row.deadline.toISOString().split("T")[0] : "نامشخص"),
         this.escapeCell(row.urgency || "عادی"),
-        this.escapeCell(row.publicContact || "نامشخص"),
+        this.escapeCell(row.hasDirectContact ? "بله (Yes)" : "خیر (No)"),
+        this.escapeCell(row.contactMethod || "ندارد (None)"),
+        this.escapeCell(row.contactValue || "ندارد (None)"),
+        this.escapeCell(row.contactSourceUrl || "ندارد (None)"),
+        this.escapeCell(row.contactVerificationStatus || (row.hasDirectContact ? "EXTRACTED_PUBLIC" : "UNVERIFIED")),
         this.escapeCell(row.listingStatus || "باز"),
         this.escapeCell(row.scoreOverall !== null && row.scoreOverall !== undefined ? `${row.scoreOverall}/100` : "نامشخص"),
         this.escapeCell(row.scoreConfidence !== null && row.scoreConfidence !== undefined ? `${Math.round(row.scoreConfidence * 100)}%` : "نامشخص"),

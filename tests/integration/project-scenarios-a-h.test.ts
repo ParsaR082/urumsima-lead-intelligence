@@ -33,7 +33,30 @@ describe("Global Opportunity Monitoring Engine - Scenarios A through H", () => {
   });
 
   afterAll(async () => {
-    // Cleanup test fixtures
+    projectSourceRegistry.unregister("mock-source-alpha");
+    projectSourceRegistry.unregister("mock-source-beta");
+
+    // Cleanup test fixtures and any mock records created during test scenarios
+    await prisma.opportunity.deleteMany({
+      where: {
+        OR: [
+          { projectListing: { sourcePlatform: { startsWith: "mock" } } },
+          { title: { contains: "High-Volume Software Request" } },
+          { title: { contains: "Mock" } },
+        ],
+      },
+    }).catch(() => {});
+    await prisma.discoveredListing.deleteMany({
+      where: {
+        OR: [
+          { sourceKey: { startsWith: "mock" } },
+          { externalId: { startsWith: "bulk-" } },
+        ],
+      },
+    }).catch(() => {});
+    await prisma.sourceMonitoringConfig.deleteMany({
+      where: { sourceKey: { startsWith: "mock" } },
+    }).catch(() => {});
     await prisma.opportunityNotification.deleteMany({
       where: { idempotencyKey: { contains: "mock" } },
     }).catch(() => {});

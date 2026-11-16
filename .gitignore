@@ -33,6 +33,10 @@ storage/screenshots/*
 storage/reports/*
 storage/opportunity-reports/*
 storage/live-verification/*
+storage/whatsapp-session/*
+storage/custom-exports/*
+storage/live-test-runs/*
+scratch/*
 !storage/exports/.gitkeep
 !storage/screenshots/.gitkeep
 !storage/reports/.gitkeep

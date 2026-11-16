@@ -90,10 +90,10 @@ export function calculateOpportunityScore(input: ScoringInput): ScoringOutput {
   let serviceFit = 60;
   if (!input.hasWebsite) {
     serviceFit = 85; // New website builds are core capability
-    reasons.push("تناسب بالا با خدمات طراحی و راه‌اندازی سایت اولیه اوروم‌سیما");
+    reasons.push("تناسب بالا با خدمات طراحی و راه‌اندازی سایت اولیه اروم‌سیما");
   } else if (websiteQuality < 50) {
     serviceFit = 90; // Major redesign / modernization
-    reasons.push("تناسب عالی با پکیج بازطراحی و ارتقای عملکرد اوروم‌سیما");
+    reasons.push("تناسب عالی با پکیج بازطراحی و ارتقای عملکرد اروم‌سیما");
   } else {
     serviceFit = 65; // Ongoing SEO or catalogue enhancements
   }

@@ -10,45 +10,68 @@ import {
 } from "../domain/types";
 import logger from "@/lib/logger";
 
-const COMPLIANT_UA = "web:UrumSima-Opportunity-Intelligence:v2.0 (by /u/urumsima_bot)";
+const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 
 export class RedditOpportunityAdapter extends BaseProjectAdapter {
   sourceKey = "reddit-opportunities";
-  sourceName = "Reddit Developer Request Boards (r/forhire, r/freelance_forhire)";
+  sourceName = "جوامع و انجمن‌های ردیت (Reddit Web, Dev & Freelance Subs)";
   category: SourceCategory = "SOCIAL";
   capabilities: SourceCapabilities = {
-    hasPagination: true,
+    hasPagination: false,
     hasTimestamps: true,
     supportsIncremental: true,
-    accessMethod: "API",
+    accessMethod: "RSS",
     countryCoverage: ["GLOBAL", "US", "EU", "GB", "CA"],
     supportedLanguages: ["en"],
     rateLimitRpm: 30,
-    recommendedPollIntervalSeconds: 300,
+    recommendedPollIntervalSeconds: 180,
     requiresAuth: false,
-    termsNotes: "Uses Reddit public JSON feeds with compliant User-Agent headers.",
+    termsNotes: "Uses public Reddit multi-subreddit RSS streams with standard browser headers to avoid 403 blocks.",
   };
 
-  private subreddits = ["forhire", "freelance_forhire"];
+  private subredditsGroup1 = [
+    "forhire",
+    "WebDeveloperJobs",
+    "ForHireFreelance",
+    "hiredev",
+    "websiteservices",
+    "webdev",
+  ];
+
+  private subredditsGroup2 = [
+    "Wordpress",
+    "shopify",
+    "woocommerce",
+    "Frontend",
+    "backend",
+    "UXDesign",
+    "SaaS",
+    "indiehackers",
+  ];
+
+  private currentGroupIndex = 0;
 
   async checkHealth(): Promise<SourceHealthResult> {
     const start = Date.now();
     try {
-      const res = await fetch("https://www.reddit.com/r/forhire/new.json?limit=1", {
-        headers: { "User-Agent": COMPLIANT_UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+      const res = await fetch("https://www.reddit.com/r/forhire+WebDeveloperJobs/new/.rss", {
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "application/rss+xml, text/xml, */*",
+        },
+        signal: AbortSignal.timeout(6000),
       });
 
       if (!res.ok) {
         return {
           status: "DEGRADED",
-          message: `Reddit JSON returned HTTP ${res.status}`,
+          message: `Reddit RSS returned HTTP ${res.status}`,
           latencyMs: Date.now() - start,
         };
       }
       return {
         status: "HEALTHY",
-        message: "Reddit public API operational",
+        message: "Reddit multi-sub RSS operational",
         latencyMs: Date.now() - start,
       };
     } catch (err: any) {
@@ -62,86 +85,122 @@ export class RedditOpportunityAdapter extends BaseProjectAdapter {
 
   async fetchLatest(options: FetchOptions): Promise<SourceFetchResult> {
     const allListings: RawDiscoveredListing[] = [];
-    let nextAfter: string | undefined;
+    const limit = options.limit || 25;
 
-    for (const sub of this.subreddits) {
-      try {
-        const afterParam = options.cursor ? `&after=${encodeURIComponent(options.cursor)}` : "";
-        const url = `https://www.reddit.com/r/${sub}/new.json?limit=25${afterParam}`;
+    const group = this.currentGroupIndex === 0 ? this.subredditsGroup1 : this.subredditsGroup2;
+    this.currentGroupIndex = (this.currentGroupIndex + 1) % 2;
 
-        const res = await fetch(url, {
-          headers: { "User-Agent": COMPLIANT_UA, Accept: "application/json" },
-          signal: AbortSignal.timeout(8000),
+    const multiSub = group.join("+");
+    const url = `https://www.reddit.com/r/${multiSub}/new/.rss`;
+
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "application/rss+xml, text/xml, */*",
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!res.ok) {
+        return {
+          fetchedCount: 0,
+          listings: [],
+          hasMore: false,
+        };
+      }
+
+      const xml = await res.text();
+      const entryRegex = /<entry>([\s\S]*?)<\/entry>/gi;
+      let match: RegExpExecArray | null;
+
+      while ((match = entryRegex.exec(xml)) !== null) {
+        const block = match[1];
+        const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(block);
+        const linkMatch = /<link href="([^"]+)"/i.exec(block);
+        const authorMatch = /<author><name>([^<]+)<\/name>/i.exec(block);
+        const contentMatch = /<content[^>]*>([\s\S]*?)<\/content>/i.exec(block);
+        const updatedMatch = /<updated>([^<]+)<\/updated>/i.exec(block);
+
+        if (!titleMatch || !linkMatch) continue;
+
+        let title = titleMatch[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+        const link = linkMatch[1];
+        const author = authorMatch ? authorMatch[1].trim() : "/u/reddit_user";
+        const publishedAt = updatedMatch ? new Date(updatedMatch[1]) : new Date();
+
+        let rawContent = contentMatch ? contentMatch[1] : "";
+        // Decode HTML entities
+        rawContent = rawContent
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&amp;/g, "&")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/<[^>]+>/g, " ")
+          .trim();
+
+        const lowerTitle = title.toLowerCase();
+
+        // Skip worker self-promotion ("[For Hire]", "[for hire]")
+        if (lowerTitle.includes("[for hire]") || lowerTitle.includes("[forhire]")) {
+          continue;
+        }
+
+        // Determine external ID from link permalink
+        const permalinkParts = link.split("/");
+        const externalId = permalinkParts[permalinkParts.length - 2] || Buffer.from(link).toString("base64").slice(0, 20);
+
+        allListings.push({
+          sourceKey: this.sourceKey,
+          externalId,
+          originalUrl: link,
+          canonicalUrl: link,
+          originalTitle: this.sanitizeText(title),
+          originalDescription: this.sanitizeText(rawContent || title),
+          originalLanguage: "en",
+          countryCode: "GLOBAL",
+          clientRaw: {
+            author,
+            permalink: link,
+          },
+          publishedAt,
+          rawMetadata: {
+            subreddits: multiSub,
+            author,
+          },
         });
 
-        if (res.ok) {
-          const json = await res.json();
-          const children: any[] = json.data?.children || [];
-          nextAfter = json.data?.after || undefined;
-
-          for (const item of children) {
-            const d = item.data;
-            if (!d) continue;
-
-            const title = d.title || "";
-            // Filter only [Hiring] posts, ignore [For Hire]
-            const isHiring =
-              title.toLowerCase().includes("[hiring]") ||
-              (d.link_flair_text && d.link_flair_text.toLowerCase().includes("hiring"));
-
-            if (isHiring) {
-              const fullUrl = `https://reddit.com${d.permalink}`;
-              const publishedAt = d.created_utc ? new Date(d.created_utc * 1000) : new Date();
-
-              allListings.push({
-                sourceKey: this.sourceKey,
-                externalId: d.id,
-                originalUrl: fullUrl,
-                canonicalUrl: fullUrl,
-                originalTitle: this.sanitizeText(title),
-                originalDescription: this.sanitizeText(d.selftext),
-                originalLanguage: "en",
-                countryCode: "GLOBAL",
-                clientRaw: {
-                  author: d.author,
-                },
-                publishedAt,
-                rawMetadata: {
-                  subreddit: sub,
-                  score: d.score,
-                  numComments: d.num_comments,
-                  flair: d.link_flair_text,
-                },
-              });
-            }
-          }
-        }
-      } catch (err: any) {
-        logger.warn(`[RedditAdapter] Failed fetching r/${sub}: ${err.message}`);
+        if (allListings.length >= limit) break;
       }
+    } catch (err: any) {
+      logger.warn(`[RedditAdapter] Multi-sub fetch failed for ${multiSub}: ${err.message}`);
     }
 
     return {
-      listings: allListings,
-      nextCursor: nextAfter,
-      hasMore: !!nextAfter,
       fetchedCount: allListings.length,
+      listings: allListings,
+      hasMore: false,
     };
   }
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {
-    // Check if budget is in title e.g. [$50/hr] or [$500]
-    let budgetMin: number | undefined;
-    let budgetMax: number | undefined;
-    let budgetType: "FIXED" | "HOURLY" | "RANGE" | "NOT_DISCLOSED" = "NOT_DISCLOSED";
+    const title = this.sanitizeText(raw.originalTitle);
+    const description = this.sanitizeText(raw.originalDescription);
+    const textCombined = `${title} ${description}`.toLowerCase();
 
-    const budgetMatch = raw.originalTitle.match(/\$(\d+)(?:\s*-\s*\$?(\d+))?(?:\/hr)?/i);
-    if (budgetMatch) {
-      const min = parseFloat(budgetMatch[1]);
-      const max = budgetMatch[2] ? parseFloat(budgetMatch[2]) : undefined;
-      budgetMin = min;
-      budgetMax = max || min;
-      budgetType = raw.originalTitle.toLowerCase().includes("/hr") ? "HOURLY" : (max ? "RANGE" : "FIXED");
+    const techList: string[] = [];
+    if (/wordpress/.test(textCombined)) techList.push("WordPress");
+    if (/react|next\.?js/.test(textCombined)) techList.push("React/Next.js");
+    if (/shopify/.test(textCombined)) techList.push("Shopify");
+    if (/woocommerce/.test(textCombined)) techList.push("WooCommerce");
+    if (/php|laravel/.test(textCombined)) techList.push("PHP");
+    if (/node|express/.test(textCombined)) techList.push("Node.js");
+    if (/ui|ux|figma/.test(textCombined)) techList.push("UI/UX");
+    if (/seo/.test(textCombined)) techList.push("SEO");
+
+    if (techList.length === 0) {
+      techList.push("Web Development");
     }
 
     return {
@@ -149,23 +208,19 @@ export class RedditOpportunityAdapter extends BaseProjectAdapter {
       externalId: raw.externalId,
       originalUrl: raw.originalUrl,
       canonicalUrl: raw.canonicalUrl || raw.originalUrl,
-      originalTitle: raw.originalTitle,
-      originalDescription: raw.originalDescription,
+      originalTitle: title,
+      originalDescription: description,
       originalLanguage: "en",
       countryCode: "GLOBAL",
-      countryName: "Worldwide",
-      budgetType,
-      budgetAmount: budgetMax || budgetMin,
-      budgetMin,
-      budgetMax,
+      budgetType: "NOT_DISCLOSED",
       budgetCurrency: "USD",
-      clientDisplayName: raw.clientRaw?.author ? `u/${raw.clientRaw.author}` : undefined,
+      clientDisplayName: raw.clientRaw?.author || "Reddit User",
       clientVerified: false,
-      publishedAt: raw.publishedAt,
-      requiredSkills: [],
+      publishedAt: raw.publishedAt || new Date(),
+      requiredSkills: techList,
       isEmploymentSignal: false,
       rawMetadata: raw.rawMetadata || {},
     };
   }
 }
-
+export default RedditOpportunityAdapter;

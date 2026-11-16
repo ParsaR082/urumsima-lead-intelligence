@@ -27,7 +27,7 @@ describe("Global Opportunity Monitoring Engine - Source Adapters", () => {
     expect(projectSourceRegistry.has("freelancer-projects")).toBe(true);
     expect(projectSourceRegistry.has("workingnomads-projects")).toBe(true);
     expect(projectSourceRegistry.has("weworkremotely-projects")).toBe(true);
-    expect(projectSourceRegistry.has("mock-project-source")).toBe(true);
+    expect(projectSourceRegistry.has("social-web-radar")).toBe(true);
   });
 
   it("verifies adapter capabilities and configuration validation", async () => {

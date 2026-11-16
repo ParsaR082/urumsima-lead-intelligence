@@ -333,6 +333,12 @@ model Opportunity {
   scoreConfidence    Float?
   scoreVersion       String?
   scoreExplanation   String?
+  hasDirectContact   Boolean             @default(false)
+  directContactScore Int?                @default(0)
+  primaryContactMethod String?           // EMAIL, PHONE, WHATSAPP, WEBSITE_FORM, SOCIAL_PROFILE, TELEGRAM
+  primaryContactValue String?
+  primaryContactUrl   String?
+  primaryContactVerificationStatus String? @default("UNVERIFIED")
   isDoNotContact     Boolean             @default(false)
   doNotContactReason String?
   tags               Json                @default("[]")
@@ -435,6 +441,8 @@ model ProjectListingDetails {
   proposalsCount               Int?
   clientRating                 Float?
   isEmploymentSignal           Boolean              @default(false)
+  hasDirectContact             Boolean              @default(false)
+  directContactScore           Int?                 @default(0)
   skillsFitScore               Int?
   budgetFitScore               Int?
   clientCredibilityScore       Int?

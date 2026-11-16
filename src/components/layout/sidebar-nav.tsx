@@ -39,7 +39,7 @@ export default function SidebarNav({ user }: { user: SessionUser }) {
             U
           </div>
           <div>
-            <span className="text-white font-bold text-base block leading-tight">اوروم‌سیما</span>
+            <span className="text-white font-bold text-base block leading-tight">اروم‌سیما</span>
             <span className="text-slate-400 text-xs block">Opportunity Intelligence</span>
           </div>
         </div>

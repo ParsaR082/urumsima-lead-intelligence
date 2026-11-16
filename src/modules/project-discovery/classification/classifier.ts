@@ -18,26 +18,77 @@ export class ProjectIntelligenceClassifier {
     raw: RawDiscoveredListing,
     normalized: NormalizedProjectListing
   ): Promise<ProjectClassificationResult> {
+    // 1. Run deterministic heuristic engine first to enforce negative domain filters and employment elimination
+    const heuristicResult = this.classifyWithHeuristics(raw, normalized);
+
+    // If deterministic engine rejected as irrelevant, self-promotion, employment, or non-digital errand,
+    // strictly enforce suppression (prevent LLM false positives on video editing, translation, errands, etc.)
+    if (
+      heuristicResult.intent === "IRRELEVANT" ||
+      heuristicResult.intent === "SELF_PROMOTION" ||
+      heuristicResult.intent === "INSUFFICIENT_INFORMATION" ||
+      heuristicResult.intent === "PERMANENT_EMPLOYMENT_VACANCY" ||
+      heuristicResult.isPermanentEmployment ||
+      !heuristicResult.isQualifiedProject
+    ) {
+      return heuristicResult;
+    }
+
+    // 2. For confirmed digital core candidates, enrich Persian titles/summaries with AI (Gemini -> Groq -> Cohere -> OpenRouter)
+    let aiResult: ProjectClassificationResult | null = null;
+
+    // A. Primary: Gemini AI
     if (isGeminiConfigured()) {
       try {
-        const aiResult = await this.classifyWithGemini(raw, normalized);
-        if (aiResult) return aiResult;
+        aiResult = await this.classifyWithGemini(raw, normalized);
       } catch (err: any) {
-        logger.warn(`[Classifier] Gemini classification failed, using heuristic fallback: ${err.message}`);
+        logger.warn(`[Classifier] Gemini classification failed, trying AI fallbacks: ${err.message}`);
       }
     }
 
-    return this.classifyWithHeuristics(raw, normalized);
+    // B. Secondary Fallback: Groq (Ultra-fast qwen/qwen3.8-27b)
+    if (!aiResult && process.env.GROQ_API_KEY) {
+      try {
+        aiResult = await this.classifyWithGroq(raw, normalized);
+        if (aiResult) logger.info(`[Classifier] Successfully enriched with Groq AI`);
+      } catch (err: any) {
+        logger.warn(`[Classifier] Groq classification failed: ${err.message}. Trying Cohere...`);
+      }
+    }
+
+    // C. Tertiary Fallback: Cohere (command-r-plus-08-2024)
+    if (!aiResult && process.env.COHERE_API_KEY) {
+      try {
+        aiResult = await this.classifyWithCohere(raw, normalized);
+        if (aiResult) logger.info(`[Classifier] Successfully enriched with Cohere AI`);
+      } catch (err: any) {
+        logger.warn(`[Classifier] Cohere classification failed: ${err.message}. Trying OpenRouter...`);
+      }
+    }
+
+    // D. Quaternary Fallback: OpenRouter
+    if (!aiResult && process.env.OPENROUTER_API_KEY) {
+      try {
+        aiResult = await this.classifyWithOpenRouter(raw, normalized);
+        if (aiResult) logger.info(`[Classifier] Successfully enriched with OpenRouter AI`);
+      } catch (err: any) {
+        logger.warn(`[Classifier] OpenRouter classification failed: ${err.message}`);
+      }
+    }
+
+    if (aiResult) {
+      // Safety guard: ensure AI cannot override employment or non-qualified project status
+      if (aiResult.isPermanentEmployment || aiResult.intent === "PERMANENT_EMPLOYMENT_VACANCY") {
+        aiResult.isQualifiedProject = false;
+      }
+      return aiResult;
+    }
+
+    return heuristicResult;
   }
 
-  private async classifyWithGemini(
-    raw: RawDiscoveredListing,
-    normalized: NormalizedProjectListing
-  ): Promise<ProjectClassificationResult | null> {
-    const ai = new GoogleGenAI();
-    const model = getGeminiModel();
-
-    const prompt = `You are an expert software agency technical evaluator.
+  private buildPrompt(raw: RawDiscoveredListing, normalized: NormalizedProjectListing): string {
+    return `You are an expert software agency technical evaluator.
 Analyze this discovered project/job listing from ${raw.sourceKey}.
 Your goal is to determine if this is an outsourced project/freelance demand for a digital agency (websites, apps, custom software, UI/UX, e-commerce, automation), or permanent in-house employment, or general discussion.
 
@@ -64,6 +115,150 @@ Respond with STRICT JSON adhering to this schema:
   "intentScore": number between 0 and 100,
   "reasoning": "Reason for classification"
 }`;
+  }
+
+  private normalizeAndValidateAiOutput(parsed: any): ProjectClassificationResult | null {
+    if (!parsed || typeof parsed !== "object") return null;
+
+    // Normalize urgency enum variations
+    if (parsed.urgency === "MEDIUM" || !["LOW", "NORMAL", "HIGH", "URGENT"].includes(parsed.urgency)) {
+      parsed.urgency = "NORMAL";
+    }
+
+    // Ensure numeric scores
+    if (typeof parsed.confidenceScore !== "number") {
+      parsed.confidenceScore = parseFloat(parsed.confidenceScore) || 0.8;
+    }
+    if (typeof parsed.intentScore !== "number") {
+      parsed.intentScore = parseInt(parsed.intentScore, 10) || 75;
+    }
+
+    // Ensure array structures
+    if (!Array.isArray(parsed.serviceCategories)) {
+      parsed.serviceCategories = parsed.serviceCategories ? [String(parsed.serviceCategories)] : ["CUSTOM_SOFTWARE"];
+    }
+    if (!Array.isArray(parsed.technologies)) {
+      parsed.technologies = parsed.technologies ? [String(parsed.technologies)] : [];
+    }
+
+    const validated = ProjectClassificationResultSchema.safeParse(parsed);
+    if (!validated.success) {
+      logger.warn("[Classifier] AI output did not validate schema", { errors: validated.error.errors });
+      return null;
+    }
+
+    return validated.data as ProjectClassificationResult;
+  }
+
+  private async classifyWithGroq(
+    raw: RawDiscoveredListing,
+    normalized: NormalizedProjectListing
+  ): Promise<ProjectClassificationResult | null> {
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) return null;
+
+    const prompt = this.buildPrompt(raw, normalized);
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "qwen/qwen3.8-27b",
+        messages: [
+          { role: "system", content: "You are an expert software agency technical evaluator. You output STRICT JSON only." },
+          { role: "user", content: prompt },
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content?.trim();
+    if (!content) return null;
+
+    const parsed = JSON.parse(content);
+    return this.normalizeAndValidateAiOutput(parsed);
+  }
+
+  private async classifyWithCohere(
+    raw: RawDiscoveredListing,
+    normalized: NormalizedProjectListing
+  ): Promise<ProjectClassificationResult | null> {
+    const apiKey = process.env.COHERE_API_KEY;
+    if (!apiKey) return null;
+
+    const prompt = this.buildPrompt(raw, normalized);
+    const res = await fetch("https://api.cohere.com/v2/chat", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "command-r-plus-08-2024",
+        response_format: { type: "json_object" },
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) throw new Error(`Cohere HTTP ${res.status}`);
+    const data = await res.json();
+    const content = data.message?.content?.[0]?.text?.trim();
+    if (!content) return null;
+
+    const parsed = JSON.parse(content);
+    return this.normalizeAndValidateAiOutput(parsed);
+  }
+
+  private async classifyWithOpenRouter(
+    raw: RawDiscoveredListing,
+    normalized: NormalizedProjectListing
+  ): Promise<ProjectClassificationResult | null> {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) return null;
+
+    const prompt = this.buildPrompt(raw, normalized);
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "meta-llama/llama-3.1-8b-instruct:free",
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "You output JSON only." },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0.1,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content?.trim();
+    if (!content) return null;
+
+    const parsed = JSON.parse(content);
+    return this.normalizeAndValidateAiOutput(parsed);
+  }
+
+  private async classifyWithGemini(
+    raw: RawDiscoveredListing,
+    normalized: NormalizedProjectListing
+  ): Promise<ProjectClassificationResult | null> {
+    const ai = new GoogleGenAI();
+    const model = getGeminiModel();
+
+    const prompt = this.buildPrompt(raw, normalized);
 
     const response = await ai.models.generateContent({
       model,
@@ -78,13 +273,7 @@ Respond with STRICT JSON adhering to this schema:
     if (!text) return null;
 
     const parsed = JSON.parse(text);
-    const validated = ProjectClassificationResultSchema.safeParse(parsed);
-    if (!validated.success) {
-      logger.warn("[Classifier] Gemini JSON did not validate schema", { errors: validated.error.errors });
-      return null;
-    }
-
-    return validated.data as ProjectClassificationResult;
+    return this.normalizeAndValidateAiOutput(parsed);
   }
 
   /**
@@ -129,41 +318,86 @@ Respond with STRICT JSON adhering to this schema:
     // 3. Positive Digital Core Services Recognition (Multilingual: EN, DE, FR, FA)
     const hasWebDev =
       /\b(website|web design|web development|webseite|webseiten|homepage|landing page|redesign|re-design|wordpress|shopify|woocommerce|frontend|front-end|html\/css|tailwind|webflow|elementor|drupal|web-entwicklung|webentwicklung|webdesign|site web|création de site)\b/i.test(text) ||
-      /[\u0600-\u06FF]/.test(text) && /(وبسایت|وب‌سایت|سایت|طراحی وب|فروشگاه اینترنتی|وردپرس|ووکامرس|فرانت‌اند)/.test(text);
+      /[\u0600-\u06FF]/.test(text) && /(وبسایت|وب‌سایت|سایت|طراحی سایت|ساخت سایت|طراحی وب|فروشگاه اینترنتی|وردپرس|ووکامرس|فرانت|فرانت‌اند|ری‌اکت|نکست|پورتال|پشتیبانی سایت)/.test(text);
 
     const hasMobileApp =
       /\b(mobile app|ios app|android app|react native|flutter|swift|kotlin|mobile application|mobile development|app development|app developer|application mobile|appli mobile)\b/i.test(text) ||
-      /[\u0600-\u06FF]/.test(text) && /(اپلیکیشن|برنامه موبایل|توسعه اپلیکیشن|فلاتر|ری‌اکت نیتیو)/.test(text);
+      /[\u0600-\u06FF]/.test(text) && /(اپلیکیشن|برنامه موبایل|توسعه اپلیکیشن|فلاتر|ری‌اکت نیتیو|اندروید)/.test(text);
 
     const hasSoftwareSaas =
       /\b(software|custom software|saas|web app|web application|platform|dashboard|crm|erp|portal|portale|portals|serviceportal|serviceportals|backend|api|database|microservice|python|node\.js|typescript|laravel|php|golang|django|fastapi|softwareentwicklung|it-dienstleistung|it-dienstleistungen|logiciel|plateforme)\b/i.test(text) ||
-      /[\u0600-\u06FF]/.test(text) && /(سامانه|نرم‌افزار|پرتال|بک‌اند|دیتابیس|برنامه‌نویس|برنامه‌نویسی|توسعه‌دهنده)/.test(text);
+      /[\u0600-\u06FF]/.test(text) && /(سامانه|نرم‌افزار|پرتال|بک‌اند|دیتابیس|پایگاه داده|برنامه‌نویس|برنامه‌نویسی|توسعه‌دهنده|لاراول|پایتون|جنگو|اسکریپت)/.test(text);
 
     const hasUiUx =
       /\b(ui\/ux|user interface|user experience|figma|wireframe|prototype design|product designer|screendesign|ui-design|ux-design)\b/i.test(text) ||
-      /[\u0600-\u06FF]/.test(text) && /(رابط کاربری|تجربه کاربری|طراحی رابط)/.test(text);
+      /[\u0600-\u06FF]/.test(text) && /(رابط کاربری|تجربه کاربری|طراحی رابط|فیگما)/.test(text);
 
     const hasSeo =
       /\b(seo|search engine optimization|suchmaschinenoptimierung|backlinks|technical seo|core web vitals|site speed optimization)\b/i.test(text) ||
-      /[\u0600-\u06FF]/.test(text) && /(سئو|بهینه‌سازی سایت|بهینه‌سازی موتور جستجو)/.test(text);
+      /[\u0600-\u06FF]/.test(text) && /(سئو|بهینه‌سازی سایت|بهینه‌سازی موتور جستجو|رتبه گوگل|لینک‌سازی)/.test(text);
 
     const isDigitalCore = hasWebDev || hasMobileApp || hasSoftwareSaas || hasUiUx || hasSeo;
 
     // 4. Negative Non-Digital Errand / Service Patterns (Suppression of Freelancer/Classified False Positives)
     const isTranslation = /\b(translation|translate|translator|übersetzung|übersetzen|traduction|subtitles|proofread|proofreading|proof reader)\b/i.test(title) || (/\b(translate this|english to german|german to english|translate from|translation of)\b/i.test(text) && !isDigitalCore);
     const isTranscriptionVoice = /\b(voiceover|voice over|audio transcription|transcribe audio|podcast edit|video voiceover|voice actor|audio record)\b/i.test(title);
+    const isVideoEditing =
+      /\b(video editor|youtube editor|video editing|video creation|reels editor|tiktok editor|video cut|animator|after effects|video production|premiere pro|davinci|motion graphics editor|video edit)\b/i.test(title) ||
+      (/\b(edit my video|youtube video|cinematic video|social media video editor|video editing needed)\b/i.test(text) && !isDigitalCore);
+    const isDocFormatting =
+      /\b(pdf to word|word to pdf|format text|docs formatter|text formatting|format word document|convert pdf|retype document|document formatting|google docs text formatter)\b/i.test(title);
+    const isArchitectureCad =
+      /\b(architectural|elevation drafting|floor plan|autocad|revit|bim modeling|3d rendering interior|civil engineer|structural engineering|drafting)\b/i.test(title);
+    const isEngineeringCircuit =
+      /\b(multisim|circuit simulation|matlab|pcb design|electrical engineer|mechanical engineer|cad design)\b/i.test(title);
+    const isWritingOrContent =
+      /\b(copywriter|content writer|freelance writer|blog writer|article writer|book marketing|book social media|ghostwriter|ghostwriting|creative writing)\b/i.test(title) && !isDigitalCore;
+    const isOnsiteOrPhysical =
+      /\b(onsite|on-site|in-person|in person|hybrid role|office based|relocation)\b/i.test(title) ||
+      (/\b(must be located in|onsite required|in-person only|physical presence)\b/i.test(text) && !/\b(100% remote|fully remote|remote friendly|remote ok)\b/i.test(text));
     const isDataEntryTyping = /\b(data entry|copy paste|copy-paste|typing|type written|pdf to excel|virtual assistant|web research assistant|excel data entry)\b/i.test(title) || (/\b(copy paste data|enter data into excel|manual typing)\b/i.test(text) && !isDigitalCore);
     const isPhysicalTask = /\b(document verification visit|visit location|in-person visit|visit amsterdam|physical visit|courier|pickup|pick up|delivery driver|mystery shopper|physical inspection|hardware repair|cleaner|plumber|handyman|car repaint|paint car|mechanic)\b/i.test(text) && !isDigitalCore;
     const isAcademicHomework = /\b(homework|essay writing|math tutor|physics tutor|solve equation|assignment help|thesis writing|academic research)\b/i.test(text) && !isDigitalCore;
-    const isTelemarketingOrSales = /\b(cold calling|telemarketing|commission only|commission-based sales|appointment setter|phone sales|sales partners wanted)\b/i.test(text) && !isDigitalCore;
+    const isCustomerSupportOrAdmin =
+      /\b(customer service|customer support|call center|helpdesk|client support|kundendienst|kundenservice|order processing|inbound calls|outbound calls|billing support|support representative|support agent)\b/i.test(title);
+    const isSpamOrTest =
+      /\b(wiwokdeyok|test project|asdfgh|qwerty|testing testing|sample project do not bid|test do not bid|do not bid)\b/i.test(title);
+    const isCrowdTestingOrQA =
+      /\b(testers wanted|qa testers wanted|app tester|game tester|test my app|testers needed|beta tester)\b/i.test(title) && !/\b(automation engineer|qa engineer|sdet)\b/i.test(title);
+    const isTelemarketingOrSales =
+      /\b(cold calling|telemarketing|telecalling|lead generation|commission only|commission-based sales|appointment setter|phone sales|sales partners wanted|saas sales|sales representative|account executive|sales closer|closer needed|sales agent|sales rep|bdr|sdr)\b/i.test(title) ||
+      (/\b(commission only|commission-based sales|cold calling|telecalling|telemarketing|sales closer|appointment setter)\b/i.test(text) && !/\b(build|develop|code|redesign|frontend|backend|api)\b/i.test(title));
     const isMicroTesting = /\b(closed testing|closed testers|download app and rate|review app on store|testers needed|install and test)\b/i.test(text) && /\b(20 testers|14 days|small review)\b/i.test(text);
 
-    const isNonDigitalIrrelevant = isTranslation || isTranscriptionVoice || isDataEntryTyping || isPhysicalTask || isAcademicHomework || isTelemarketingOrSales || isMicroTesting;
+    const isNonDigitalIrrelevant =
+      isTranslation ||
+      isTranscriptionVoice ||
+      isVideoEditing ||
+      isDocFormatting ||
+      isArchitectureCad ||
+      isEngineeringCircuit ||
+      isWritingOrContent ||
+      isOnsiteOrPhysical ||
+      isCustomerSupportOrAdmin ||
+      isSpamOrTest ||
+      isCrowdTestingOrQA ||
+      isDataEntryTyping ||
+      isPhysicalTask ||
+      isAcademicHomework ||
+      isTelemarketingOrSales ||
+      isMicroTesting;
 
     if (isNonDigitalIrrelevant) {
       let nonDigitalReason = "Non-digital errand or service outside software agency offerings";
       if (isTranslation) nonDigitalReason = "Language translation/proofreading task";
       else if (isTranscriptionVoice) nonDigitalReason = "Voiceover or audio transcription task";
+      else if (isVideoEditing) nonDigitalReason = "Video editing or multimedia production (outside web/mobile core)";
+      else if (isDocFormatting) nonDigitalReason = "Document conversion or text formatting errand";
+      else if (isArchitectureCad) nonDigitalReason = "Architectural CAD or drafting task";
+      else if (isEngineeringCircuit) nonDigitalReason = "Hardware or circuit simulation engineering";
+      else if (isWritingOrContent) nonDigitalReason = "Content writing or non-technical copywriting";
+      else if (isOnsiteOrPhysical) nonDigitalReason = "Requires physical on-site presence (not remote-feasible)";
+      else if (isCustomerSupportOrAdmin) nonDigitalReason = "Customer support, call center, or administrative service";
       else if (isDataEntryTyping) nonDigitalReason = "Manual data entry or virtual assistant typing";
       else if (isPhysicalTask) nonDigitalReason = "Physical on-site errand, courier, or trade inspection";
       else if (isAcademicHomework) nonDigitalReason = "Academic student homework or tutoring";

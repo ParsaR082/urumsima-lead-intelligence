@@ -9,6 +9,8 @@ import { processAndSaveDiscoveredLead } from "../src/modules/lead-management/lea
 import { runWebsiteAudit } from "../src/modules/website-analysis/audit-service";
 import { analyzeLeadWithGemini, analyzeOpportunityWithGemini } from "../src/modules/ai-scoring/gemini-service";
 import { globalOpportunityMonitoringEngine } from "../src/modules/project-discovery/monitoring/monitoring-engine";
+import { globalBusinessMonitoringEngine } from "../src/modules/discovery/monitoring/business-monitoring-engine";
+import { whatsappClient } from "../src/modules/project-discovery/notifications/whatsapp-client";
 import logger from "../src/lib/logger";
 import dotenv from "dotenv";
 
@@ -321,17 +323,30 @@ discoveryWorker.on("ready", () => logger.info("Discovery worker is listening for
 auditWorker.on("ready", () => logger.info("Website audit worker is listening for jobs."));
 aiWorker.on("ready", () => logger.info("AI analysis worker is listening for jobs."));
 
-// Start Global Opportunity Monitoring Engine (Continuous Worldwide Poller)
+// Start Global Opportunity Monitoring Engine (Continuous Worldwide Poller - Motor B)
 globalOpportunityMonitoringEngine.initialize().then(() => {
   globalOpportunityMonitoringEngine.startContinuousMonitoring(60);
+  if (process.env.WHATSAPP_ENABLED === "true") {
+    whatsappClient.init().catch((waErr: any) => {
+      logger.warn(`[Worker] WhatsApp client background init: ${waErr.message}`);
+    });
+  }
 }).catch((err) => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
+});
+
+// Start Global Business Discovery Engine (Continuous Unlimited Lead Radar - Motor A)
+globalBusinessMonitoringEngine.initialize().then(() => {
+  logger.info("[Worker] Global Business Monitoring Engine initialized successfully.");
+}).catch((err) => {
+  logger.error("[Worker] Failed to start Global Business Monitoring Engine", { error: err.message });
 });
 
 // Graceful shutdown
 async function shutdown() {
   logger.info("Stopping all background workers...");
   globalOpportunityMonitoringEngine.stopContinuousMonitoring();
+  await globalBusinessMonitoringEngine.stop();
   await Promise.all([discoveryWorker.close(), auditWorker.close(), aiWorker.close()]);
   await prisma.$disconnect();
   process.exit(0);

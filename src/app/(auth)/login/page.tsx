@@ -45,7 +45,7 @@ export default function LoginPage() {
           <div className="inline-flex p-3 bg-blue-600/20 text-blue-400 rounded-xl mb-3">
             <ShieldCheck className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">ورود به پنل اوروم‌سیما</h1>
+          <h1 className="text-2xl font-bold text-white mb-2">ورود به پنل اروم‌سیما</h1>
           <p className="text-sm text-slate-400">سیستم بومی کشف سرنخ و ارزیابی هوشمند وب‌سایت‌ها</p>
         </div>
 

@@ -10,14 +10,14 @@ describe("Global Opportunity Monitoring Engine - Daily Report & CSV", () => {
   it("calculates exact Asia/Tehran 00:00 to 18:00 reporting window", () => {
     // 2026-11-15 at 12:00:00 UTC = 15:30:00 Asia/Tehran
     const target = new Date("2026-11-15T12:00:00.000Z");
-    const window = calculateTehranReportWindow(target);
+    const window = calculateTehranReportWindow(target, { endHour: 18, endMinute: 0 });
 
     expect(window.reportDateStr).toBe("2026-11-15");
 
     // 00:00:00 Asia/Tehran = previous day 20:30:00 UTC
     expect(window.windowStart.toISOString()).toBe("2026-11-14T20:30:00.000Z");
     // 18:00:00 Asia/Tehran = current day 14:30:00 UTC
-    expect(window.windowEnd.toISOString()).toBe("2026-11-15T14:30:00.000Z");
+    expect(window.windowEnd.toISOString()).toBe("2026-11-15T14:30:59.999Z");
 
     // A time inside the window (e.g. 10:00:00 Asia/Tehran = 06:30:00 UTC)
     const inside = new Date("2026-11-15T06:30:00.000Z");
@@ -32,11 +32,26 @@ describe("Global Opportunity Monitoring Engine - Daily Report & CSV", () => {
     expect(isWithinReportWindow(before00, window)).toBe(false);
   });
 
-  it("generates CSV with exact 32 Persian headers and UTF-8 BOM", () => {
-    expect(PERSIAN_REPORT_HEADERS.length).toBe(32);
+  it("calculates full 24-hour end-of-day window (23:59:59)", () => {
+    const target = new Date("2026-11-15T12:00:00.000Z");
+    const window = calculateTehranReportWindow(target);
+
+    expect(window.reportDateStr).toBe("2026-11-15");
+    expect(window.windowStart.toISOString()).toBe("2026-11-14T20:30:00.000Z");
+    expect(window.windowEnd.toISOString()).toBe("2026-11-15T20:29:59.999Z"); // 23:59:59.999 Tehran
+  });
+
+  it("generates CSV with exact 36 headers including Direct Contact columns and UTF-8 BOM", () => {
+    expect(PERSIAN_REPORT_HEADERS.length).toBe(36);
     expect(PERSIAN_REPORT_HEADERS[0]).toBe("شناسه فرصت");
     expect(PERSIAN_REPORT_HEADERS[1]).toBe("عنوان فارسی");
-    expect(PERSIAN_REPORT_HEADERS[31]).toBe("منابع مرتبط");
+    expect(PERSIAN_REPORT_HEADERS[35]).toBe("منابع مرتبط");
+
+    expect(PERSIAN_REPORT_HEADERS).toContain("Direct Contact (ارتباط مستقیم)");
+    expect(PERSIAN_REPORT_HEADERS).toContain("Contact Method (روش ارتباط)");
+    expect(PERSIAN_REPORT_HEADERS).toContain("Contact Value (اطلاعات تماس)");
+    expect(PERSIAN_REPORT_HEADERS).toContain("Contact Source URL (URL منبع تماس)");
+    expect(PERSIAN_REPORT_HEADERS).toContain("Contact Verification Status (وضعیت اعتبارسنجی)");
 
     const sampleRows: OpportunityReportRowData[] = [
       {
@@ -49,6 +64,11 @@ describe("Global Opportunity Monitoring Engine - Daily Report & CSV", () => {
         city: "مونیخ",
         originalLanguage: "en",
         opportunityType: "پروژه فریلنسری",
+        hasDirectContact: true,
+        contactMethod: "EMAIL",
+        contactValue: "client@brand.de",
+        contactSourceUrl: "https://example.com/jobs/101",
+        contactVerificationStatus: "EXTRACTED_PUBLIC",
         serviceCategories: ["طراحی فروشگاه", "توسعه فرانت‌اند"],
         technologies: ["Next.js", "Shopify"],
         clientCompanyName: "Mode GmbH",

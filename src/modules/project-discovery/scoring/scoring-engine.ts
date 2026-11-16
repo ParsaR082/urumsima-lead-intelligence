@@ -3,10 +3,14 @@ import {
   ProjectClassificationResult,
   ProjectScoreResult,
 } from "../domain/types";
+import { contactExtractor } from "../contact-extraction/contact-extractor";
+import { isCountryExcluded } from "@/lib/constants/geo-blacklist";
 
 export interface ScoreInput {
   normalized: NormalizedProjectListing;
   classification: ProjectClassificationResult;
+  hasDirectContact?: boolean;
+  directContactScore?: number;
 }
 
 export class ProjectScoringEngine {
@@ -59,8 +63,12 @@ export class ProjectScoringEngine {
       };
     }
 
-    // 1. Service Relevance (25%)
+    // 1. Service Relevance (Website & Digital Core as Top Priority)
     let serviceRelevanceScore = 50;
+    const isWebsiteCore =
+      /\b(website|web design|web development|frontend|front-end|backend|database|seo|wordpress|shopify|woocommerce|react|next\.js|node\.js|html|css|tailwind|vue|figma|ui\/ux|api|laravel|django|php|webseite|web-entwicklung)\b/i.test(text) ||
+      /[\u0600-\u06FF]/.test(text) && /(وبسایت|وب‌سایت|سایت|فرانت|بک‌اند|دیتابیس|پایگاه داده|سئو|وردپرس|ووکامرس|فروشگاه اینترنتی|رابط کاربری|طراحی وب|برنامه‌نویسی)/.test(text);
+
     const coreServices = [
       "CORPORATE_WEBSITE",
       "WEBSITE_REDESIGN",
@@ -73,19 +81,19 @@ export class ProjectScoringEngine {
     ];
 
     const hasCoreService = classification.serviceCategories.some((sc) => coreServices.includes(sc));
-    if (hasCoreService) {
-      serviceRelevanceScore = 90;
-      if (classification.technologies.length > 0) serviceRelevanceScore += 10;
+    if (isWebsiteCore || hasCoreService) {
+      serviceRelevanceScore = 95;
+      if (classification.technologies.length > 0) serviceRelevanceScore = 100;
     } else if (
       classification.serviceCategories.includes("CUSTOM_SOFTWARE") ||
       classification.serviceCategories.includes("SAAS_DEVELOPMENT") ||
       classification.serviceCategories.includes("BACKEND_API")
     ) {
-      serviceRelevanceScore = 75;
+      serviceRelevanceScore = 85;
     } else if (classification.serviceCategories.length > 0) {
-      serviceRelevanceScore = 60;
+      serviceRelevanceScore = 70;
     } else {
-      serviceRelevanceScore = 40;
+      serviceRelevanceScore = 50;
     }
     serviceRelevanceScore = Math.min(100, serviceRelevanceScore);
 
@@ -175,14 +183,14 @@ export class ProjectScoringEngine {
       budgetExplanation = "Hourly billing contract model";
     }
 
-    // 5. Geographic Eligibility (5%)
-    let geographicEligibilityScore = 85;
-    if (normalized.countryCode === "GLOBAL" || !normalized.countryCode) {
+    // 5. Geographic Eligibility (5%) - Full worldwide coverage excluding blacklisted countries
+    let geographicEligibilityScore = 95;
+    if (isCountryExcluded(normalized.countryCode)) {
+      geographicEligibilityScore = 0;
+    } else if (normalized.countryCode === "GLOBAL" || !normalized.countryCode) {
       geographicEligibilityScore = 100;
-    } else if (["DEU", "AUT", "CHE", "USA", "GBR", "NLD", "FRA", "ESP"].includes(normalized.countryCode)) {
-      geographicEligibilityScore = 90;
     } else {
-      geographicEligibilityScore = 70;
+      geographicEligibilityScore = 95;
     }
 
     // 6. Remote Delivery Feasibility (5%)
@@ -191,15 +199,44 @@ export class ProjectScoringEngine {
       remoteDeliveryFeasibilityScore = 25;
     }
 
-    // 7. Platform & Competition Constraints (5%)
-    let platformConstraintScore = 75;
-    if (normalized.sourceKey === "freelancer-projects") {
-      platformConstraintScore = 65; // Highly competitive freelance bidding marketplace
-    } else if (classification.intent === "AGENCY_SERVICE_REQUEST") {
-      platformConstraintScore = 95; // Direct agency inbound lead
+    // 7. Direct Contact & Out-of-Platform Accessibility (20%) - Core Commercial Priority
+    let hasDirectContact = input.hasDirectContact;
+    let directContactScore = input.directContactScore;
+
+    if (hasDirectContact === undefined || directContactScore === undefined) {
+      const extracted = contactExtractor.extract(
+        {
+          sourceKey: normalized.sourceKey,
+          externalId: normalized.externalId,
+          originalTitle: normalized.originalTitle,
+          originalDescription: normalized.originalDescription,
+          originalUrl: normalized.originalUrl,
+          publishedAt: normalized.publishedAt,
+        },
+        normalized
+      );
+      hasDirectContact = extracted.hasDirectContact;
+      directContactScore = extracted.directContactScore;
     }
 
-    // 8. Deadline & Freshness (10%)
+    // 8. Platform & Competition Constraints (5%)
+    let platformConstraintScore = 75;
+    const isWalledGarden = [
+      "freelancer-projects",
+      "upwork-feed",
+      "karlancer-telegram",
+      "ponisha-telegram",
+    ].includes(normalized.sourceKey);
+
+    if (hasDirectContact) {
+      platformConstraintScore = 95; // Direct off-platform communication available
+    } else if (isWalledGarden) {
+      platformConstraintScore = 15; // Walled garden requiring platform account & internal messaging
+    } else if (classification.intent === "AGENCY_SERVICE_REQUEST") {
+      platformConstraintScore = 95;
+    }
+
+    // 9. Deadline & Freshness (5%)
     let freshnessScore = 80;
     if (normalized.publishedAt) {
       const hoursAgo = (Date.now() - normalized.publishedAt.getTime()) / (1000 * 3600);
@@ -211,40 +248,52 @@ export class ProjectScoringEngine {
     }
 
     // Overall Weighted Score (0 to 100)
+    // Direct Contact & Website Relevance as Highest Priority Pillars
     const rawScore =
       0.25 * serviceRelevanceScore +
+      0.25 * directContactScore +
+      0.15 * remoteDeliveryFeasibilityScore +
       0.15 * clientPurchaseIntentScore +
-      0.20 * agencySuitabilityScore +
-      0.15 * budgetFitScore +
-      0.05 * geographicEligibilityScore +
-      0.05 * remoteDeliveryFeasibilityScore +
-      0.05 * platformConstraintScore +
-      0.10 * freshnessScore;
+      0.10 * agencySuitabilityScore +
+      0.05 * budgetFitScore +
+      0.05 * platformConstraintScore;
 
-    const overallScore = Math.round(Math.max(0, Math.min(100, rawScore)));
+    let overallScore = Math.round(Math.max(0, Math.min(100, rawScore)));
+
+    // Direct contact gives immediate high-tier commercial priority
+    if (hasDirectContact) {
+      overallScore = Math.max(overallScore, isWebsiteCore ? 88 : 80);
+    } else if (isWalledGarden) {
+      // Deprioritize intermediary platforms without direct contact:
+      // Keep them in QUALIFIED (not deleted), but cap priority at LOW / score <= 58
+      overallScore = Math.min(overallScore, 58);
+    } else if (isWebsiteCore && overallScore < 55) {
+      overallScore = 55;
+    }
 
     // Client Credibility & Feasibility compatibility mappings
     let clientCredibilityScore = 55;
     if (normalized.clientVerified) clientCredibilityScore += 25;
     if (normalized.clientDisplayName) clientCredibilityScore += 15;
     if (normalized.clientLocation) clientCredibilityScore += 5;
+    if (hasDirectContact) clientCredibilityScore += 15;
     clientCredibilityScore = Math.min(100, clientCredibilityScore);
 
     const skillsFitScore = serviceRelevanceScore;
     const feasibilityScore = Math.round((agencySuitabilityScore + remoteDeliveryFeasibilityScore) / 2);
-    const commercialAttractivenessScore = Math.round((clientPurchaseIntentScore + budgetFitScore) / 2);
+    const commercialAttractivenessScore = Math.round((clientPurchaseIntentScore + budgetFitScore + directContactScore) / 3);
 
     let priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT" = "MEDIUM";
     let status: "NEW" | "NEEDS_REVIEW" | "QUALIFIED" | "HIGH_PRIORITY" | "ARCHIVED" = "QUALIFIED";
 
-    if (overallScore >= 80 && agencySuitabilityScore >= 60 && budgetFitScore >= 50) {
+    if (hasDirectContact && overallScore >= 75) {
       priority = classification.urgency === "URGENT" ? "URGENT" : "HIGH";
       status = "HIGH_PRIORITY";
-    } else if (overallScore >= 70 && agencySuitabilityScore >= 50) {
+    } else if (overallScore >= 70) {
       priority = "HIGH";
       status = "HIGH_PRIORITY";
-    } else if (overallScore >= 50) {
-      priority = "MEDIUM";
+    } else if (overallScore >= 45 || isWebsiteCore) {
+      priority = isWalledGarden && !hasDirectContact ? "LOW" : "MEDIUM";
       status = "QUALIFIED";
     } else if (overallScore >= 35) {
       priority = "LOW";
@@ -254,7 +303,8 @@ export class ProjectScoringEngine {
       status = "ARCHIVED";
     }
 
-    const explanation = `Score: ${overallScore}/100 | ServiceFit: ${serviceRelevanceScore}/100, Suitability: ${agencySuitabilityScore}/100, Margin: ${budgetFitScore}/100. ${budgetExplanation}. Note: ${suitabilityReason}.`;
+    const contactStr = hasDirectContact ? `DirectContact: Available (${directContactScore}/100)` : `DirectContact: None (${isWalledGarden ? "Platform Account Required" : "Undisclosed"})`;
+    const explanation = `Score: ${overallScore}/100 | ${contactStr}, ServiceFit: ${serviceRelevanceScore}/100, Suitability: ${agencySuitabilityScore}/100, Margin: ${budgetFitScore}/100. ${budgetExplanation}. Note: ${suitabilityReason}.`;
 
     return {
       overallScore,
@@ -274,6 +324,8 @@ export class ProjectScoringEngine {
       geographicEligibilityScore,
       remoteDeliveryFeasibilityScore,
       platformConstraintScore,
+      directContactScore,
+      hasDirectContact,
     };
   }
 }

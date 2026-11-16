@@ -3,6 +3,7 @@ import { NormalizedBusinessResult, NormalizedProjectResult } from "../sources/ty
 import { calculateBusinessOpportunityScore, calculateProjectFitScore } from "../scoring/opportunity-scoring";
 import { normalizeDomain, normalizeBusinessName, normalizePhone } from "../discovery/normalization";
 import { determineQualityState, evaluateChannelEligibility } from "../compliance/german-outreach-rules";
+import { isCountryExcluded } from "@/lib/constants/geo-blacklist";
 import logger from "@/lib/logger";
 
 export interface IngestionResult {
@@ -20,6 +21,16 @@ export async function ingestBusinessLead(
   campaignId?: string,
   providerRunId?: string
 ): Promise<IngestionResult> {
+  // Reject leads from explicitly blacklisted countries
+  if (isCountryExcluded(item.countryCode)) {
+    logger.info(`[BusinessIngest] Skipping lead from excluded country: ${item.countryCode}`);
+    return {
+      opportunityId: "",
+      isNew: false,
+      isDuplicate: false,
+    };
+  }
+
   const normName = normalizeBusinessName(item.name);
   const normDomain = normalizeDomain(item.websiteUrl);
   const normPhone = normalizePhone(item.phone, item.countryCode);
@@ -291,6 +302,38 @@ export async function ingestBusinessLead(
         opportunityId: newOpp.id,
         type: "WHATSAPP",
         value: item.whatsappPhone,
+        sourceProvider: item.sourceId,
+      },
+    }).catch(() => {});
+  }
+  const tgValue = item.rawMetadata?.telegram || item.provenance?.telegram;
+  if (tgValue) {
+    await prisma.contact.create({
+      data: {
+        opportunityId: newOpp.id,
+        type: "TELEGRAM",
+        value: String(tgValue),
+        sourceProvider: item.sourceId,
+      },
+    }).catch(() => {});
+  }
+  const vkValue = item.rawMetadata?.vk || item.provenance?.vk;
+  if (vkValue) {
+    await prisma.contact.create({
+      data: {
+        opportunityId: newOpp.id,
+        type: "VK",
+        value: String(vkValue),
+        sourceProvider: item.sourceId,
+      },
+    }).catch(() => {});
+  }
+  if (item.linkedinUrl) {
+    await prisma.contact.create({
+      data: {
+        opportunityId: newOpp.id,
+        type: "LINKEDIN",
+        value: item.linkedinUrl,
         sourceProvider: item.sourceId,
       },
     }).catch(() => {});

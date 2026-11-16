@@ -22,7 +22,7 @@ describe("Gemini Structured Output Validation", () => {
       opportunityReasons: ["گردش مالی بالا و نبود سایت مدرن"],
       risks: ["ممکن است به روش سنتی فروش پایبند باشند."],
       missingInformation: ["ایمیل مستقیم مدیر عامل"],
-      recommendedNextAction: "تماس تلفنی اولیه جهت معرفی نمونه کارهای صنعتی اوروم‌سیما",
+      recommendedNextAction: "تماس تلفنی اولیه جهت معرفی نمونه کارهای صنعتی اروم‌سیما",
       outreachDraft: {
         language: "fa",
         subject: "ایده‌هایی برای توسعه کاتالوگ دیجیتال",

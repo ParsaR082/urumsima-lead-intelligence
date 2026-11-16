@@ -391,7 +391,7 @@ export default function LeadDetailPage({
                         <p className="leading-relaxed text-slate-700">{finding.explanation}</p>
                         {finding.recommendedFix && (
                           <p className="mt-1.5 text-[11px] text-blue-700 font-medium">
-                            راهکار پیشنهادی اوروم‌سیما: {finding.recommendedFix}
+                            راهکار پیشنهادی اروم‌سیما: {finding.recommendedFix}
                           </p>
                         )}
                       </div>
@@ -433,7 +433,7 @@ export default function LeadDetailPage({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <span className="font-bold text-slate-900 block mb-1">خدمات پیشنهادی اوروم‌سیما:</span>
+                    <span className="font-bold text-slate-900 block mb-1">خدمات پیشنهادی اروم‌سیما:</span>
                     <ul className="list-disc list-inside text-slate-700 space-y-1">
                       {(latestAnalysis.structuredResult.recommendedServices || []).map((srv: string, i: number) => (
                         <li key={i}>{srv}</li>

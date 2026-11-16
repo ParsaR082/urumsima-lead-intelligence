@@ -195,5 +195,7 @@ export interface ProjectScoreResult {
   geographicEligibilityScore?: number;
   remoteDeliveryFeasibilityScore?: number;
   platformConstraintScore?: number;
+  directContactScore?: number;
+  hasDirectContact?: boolean;
 }
 

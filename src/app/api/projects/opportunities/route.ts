@@ -11,10 +11,19 @@ export async function GET(req: NextRequest) {
     const source = url.searchParams.get("source")?.trim() || "";
     const status = url.searchParams.get("status")?.trim() || "";
     const minScore = url.searchParams.get("minScore") ? parseInt(url.searchParams.get("minScore")!, 10) : undefined;
+    const includeEmployment = url.searchParams.get("includeEmployment") === "true";
+    const directContactOnly = url.searchParams.get("directContactOnly") === "true";
 
+    // Strictly prioritize commercial project opportunities over employment signals
     const where: any = {
-      type: { in: ["PROJECT_LISTING", "PROCUREMENT_NOTICE", "EMPLOYMENT_SIGNAL"] },
+      type: includeEmployment
+        ? { in: ["PROJECT_LISTING", "PROCUREMENT_NOTICE", "EMPLOYMENT_SIGNAL"] }
+        : { in: ["PROJECT_LISTING", "PROCUREMENT_NOTICE"] },
     };
+
+    if (directContactOnly) {
+      where.hasDirectContact = true;
+    }
 
     if (search) {
       where.OR = [
@@ -30,7 +39,14 @@ export async function GET(req: NextRequest) {
     }
 
     if (status && status !== "ALL") {
-      where.status = status;
+      if (status === "QUALIFIED") {
+        where.status = { in: ["QUALIFIED", "HIGH_PRIORITY"] };
+      } else {
+        where.status = status;
+      }
+    } else {
+      // By default exclude ARCHIVED irrelevant or rejected employment records
+      where.status = { not: "ARCHIVED" };
     }
 
     if (source && source !== "ALL") {
@@ -50,8 +66,13 @@ export async function GET(req: NextRequest) {
         projectListing: true,
         sources: true,
         listingReferences: true,
+        contacts: true,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [
+        { hasDirectContact: "desc" },
+        { scoreOverall: "desc" },
+        { createdAt: "desc" },
+      ],
       skip: (page - 1) * limit,
       take: limit,
     });

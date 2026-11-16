@@ -60,13 +60,15 @@ export class DailyReportService {
 
     const version = existing ? existing.version + 1 : 1;
 
-    // 1. Query all opportunities discovered within [00:00, 18:00] Asia/Tehran
+    // 1. Query all qualified opportunities discovered within the 24-hour window [00:00, 23:59] Asia/Tehran
     const opportunities = await prisma.opportunity.findMany({
       where: {
         createdAt: {
           gte: window.windowStart,
           lte: window.windowEnd,
         },
+        status: { not: "ARCHIVED" },
+        type: "PROJECT_LISTING",
       },
       include: {
         projectListing: true,
@@ -117,6 +119,11 @@ export class DailyReportService {
         budgetCurrency: listing?.currency,
         deadline: listing?.deadline,
         urgency: opp.priority,
+        hasDirectContact: opp.hasDirectContact,
+        contactMethod: opp.primaryContactMethod,
+        contactValue: opp.primaryContactValue,
+        contactSourceUrl: opp.primaryContactUrl,
+        contactVerificationStatus: opp.primaryContactVerificationStatus,
         listingStatus: listing?.listingStatus,
         scoreOverall: opp.scoreOverall,
         scoreConfidence: opp.scoreConfidence,

@@ -153,6 +153,8 @@ export class GlobalOpportunityMonitoringEngine {
                   priority: score.priority as any,
                   scoreOverall: score.overallScore,
                   scoreExplanation: score.explanation,
+                  hasDirectContact: score.hasDirectContact ?? false,
+                  directContactScore: score.directContactScore ?? 0,
                   projectListing: {
                     update: {
                       intentType: classification.intent,
@@ -164,6 +166,8 @@ export class GlobalOpportunityMonitoringEngine {
                       feasibilityScore: score.feasibilityScore,
                       commercialAttractivenessScore: score.commercialAttractivenessScore,
                       freshnessScore: score.freshnessScore,
+                      hasDirectContact: score.hasDirectContact ?? false,
+                      directContactScore: score.directContactScore ?? 0,
                     },
                   },
                 },
@@ -285,30 +289,36 @@ export class GlobalOpportunityMonitoringEngine {
   }
 
   /**
-   * Checks if current Tehran time is 18:00+ and today's report has not been generated yet
+   * Checks if current Tehran time reached daily report time (default 23:55+ or configured hour)
+   * and today's report has not been generated yet
    */
   async checkDailyReportSchedule(): Promise<boolean> {
     const now = new Date();
     const window = calculateTehranReportWindow(now);
 
-    // Get current hour in Tehran
-    const tehranHour = parseInt(
-      new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Tehran",
-        hour: "numeric",
-        hour12: false,
-      }).format(now),
-      10
-    );
+    const targetHour = process.env.DAILY_REPORT_HOUR ? parseInt(process.env.DAILY_REPORT_HOUR, 10) : 23;
+    const targetMinute = process.env.DAILY_REPORT_MINUTE ? parseInt(process.env.DAILY_REPORT_MINUTE, 10) : 55;
 
-    // If it's 18:00 or later in Tehran
-    if (tehranHour >= 18) {
+    // Get current hour and minute in Tehran
+    const tehranParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tehran",
+      hour: "numeric",
+      minute: "numeric",
+      hour12: false,
+    }).formatToParts(now);
+
+    const tehranHour = parseInt(tehranParts.find((p) => p.type === "hour")?.value || "0", 10);
+    const tehranMinute = parseInt(tehranParts.find((p) => p.type === "minute")?.value || "0", 10);
+
+    const isDue = tehranHour > targetHour || (tehranHour === targetHour && tehranMinute >= targetMinute);
+
+    if (isDue) {
       const existingReport = await prisma.dailyReport.findFirst({
         where: { reportDate: window.reportDateStr, status: "COMPLETED" },
       });
 
       if (!existingReport) {
-        logger.info(`[MonitoringEngine] 18:00 Asia/Tehran reached. Triggering daily report for ${window.reportDateStr}...`);
+        logger.info(`[MonitoringEngine] End of day reached (${tehranHour}:${tehranMinute} Asia/Tehran). Triggering daily report for ${window.reportDateStr}...`);
         await dailyReportService.generateDailyReport();
         return true;
       }
@@ -324,6 +334,11 @@ export class GlobalOpportunityMonitoringEngine {
     if (this.isRunning) return;
     this.isRunning = true;
     logger.info(`[MonitoringEngine] Starting continuous monitoring loop (${intervalSeconds}s interval)...`);
+
+    // Run first cycle immediately
+    this.runDueSourceChecks().catch((err: any) => {
+      logger.error(`[MonitoringEngine] Error in initial monitoring cycle: ${err.message}`);
+    });
 
     this.monitorInterval = setInterval(async () => {
       try {

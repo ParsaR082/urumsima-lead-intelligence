@@ -19,7 +19,7 @@ describe("CSV Export & Security Unit Tests (Phase 12 / Section 37)", () => {
   });
 
   it("correctly handles Persian, German, Arabic, and Unicode text", () => {
-    const persian = "شرکت توسعه فناوری اوروم‌سیما";
+    const persian = "شرکت توسعه فناوری اروم‌سیما";
     const german = "München Bäckerei & Café GmbH";
     const arabic = "شركة التطوير التقني";
 

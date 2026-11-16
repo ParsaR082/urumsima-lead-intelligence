@@ -95,7 +95,7 @@ async function main() {
       data: {
         email: adminEmail.toLowerCase(),
         passwordHash,
-        name: "مدیر ارشد اوروم‌سیما (Admin)",
+        name: "مدیر ارشد اروم‌سیما (Admin)",
         role: "ADMIN",
       },
     });

@@ -94,12 +94,19 @@ export default function OpportunitiesPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/discover?tab=export"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-300 text-sm font-medium border border-emerald-500/30 transition shadow-sm"
+          >
+            <Filter className="w-4 h-4 text-emerald-400" />
+            <span>مرکز فیلتر و خروجی پیشرفته (Custom Export)</span>
+          </Link>
           <button
             onClick={handleExportCsv}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition shadow-sm"
           >
-            <Download className="w-4 h-4 text-emerald-400" />
-            <span>خروجی استاندارد CSV (امن و UTF-8)</span>
+            <Download className="w-4 h-4 text-slate-400" />
+            <span>خروجی استاندارد</span>
           </button>
           <Link
             href="/discover"

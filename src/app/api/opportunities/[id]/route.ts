@@ -15,6 +15,10 @@ export async function GET(
       include: {
         businessLead: true,
         projectListing: true,
+        discoveredListings: {
+          orderBy: { firstSeenAt: "desc" },
+          take: 5,
+        },
         sources: {
           include: {
             sourceRegistry: true,

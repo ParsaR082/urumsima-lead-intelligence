@@ -49,6 +49,10 @@ ${message.discoveredTimeStr}
 امتیاز تناسب:
 ${message.score}/100
 
+${message.hasDirectContact ? `اطلاعات تماس مستقیم:
+روش: ${message.primaryContactMethod || "مستقیم"}
+مقدار: ${message.primaryContactValue || "مشاهده در آگهی"}
+` : "نوع ارتباط: پلتفرم واسطه\n"}
 خلاصه:
 ${message.summaryFa}
 

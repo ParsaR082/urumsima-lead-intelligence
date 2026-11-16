@@ -72,78 +72,87 @@ export class FreelancerProjectAdapter extends BaseProjectAdapter {
   }
 
   async fetchLatest(options: FetchOptions): Promise<SourceFetchResult> {
-    const limit = Math.min(options.limit || 20, 100);
-    const url = `https://www.freelancer.com/api/projects/0.1/projects/active/?limit=${limit}&compact=true&job_details=true`;
+    const limit = Math.min(options.limit || 35, 50);
+    const queries = ["website", "react", "wordpress", "seo", ""];
+    const allListings: RawDiscoveredListing[] = [];
+    const seenIds = new Set<string>();
 
-    try {
-      const res = await fetch(url, {
-        headers: {
-          "User-Agent": COMPLIANT_UA,
-          Accept: "application/json",
-        },
-        signal: AbortSignal.timeout(10000),
-      });
+    for (const q of queries) {
+      const queryParam = q ? `&query=${encodeURIComponent(q)}` : "";
+      const url = `https://www.freelancer.com/api/projects/0.1/projects/active/?limit=${limit}&compact=true&job_details=true${queryParam}`;
 
-      if (!res.ok) {
-        throw new Error(`Freelancer API HTTP error ${res.status}`);
+      try {
+        const res = await fetch(url, {
+          headers: {
+            "User-Agent": COMPLIANT_UA,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!res.ok) continue;
+
+        const data = await res.json();
+        if (data.status !== "success" || !data.result?.projects) continue;
+
+        const rawProjects: any[] = data.result.projects;
+        for (const p of rawProjects) {
+          const strId = String(p.id);
+          if (seenIds.has(strId)) continue;
+          seenIds.add(strId);
+
+          const skills = Array.isArray(p.jobs) ? p.jobs.map((j: any) => j.name).filter(Boolean) : [];
+          const isHourly = p.type === "hourly";
+          const currencyCode = p.currency?.code || "USD";
+          const minBudget = p.budget?.minimum;
+          const maxBudget = p.budget?.maximum;
+          const budgetRaw = minBudget || maxBudget
+            ? `${p.currency?.sign || currencyCode} ${minBudget || 0} - ${maxBudget || minBudget} (${isHourly ? "per hour" : "fixed price"})`
+            : undefined;
+
+          const canonicalUrl = p.seo_url
+            ? `https://www.freelancer.com/projects/${p.seo_url}`
+            : `https://www.freelancer.com/projects/${p.id}`;
+
+          allListings.push({
+            sourceKey: this.sourceKey,
+            externalId: strId,
+            originalUrl: canonicalUrl,
+            canonicalUrl,
+            originalTitle: this.sanitizeText(p.title),
+            originalDescription: this.sanitizeText(p.preview_description || p.description || p.title),
+            originalLanguage: "en",
+            countryCode: "GLOBAL",
+            budgetRaw,
+            clientRaw: {
+              ownerId: p.owner_id,
+              companyName: p.owner_id ? `Freelancer Client #${p.owner_id}` : undefined,
+            },
+            publishedAt: p.submitdate ? new Date(p.submitdate * 1000) : new Date(),
+            rawMetadata: {
+              projectType: p.type, // 'fixed' | 'hourly'
+              currencyCode,
+              budgetMin: minBudget,
+              budgetMax: maxBudget,
+              skills,
+              status: p.status,
+              hourlyInfo: p.hourly_project_info,
+              searchSlice: q || "active",
+            },
+          });
+        }
+      } catch (err: any) {
+        logger.warn(`[FreelancerAdapter] Slice query '${q}' failed: ${err.message}`);
       }
 
-      const data = await res.json();
-      if (data.status !== "success" || !data.result?.projects) {
-        throw new Error("Invalid Freelancer API response format");
-      }
-
-      const rawProjects: any[] = data.result.projects;
-      const listings: RawDiscoveredListing[] = rawProjects.map((p: any) => {
-        const skills = Array.isArray(p.jobs) ? p.jobs.map((j: any) => j.name).filter(Boolean) : [];
-        const isHourly = p.type === "hourly";
-        const currencyCode = p.currency?.code || "USD";
-        const minBudget = p.budget?.minimum;
-        const maxBudget = p.budget?.maximum;
-        const budgetRaw = minBudget || maxBudget
-          ? `${p.currency?.sign || currencyCode} ${minBudget || 0} - ${maxBudget || minBudget} (${isHourly ? "per hour" : "fixed price"})`
-          : undefined;
-
-        const canonicalUrl = p.seo_url
-          ? `https://www.freelancer.com/projects/${p.seo_url}`
-          : `https://www.freelancer.com/projects/${p.id}`;
-
-        return {
-          sourceKey: this.sourceKey,
-          externalId: String(p.id),
-          originalUrl: canonicalUrl,
-          canonicalUrl,
-          originalTitle: this.sanitizeText(p.title),
-          originalDescription: this.sanitizeText(p.preview_description || p.description || p.title),
-          originalLanguage: "en",
-          countryCode: "GLOBAL",
-          budgetRaw,
-          clientRaw: {
-            ownerId: p.owner_id,
-            companyName: p.owner_id ? `Freelancer Client #${p.owner_id}` : undefined,
-          },
-          publishedAt: p.submitdate ? new Date(p.submitdate * 1000) : new Date(),
-          rawMetadata: {
-            projectType: p.type, // 'fixed' | 'hourly'
-            currencyCode,
-            budgetMin: minBudget,
-            budgetMax: maxBudget,
-            skills,
-            status: p.status,
-            hourlyInfo: p.hourly_project_info,
-          },
-        };
-      });
-
-      return {
-        listings,
-        hasMore: true,
-        fetchedCount: listings.length,
-      };
-    } catch (err: any) {
-      logger.error(`[FreelancerAdapter] Fetch failed: ${err.message}`);
-      throw err;
+      if (allListings.length >= 60) break;
     }
+
+    return {
+      listings: allListings,
+      hasMore: true,
+      fetchedCount: allListings.length,
+    };
   }
 
   async normalizeListing(raw: RawDiscoveredListing): Promise<NormalizedProjectListing> {

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UrumSima Lead Intelligence | سیستم هوشمند کشف و ارزیابی سرنخ اوروم‌سیما",
-  description: "سامانه بومی کشف کسب‌وکارها، ممیزی فنی وب‌سایت‌ها و آماده‌سازی پیشنهادهای اختصاصی اوروم‌سیما",
+  title: "UrumSima Lead Intelligence | سیستم هوشمند کشف و ارزیابی سرنخ اروم‌سیما",
+  description: "سامانه بومی کشف کسب‌وکارها، ممیزی فنی وب‌سایت‌ها و آماده‌سازی پیشنهادهای اختصاصی اروم‌سیما",
 };
 
 export default function RootLayout({

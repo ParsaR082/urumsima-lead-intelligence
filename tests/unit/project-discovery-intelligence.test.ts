@@ -103,7 +103,7 @@ describe("Global Opportunity Monitoring Engine - Intelligence & Scoring", () => 
       externalId: "rem-99",
       originalUrl: "https://remotive.com/jobs/99",
       originalTitle: "Contract E-Commerce Web Application (Next.js & Shopify)",
-      originalDescription: "Build modern headless e-commerce store with custom API integrations.",
+      originalDescription: "Build modern headless e-commerce store with custom API integrations. Contact: client@techretail.com",
       budgetAmount: 6000,
       budgetMax: 6000,
       budgetCurrency: "EUR",

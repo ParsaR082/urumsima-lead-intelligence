@@ -9,7 +9,12 @@ import { TedProcurementAdapter } from "./ted-procurement.adapter";
 import { FreelancerProjectAdapter } from "./freelancer.adapter";
 import { WorkingNomadsProjectAdapter } from "./working-nomads.adapter";
 import { WeWorkRemotelyProjectAdapter } from "./we-work-remotely.adapter";
-import { MockProjectSourceAdapter } from "./mock-project.adapter";
+import { DivarProjectAdapter } from "./divar.adapter";
+import { KarlancerTelegramAdapter } from "./karlancer-telegram.adapter";
+import { RemoteOKProjectAdapter } from "./remoteok.adapter";
+import { SocialWebRadarAdapter } from "./social-web-radar.adapter";
+import { MastodonProjectAdapter } from "./mastodon.adapter";
+import { PonishaTelegramAdapter } from "./ponisha-telegram.adapter";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 
@@ -31,12 +36,23 @@ class ProjectSourceRegistry {
     this.register(new FreelancerProjectAdapter());
     this.register(new WorkingNomadsProjectAdapter());
     this.register(new WeWorkRemotelyProjectAdapter());
-    this.register(new MockProjectSourceAdapter());
+    // Iranian sources disabled temporarily per user request:
+    // this.register(new DivarProjectAdapter());
+    // this.register(new KarlancerTelegramAdapter());
+    // this.register(new PonishaTelegramAdapter());
+    this.register(new RemoteOKProjectAdapter());
+    this.register(new SocialWebRadarAdapter());
+    this.register(new MastodonProjectAdapter());
   }
 
   register(adapter: ProjectSourceAdapter) {
     this.adapters.set(adapter.sourceKey, adapter);
     logger.info(`[ProjectSourceRegistry] Registered adapter: ${adapter.sourceKey} (${adapter.sourceName})`);
+  }
+
+  unregister(sourceKey: string) {
+    this.adapters.delete(sourceKey);
+    logger.info(`[ProjectSourceRegistry] Unregistered adapter: ${sourceKey}`);
   }
 
   get(sourceKey: string): ProjectSourceAdapter | undefined {
@@ -70,7 +86,7 @@ class ProjectSourceRegistry {
             accessMethod: adapter.capabilities.accessMethod,
             pollIntervalSeconds: adapter.capabilities.recommendedPollIntervalSeconds,
             rateLimitRpm: adapter.capabilities.rateLimitRpm,
-            enabled: adapter.sourceKey !== "mock-project-source", // mock disabled in production by default
+            enabled: adapter.sourceKey !== "mock-project-source" && adapter.sourceKey !== "arbeitnow-projects", // mock and corporate job boards disabled in project discovery
             healthStatus: "HEALTHY",
           },
           update: {

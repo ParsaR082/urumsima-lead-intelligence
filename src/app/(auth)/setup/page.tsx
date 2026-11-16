@@ -46,7 +46,7 @@ export default function SetupPage() {
           <div className="inline-flex p-3 bg-emerald-600/20 text-emerald-400 rounded-xl mb-3">
             <Sparkles className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">راه‌اندازی اولیه اوروم‌سیما</h1>
+          <h1 className="text-2xl font-bold text-white mb-2">راه‌اندازی اولیه اروم‌سیما</h1>
           <p className="text-sm text-slate-400">ایجاد اولین حساب مدیر ارشد برای سیستم Lead Intelligence</p>
         </div>
 

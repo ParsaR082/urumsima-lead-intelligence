@@ -2,6 +2,8 @@ import prisma from "@/lib/db/prisma";
 import { RawDiscoveredListing, NormalizedProjectListing } from "../domain/types";
 import { RawDiscoveredListingSchema, NormalizedProjectListingSchema } from "../schemas/listing.schema";
 import { deduplicationService } from "../deduplication/deduplication-service";
+import { contactExtractor } from "../contact-extraction/contact-extractor";
+import { isCountryExcluded } from "@/lib/constants/geo-blacklist";
 import logger from "@/lib/logger";
 
 export interface IngestionOutcome {
@@ -21,6 +23,20 @@ export class ProjectIngestionService {
     raw: RawDiscoveredListing,
     normalized: NormalizedProjectListing
   ): Promise<IngestionOutcome> {
+    // 0. Filter out explicitly excluded countries
+    if (isCountryExcluded(raw.countryCode) || isCountryExcluded(normalized.countryCode)) {
+      logger.info(
+        `[ProjectIngestion] Skipping listing from excluded country: ${raw.countryCode || normalized.countryCode}`
+      );
+      return {
+        listingId: "",
+        opportunityId: "",
+        isNew: false,
+        isDuplicate: false,
+        matchReason: `Excluded country (${raw.countryCode || normalized.countryCode})`,
+      };
+    }
+
     // 1. Validate schemas
     const rawVal = RawDiscoveredListingSchema.safeParse(raw);
     const normVal = NormalizedProjectListingSchema.safeParse(normalized);
@@ -132,7 +148,10 @@ export class ProjectIngestionService {
       };
     }
 
-    // 4. Create Brand New Canonical Opportunity
+    // 4. Extract verified public direct contacts (zero hallucination)
+    const contactResult = contactExtractor.extract(raw, normalized);
+
+    // 5. Create Brand New Canonical Opportunity
     const oppType = normalized.isEmploymentSignal ? "EMPLOYMENT_SIGNAL" : "PROJECT_LISTING";
 
     const newOpp = await prisma.opportunity.create({
@@ -147,6 +166,12 @@ export class ProjectIngestionService {
         city: normalized.city,
         firstSeenAt: normalized.publishedAt || new Date(),
         lastSeenAt: new Date(),
+        hasDirectContact: contactResult.hasDirectContact,
+        directContactScore: contactResult.directContactScore,
+        primaryContactMethod: contactResult.primaryContact?.type,
+        primaryContactValue: contactResult.primaryContact?.value,
+        primaryContactUrl: contactResult.primaryContact?.sourceUrl,
+        primaryContactVerificationStatus: contactResult.primaryContact?.verificationStatus || "UNVERIFIED",
         projectListing: {
           create: {
             sourcePlatform: normalized.sourceKey,
@@ -166,12 +191,31 @@ export class ProjectIngestionService {
             listingStatus: "OPEN",
             requiredSkills: normalized.requiredSkills || [],
             isEmploymentSignal: normalized.isEmploymentSignal ?? false,
+            hasDirectContact: contactResult.hasDirectContact,
+            directContactScore: contactResult.directContactScore,
           },
         },
       },
     });
 
-    // 5. Link DiscoveredListing to Opportunity
+    // Save individual Contact records in database
+    for (const c of contactResult.contacts) {
+      await prisma.contact.create({
+        data: {
+          opportunityId: newOpp.id,
+          type: c.type,
+          value: c.value,
+          sourceUrl: c.sourceUrl,
+          sourceProvider: c.sourceProvider,
+          verificationStatus: c.verificationStatus,
+          isPublicBusinessContact: true,
+        },
+      }).catch((err) => {
+        logger.warn(`[ProjectIngestion] Could not persist contact for ${newOpp.id}: ${err.message}`);
+      });
+    }
+
+    // 6. Link DiscoveredListing to Opportunity
     await prisma.discoveredListing.update({
       where: { id: discovered.id },
       data: {

@@ -241,13 +241,13 @@ export function calculateProjectFitScore(input: ProjectScoreInput): ProjectScore
 
   if (matches.length >= 3) {
     skillsFit = 95;
-    reasons.push(`تطابق فنی عالی با تخصص‌های اوروم‌سیما (${matches.slice(0, 3).join(", ")}) (+۳۰)`);
+    reasons.push(`تطابق فنی عالی با تخصص‌های اروم‌سیما (${matches.slice(0, 3).join(", ")}) (+۳۰)`);
   } else if (matches.length >= 1) {
     skillsFit = 80;
-    reasons.push(`تطابق با حوزه‌های توسعه وب اوروم‌سیما (${matches.join(", ")}) (+۲۲)`);
+    reasons.push(`تطابق با حوزه‌های توسعه وب اروم‌سیما (${matches.join(", ")}) (+۲۲)`);
   } else {
     skillsFit = 20;
-    reasons.push("عدم تطابق مشخص با پشته فناوری و خدمات وب اوروم‌سیما (-۱۵)");
+    reasons.push("عدم تطابق مشخص با پشته فناوری و خدمات وب اروم‌سیما (-۱۵)");
   }
 
   // 2. Budget / Scope Fit (20% weight)
