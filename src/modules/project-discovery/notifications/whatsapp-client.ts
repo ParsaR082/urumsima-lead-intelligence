@@ -126,7 +126,7 @@ export class WhatsAppClientManager {
 
             if (!text || text.trim().length === 0) continue;
 
-            const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989145120736";
+            const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
 
             // If the message is from the admin: check for commands (e.g. "تایید cmw...")
             if (senderPhone === adminPhone) {

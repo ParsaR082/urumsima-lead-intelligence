@@ -37,3 +37,4 @@ describe("ChatGPT AI Outreach Service", () => {
     expect(chatGptOutreachService.resolveTargetLanguage("GLOBAL").code).toBe("en");
   });
 });
+

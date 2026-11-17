@@ -8,7 +8,7 @@ export async function POST(request: Request) {
     const user = await requireAuth();
     const body = await request.json().catch(() => ({}));
     const filters: BusinessExportFilters = body.filters || {};
-    const recipientPhone = body.recipientPhone || "989145120736";
+    const recipientPhone = body.recipientPhone || process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
 
     const result = await businessCustomExportService.sendFilteredCsvToWhatsApp(filters, recipientPhone);
 

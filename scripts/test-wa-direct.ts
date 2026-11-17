@@ -33,7 +33,7 @@ async function test() {
     orderBy: { createdAt: 'desc' }
   });
 
-  const recipient = process.env.WHATSAPP_RECIPIENT_PHONE || '989145120736';
+  const recipient = process.env.WHATSAPP_RECIPIENT_PHONE || '989001406844';
   const testText = `🔔 *تست اتصال زنده اوروم سیما*\n\nپایشگر به صورت فعال هر ۶۰ ثانیه در حال جستجو است.\nآخرین پروژه شناسایی‌شده:\n📌 *${latestOpp?.title}*\nامتیاز: ${latestOpp?.scoreOverall || 50}/100`;
 
   console.log(`Sending message to ${recipient}...`);

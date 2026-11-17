@@ -1330,7 +1330,7 @@ export class GlobalBusinessMonitoringEngine {
     analysis: any,
     score: number
   ): Promise<void> {
-    const toPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989145120736";
+    const toPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
 
     const websiteStatusText = b.officialWebsiteUrl
       ? `دارای وب‌سایت (${b.officialWebsiteUrl}) - نیازمند بازطراحی و سئو`

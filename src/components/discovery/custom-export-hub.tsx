@@ -192,7 +192,7 @@ export default function CustomExportHub() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           filters: currentFilters,
-          recipientPhone: "989145120736",
+          recipientPhone: "989001406844",
         }),
       });
 
@@ -200,7 +200,7 @@ export default function CustomExportHub() {
       if (!res.ok) throw new Error(data.error || "خطا در ارسال فایل به واتساپ");
 
       setMessage({
-        text: `فایل اکسل با موفقیت به واتساپ (+989145120736) ارسال شد (${data.result?.recordCount ?? 0} کسب‌وکار).`,
+        text: `فایل اکسل با موفقیت به واتساپ (+989001406844) ارسال شد (${data.result?.recordCount ?? 0} کسب‌وکار).`,
         type: "success",
       });
       setTimeout(() => setMessage(null), 6000);
@@ -544,14 +544,14 @@ export default function CustomExportHub() {
             onClick={handleSendToWhatsApp}
             disabled={sendingWhatsApp || (preview?.totalCount === 0)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/20 transition-all disabled:opacity-50"
-            title="ارسال این فایل استخراج‌شده به شماره +989145120736 در واتساپ"
+            title="ارسال این فایل استخراج‌شده به شماره +989001406844 در واتساپ"
           >
             {sendingWhatsApp ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Send className="w-4 h-4" />
             )}
-            <span>ارسال به واتساپ (+989145120736)</span>
+            <span>ارسال به واتساپ (+989001406844)</span>
           </button>
         </div>
       </div>

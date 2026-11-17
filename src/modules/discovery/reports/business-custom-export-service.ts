@@ -342,7 +342,7 @@ export class BusinessCustomExportService {
    */
   async sendFilteredCsvToWhatsApp(
     filters: BusinessExportFilters,
-    recipientPhone = "989145120736"
+    recipientPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844"
   ): Promise<{
     success: boolean;
     recordCount: number;

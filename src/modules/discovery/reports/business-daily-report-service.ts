@@ -248,7 +248,7 @@ export class BusinessDailyReportService {
 
     // 7. Send Document via WhatsApp to target phone
     let notificationSent = false;
-    const toPhone = options?.recipientPhone || process.env.WHATSAPP_RECIPIENT_PHONE || "989145120736";
+    const toPhone = options?.recipientPhone || process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
 
     try {
       const caption = `📊 *گزارش روزانه کسب‌وکارهای کشف‌شده (موتور ۱)*

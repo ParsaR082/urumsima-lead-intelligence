@@ -458,7 +458,7 @@ Language: ${langObj.name}`;
     });
 
     // 4. Send Confirmation Alert to Admin
-    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989145120736";
+    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
     const adminConfirmationText = `✅ *پیام اولیه با موفقیت برای کارفرما ارسال شد!*
 ━━━━━━━━━━━━━━━━━━━━
 🏢 *کسب‌وکار:* ${opp.title}
@@ -511,7 +511,7 @@ Language: ${langObj.name}`;
       orderBy: { lastSeenAt: "desc" },
     });
 
-    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989145120736";
+    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
 
     // If matching opportunity found:
     if (opp) {

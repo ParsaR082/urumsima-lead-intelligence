@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     const result = await businessDailyReportService.generateDailyReport({
       forceRegenerate: body.forceRegenerate ?? true,
-      recipientPhone: body.recipientPhone || "989145120736",
+      recipientPhone: body.recipientPhone || process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844",
     });
 
     await prisma.activity.create({
