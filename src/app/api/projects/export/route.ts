@@ -56,3 +56,4 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: err.message || "خطا در استخراج خروجی موتور ب" }, { status: 500 });
   }
 }
+

@@ -41,6 +41,7 @@ export class NotificationService {
       include: {
         projectListing: true,
         sources: true,
+        contacts: true,
       },
     });
 
@@ -49,14 +50,28 @@ export class NotificationService {
     const score = opp.scoreOverall ?? 0;
     const isPermanent = opp.type === "EMPLOYMENT_SIGNAL" || opp.projectListing?.isEmploymentSignal;
 
-    // Filter out permanent employment, archived, or below-threshold opportunities
-    if (isPermanent || opp.status === "ARCHIVED") {
-      return { notified: false, channelsNotified: [] };
+    const hasDirectContact = Boolean(
+      opp.hasDirectContact ||
+      opp.projectListing?.hasDirectContact ||
+      (opp.primaryContactValue && opp.primaryContactValue.trim() !== "") ||
+      (opp.contacts && opp.contacts.length > 0)
+    );
+
+    // If opportunity has direct contact, ALWAYS notify immediately!
+    // Otherwise filter out permanent employment, archived, or below-threshold opportunities
+    if (!hasDirectContact) {
+      if (isPermanent || opp.status === "ARCHIVED") {
+        return { notified: false, channelsNotified: [] };
+      }
+
+      if (!this.notifyAllQualified && score < this.minScoreThreshold) {
+        return { notified: false, channelsNotified: [] };
+      }
     }
 
-    if (!this.notifyAllQualified && score < this.minScoreThreshold) {
-      return { notified: false, channelsNotified: [] };
-    }
+    const primaryContact = opp.contacts && opp.contacts.length > 0 ? opp.contacts[0] : null;
+    const resolvedContactMethod = opp.primaryContactMethod || primaryContact?.type;
+    const resolvedContactValue = opp.primaryContactValue || primaryContact?.value;
 
     // Build Persian notification payload
     const publishedDate = opp.projectListing?.postedDate || opp.firstSeenAt;
@@ -89,9 +104,9 @@ export class NotificationService {
       summaryFa: opp.summaryFa || opp.summary || "بدون شرح",
       servicesRequired: (opp.projectListing?.requiredSkills as string[]) || ["توسعه وب و نرم‌افزار"],
       originalUrl: opp.projectListing?.originalUrl || opp.projectListing?.canonicalUrl || "https://urumsima.local",
-      hasDirectContact: opp.hasDirectContact,
-      primaryContactMethod: opp.primaryContactMethod || undefined,
-      primaryContactValue: opp.primaryContactValue || undefined,
+      hasDirectContact,
+      primaryContactMethod: (resolvedContactMethod as any) || undefined,
+      primaryContactValue: resolvedContactValue || undefined,
       primaryContactUrl: opp.primaryContactUrl || undefined,
       primaryContactVerificationStatus: opp.primaryContactVerificationStatus || undefined,
     };

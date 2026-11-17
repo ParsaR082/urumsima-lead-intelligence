@@ -335,12 +335,9 @@ globalOpportunityMonitoringEngine.initialize().then(() => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
 });
 
-// Start Global Business Discovery Engine (Continuous Unlimited Lead Radar - Motor A)
-globalBusinessMonitoringEngine.initialize().then(() => {
-  logger.info("[Worker] Global Business Monitoring Engine initialized successfully.");
-}).catch((err) => {
-  logger.error("[Worker] Failed to start Global Business Monitoring Engine", { error: err.message });
-});
+// Motor A (Business Engine) standby - will not auto-start on boot per user directive
+// (can still be started manually on demand from the dashboard)
+logger.info("[Worker] Motor A is in standby mode. Only Motor B is running continuous search.");
 
 // Graceful shutdown
 async function shutdown() {

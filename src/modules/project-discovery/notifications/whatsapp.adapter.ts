@@ -57,8 +57,10 @@ export class WhatsAppNotificationAdapter implements NotificationChannelAdapter {
       return { success: false, error: "WhatsApp notifications disabled or missing WHATSAPP_RECIPIENT_PHONE" };
     }
 
-    if (this.isExcludedPlatform(message)) {
-      logger.info(`[WhatsAppAdapter] Skipping WhatsApp alert for excluded source (freelancer.com / fiverr): ${message.sourceName} (${message.originalUrl})`);
+    // Only skip excluded platforms IF there is NO direct contact!
+    // If the opportunity has direct contact (e.g. client email/phone/telegram), ALWAYS send it!
+    if (!message.hasDirectContact && this.isExcludedPlatform(message)) {
+      logger.info(`[WhatsAppAdapter] Skipping WhatsApp alert for excluded source without direct contact: ${message.sourceName} (${message.originalUrl})`);
       return {
         success: false,
         error: "EXCLUDED_SOURCE_FREELANCER_FIVERR",
@@ -115,8 +117,12 @@ export class WhatsAppNotificationAdapter implements NotificationChannelAdapter {
       contactSection = `\n\n⚪ *وضعیت ارتباط:* نیازمند ثبت‌نام و چت داخلی در پلتفرم واسطه (${message.sourceName})`;
     }
 
-    return `🚀 *فرصت پروژه جدید کشف شد*
+    const headerTitle = message.hasDirectContact
+      ? "🎯 *فرصت طلایی با ارتباط مستقیم کارفرما (موتور B)*"
+      : "🚀 *فرصت پروژه جدید کشف شد (موتور B)*";
 
+    return `${headerTitle}
+━━━━━━━━━━━━━━━━━━━━
 📌 *عنوان فارسی:* ${message.titleFa}
 📝 *عنوان اصلی:* ${message.originalTitle}
 
