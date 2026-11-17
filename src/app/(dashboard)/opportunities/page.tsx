@@ -93,34 +93,45 @@ export default function OpportunitiesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/api/projects/export?type=all"
+            download="motor_b_all_listings.csv"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-300 text-xs font-medium border border-purple-500/30 transition shadow-sm"
+            title="دانلود تمام آگهی‌های موتور ب در قالب فایل اکسل/CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-purple-400" />
+            <span>خروجی تمام آگهی‌های موتور B</span>
+          </a>
+          <a
+            href="/api/projects/export?type=direct"
+            download="motor_b_direct_contact_listings.csv"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600/10 hover:bg-amber-600/20 text-amber-300 text-xs font-medium border border-amber-500/30 transition shadow-sm"
+            title="دانلود آگهی‌های دارای ایمیل، تلفن، تلگرام یا ارتباط مستقیم"
+          >
+            <Download className="w-3.5 h-3.5 text-amber-400" />
+            <span>خروجی ارتباط مستقیم موتور B</span>
+          </a>
           <Link
             href="/discover?tab=export"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-300 text-sm font-medium border border-emerald-500/30 transition shadow-sm"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-300 text-xs font-medium border border-emerald-500/30 transition shadow-sm"
           >
-            <Filter className="w-4 h-4 text-emerald-400" />
-            <span>مرکز فیلتر و خروجی پیشرفته (Custom Export)</span>
+            <Filter className="w-3.5 h-3.5 text-emerald-400" />
+            <span>فیلتر و خروجی کسب‌وکارها</span>
           </Link>
-          <button
-            onClick={handleExportCsv}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition shadow-sm"
-          >
-            <Download className="w-4 h-4 text-slate-400" />
-            <span>خروجی استاندارد</span>
-          </button>
           <Link
             href="/discover"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition shadow-lg shadow-blue-600/20"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shadow-lg shadow-blue-600/20"
           >
-            <Building2 className="w-4 h-4" />
-            <span>کشف کسب‌وکار جدید</span>
+            <Building2 className="w-3.5 h-3.5" />
+            <span>کشف کسب‌وکار</span>
           </Link>
           <Link
             href="/discover/projects"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium transition shadow-lg shadow-purple-600/20"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-lg shadow-indigo-600/20"
           >
-            <FolderGit2 className="w-4 h-4" />
-            <span>کشف پروژه‌های جدید</span>
+            <FolderGit2 className="w-3.5 h-3.5" />
+            <span>کشف پروژه‌ها</span>
           </Link>
         </div>
       </div>
