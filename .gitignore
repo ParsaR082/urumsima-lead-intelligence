@@ -36,6 +36,7 @@ storage/live-verification/*
 storage/whatsapp-session/*
 storage/custom-exports/*
 storage/live-test-runs/*
+storage/business-reports/*
 scratch/*
 !storage/exports/.gitkeep
 !storage/screenshots/.gitkeep

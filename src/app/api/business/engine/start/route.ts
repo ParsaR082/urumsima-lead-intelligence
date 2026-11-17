@@ -12,6 +12,7 @@ export async function POST(request: Request) {
       countryScope = "AUTO",
       industryKey = "all_industries",
       keywords = [],
+      resetCooldowns = false,
     } = body;
 
     // Create an ongoing campaign in DB for tracking
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       industryKey,
       keywords,
       campaignId: campaign.id,
+      resetCooldowns,
     });
 
     // Record activity

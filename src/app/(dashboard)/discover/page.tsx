@@ -245,6 +245,27 @@ export default function DiscoverBusinessPage() {
     }
   }
 
+  async function handleResetCooldowns() {
+    if (!confirm("آیا مایلید قفل زمانی ۷ روزه شهرها برای بازه انتخابی پاکسازی شود تا بلافاصله از نو کاوش شوند؟")) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/business/engine/reset-cooldowns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ countryCode: selectedCountryCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "خطا در پاکسازی قفل زمانی");
+      setMessage(data.message || "قفل زمانی شهرها با موفقیت پاکسازی شد.");
+      setTimeout(() => setMessage(null), 5000);
+      await fetchStatus();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   const isRunning = Boolean(engineStatus?.isRunning);
 
   return (
@@ -325,6 +346,16 @@ export default function DiscoverBusinessPage() {
                 <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
               )}
               <span>{sendingReport ? "در حال ارسال به واتساپ..." : "ارسال گزارش روزانه به واتساپ"}</span>
+            </button>
+
+            <button
+              onClick={handleResetCooldowns}
+              disabled={actionLoading}
+              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition shadow-md disabled:opacity-50"
+              title="پاکسازی قفل زمانی ۷ روزه شهرها برای کاوش سریع و مجدد"
+            >
+              <RefreshCw className="w-4 h-4 text-amber-400" />
+              <span>پاکسازی قفل شهرها</span>
             </button>
 
             {isRunning ? (

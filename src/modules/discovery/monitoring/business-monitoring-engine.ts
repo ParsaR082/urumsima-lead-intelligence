@@ -719,6 +719,7 @@ export class GlobalBusinessMonitoringEngine {
     industryKey?: string;
     keywords?: string[];
     campaignId?: string;
+    resetCooldowns?: boolean;
   }): Promise<BusinessEngineStatus> {
     this.isRunning = true;
     this.startedAt = new Date();
@@ -726,6 +727,13 @@ export class GlobalBusinessMonitoringEngine {
     if (options?.industryKey) this.industryKey = options.industryKey;
     if (options?.keywords) this.customKeywords = options.keywords;
     if (options?.campaignId) this.activeCampaignId = options.campaignId;
+
+    if (options?.resetCooldowns) {
+      await this.clearAllCooldowns();
+    } else if (options?.countryScope && options.countryScope !== "AUTO") {
+      // User explicitly targeted a specific country -> clear cooldown for that country so manual command starts immediately
+      await this.clearCountryCooldowns(options.countryScope);
+    }
 
     logger.info(
       `[BusinessEngine] Engine started. Scope: ${this.countryScope}, Industry: ${this.industryKey}`
@@ -782,34 +790,74 @@ export class GlobalBusinessMonitoringEngine {
     };
   }
 
-  async isCityInCooldown(countryCode: string, city: string): Promise<boolean> {
+  async isCityInCooldown(countryCode: string, city: string, industryKey?: string): Promise<boolean> {
     try {
       const redis = getRedisClient();
-      const key = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}`;
-      const val = await redis.get(key);
+      const sector = industryKey ? `:${industryKey.toLowerCase().trim()}` : "";
+      const scopedKey = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}${sector}`;
+      const val = await redis.get(scopedKey);
       return Boolean(val);
     } catch {
       return false;
     }
   }
 
-  async markCityScanned(countryCode: string, city: string): Promise<void> {
+  async markCityScanned(countryCode: string, city: string, industryKey?: string): Promise<void> {
     try {
       const redis = getRedisClient();
-      const key = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}`;
-      await redis.setex(key, CITY_COOLDOWN_TTL_SECONDS, new Date().toISOString());
-      logger.info(`[BusinessEngine] 🏷 City cooldown flag set for 7 days: ${city} (${countryCode})`);
+      const sector = industryKey ? `:${industryKey.toLowerCase().trim()}` : "";
+      const scopedKey = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}${sector}`;
+      await redis.setex(scopedKey, CITY_COOLDOWN_TTL_SECONDS, new Date().toISOString());
+      logger.info(
+        `[BusinessEngine] 🏷 City cooldown flag set for 7 days: ${city} (${countryCode})${sector ? ` [${industryKey}]` : ""}`
+      );
     } catch (err: any) {
       logger.warn(`[BusinessEngine] markCityScanned error: ${err.message}`);
     }
   }
 
-  async clearCityCooldown(countryCode: string, city: string): Promise<void> {
+  async clearCityCooldown(countryCode: string, city: string, industryKey?: string): Promise<void> {
     try {
       const redis = getRedisClient();
-      const key = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}`;
-      await redis.del(key);
+      if (industryKey) {
+        const key = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}:${industryKey.toLowerCase().trim()}`;
+        await redis.del(key);
+      } else {
+        const pattern = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:${city.toLowerCase().trim()}*`;
+        const keys = await redis.keys(pattern);
+        if (keys.length > 0) await redis.del(...keys);
+      }
     } catch {}
+  }
+
+  async clearCountryCooldowns(countryCode: string): Promise<number> {
+    try {
+      const redis = getRedisClient();
+      const pattern = `${REDIS_CITY_COOLDOWN_PREFIX}${countryCode.toUpperCase()}:*`;
+      const keys = await redis.keys(pattern);
+      if (keys.length > 0) {
+        await redis.del(...keys);
+        logger.info(`[BusinessEngine] 🧹 Cleared ${keys.length} cooldown keys for country ${countryCode}`);
+      }
+      return keys.length;
+    } catch {
+      return 0;
+    }
+  }
+
+  async clearAllCooldowns(): Promise<number> {
+    try {
+      const redis = getRedisClient();
+      const pattern = `${REDIS_CITY_COOLDOWN_PREFIX}*`;
+      const keys = await redis.keys(pattern);
+      if (keys.length > 0) {
+        await redis.del(...keys);
+        logger.info(`[BusinessEngine] 🧹 Cleared ${keys.length} total city cooldown keys.`);
+      }
+      return keys.length;
+    } catch {
+      return 0;
+    }
   }
 
   private getCurrentCountryCode(): string {
@@ -862,29 +910,36 @@ export class GlobalBusinessMonitoringEngine {
 
       const cities = countryObj.cities;
 
-      // Find the next city in this country that is NOT in 7-day cooldown
+      // 1. Industry resolution first so cooldown is checked per industry
+      let industryObj = INDUSTRY_CATEGORIES.find((i) => i.key === this.industryKey);
+      if (!industryObj || this.industryKey === "all_industries") {
+        industryObj = INDUSTRY_CATEGORIES[(this.industryCursor % (INDUSTRY_CATEGORIES.length - 1)) + 1];
+      }
+      const activeIndustryKey = industryObj?.key || "all_industries";
+
+      // 2. Find the next city in this country that is NOT in 7-day cooldown for this industry
       let chosenCity: string | null = null;
       let checkCount = 0;
 
       while (checkCount < cities.length) {
         const candidate = cities[this.cityCursor % cities.length];
-        const inCooldown = await this.isCityInCooldown(countryCode, candidate);
+        const inCooldown = await this.isCityInCooldown(countryCode, candidate, activeIndustryKey);
         if (!inCooldown) {
           chosenCity = candidate;
           break;
         } else {
           logger.info(
-            `[BusinessEngine] ⏭ Skipping ${candidate} (${countryCode}) - already scanned within 7-day cooldown.`
+            `[BusinessEngine] ⏭ Skipping ${candidate} (${countryCode}) [${activeIndustryKey}] - already scanned within 7-day cooldown.`
           );
           this.cityCursor++;
           checkCount++;
         }
       }
 
-      // If ALL cities in this country have been scanned within 7 days:
+      // If ALL cities in this country have been scanned for this industry within 7 days:
       if (!chosenCity) {
         logger.info(
-          `[BusinessEngine] 🏁 All cities in ${countryObj.nameFa} (${countryCode}) scanned within the last 7 days. Switching to next market/industry.`
+          `[BusinessEngine] 🏁 All cities in ${countryObj.nameFa} (${countryCode}) scanned for ${industryObj?.nameFa || activeIndustryKey} within 7 days. Advancing industry/country.`
         );
         this.cityCursor = 0;
         this.industryCursor++;
@@ -896,12 +951,6 @@ export class GlobalBusinessMonitoringEngine {
       }
 
       const city = chosenCity;
-
-      // Industry resolution
-      let industryObj = INDUSTRY_CATEGORIES.find((i) => i.key === this.industryKey);
-      if (!industryObj || this.industryKey === "all_industries") {
-        industryObj = INDUSTRY_CATEGORIES[(this.industryCursor % (INDUSTRY_CATEGORIES.length - 1)) + 1];
-      }
 
       const terms = [
         ...this.customKeywords,
@@ -958,8 +1007,8 @@ export class GlobalBusinessMonitoringEngine {
         `[BusinessEngine] ✔ Completed tick for ${city}: ${tickDiscovered} harvested, ${tickNew} new opportunities created. Total in engine: ${this.newLeadsTotal}`
       );
 
-      // Flag this city in Redis with 7-day cooldown so it won't be redundantly re-scanned
-      await this.markCityScanned(countryCode, city);
+      // Flag this city + industry in Redis with 7-day cooldown so it won't be redundantly re-scanned for this sector
+      await this.markCityScanned(countryCode, city, activeIndustryKey);
 
       // Check 18:00 Asia/Tehran daily CSV report schedule for Motor 1
       await this.checkDailyReportSchedule().catch((repErr) => {

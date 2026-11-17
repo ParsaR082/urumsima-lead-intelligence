@@ -29,3 +29,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || "خطا در ارسال پیام" }, { status: 500 });
   }
 }
+
