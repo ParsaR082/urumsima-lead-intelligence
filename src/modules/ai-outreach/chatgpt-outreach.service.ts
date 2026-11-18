@@ -4,6 +4,7 @@ import { whatsappClient } from "@/modules/project-discovery/notifications/whatsa
 import { USER_PROFILE } from "@/config/user-profile";
 import { stripWebsiteUrls, businessOutreachEngine, BusinessTargetLanguage } from "./business-outreach-engine";
 import { detectBusinessNiche } from "./niche-personalization";
+import { businessDeepInspector, DeepBusinessInspectionResult } from "./business-deep-inspector";
 
 export interface GeneratedOutreach {
   draftId: string;
@@ -104,7 +105,23 @@ export class ChatGptOutreachService {
       summary: opp.summary,
     });
 
+    // 0. Perform Deep Business & Instagram Inspection before drafting outreach
+    let deepInspection: DeepBusinessInspectionResult | null = null;
+    try {
+      deepInspection = await businessDeepInspector.inspectBusiness(opportunityId);
+    } catch (inspErr: any) {
+      logger.warn(`[ChatGptOutreach] Deep inspection warning for ${opportunityId}: ${inspErr.message}`);
+    }
+
     const location = [opp.city, opp.countryName].filter(Boolean).join(", ");
+
+    const observedProductsText = deepInspection?.observedProducts?.length
+      ? deepInspection.observedProducts.join(", ")
+      : nicheInfo.productFocus;
+
+    const criticalNeedsText = deepInspection?.criticalDigitalNeeds?.length
+      ? deepInspection.criticalDigitalNeeds.map((n) => `  * ${n}`).join("\n")
+      : "  * Needs a dedicated, modern digital catalog/web presence to eliminate order chaos.";
 
     const geminiSummary = geminiData?.businessSummary || latestGemini?.businessSummary || "";
     const geminiReasons = Array.isArray(geminiData?.opportunityReasons)
@@ -143,25 +160,26 @@ CRITICAL TONE & PERSPECTIVE RULES (100% MANDATORY - STRICT TEAM VOICE):
    - The message must sound like a cohesive, professional software team reaching out together.
 
 CRITICAL PRODUCT & SERVICE PERSONALIZATION MANDATE (MANDATORY):
-- You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business!
-- Niche archetype: ${nicheInfo.niche} (${nicheInfo.productFocus}).
-- E.g. If shoe store / footwear: Praise their shoe models, leather quality, stitching craftsmanship, comfort, and footwear designs (e.g. in Persian: "کفش‌های بسیار باکیفیت و خوش‌دوختی دارید و واقعاً کیفیت متریال چرم و دوخت کارتان ستودنی است").
-- E.g. If restaurant / cafe: Praise their delicious culinary recipes, culinary taste, and welcoming dining atmosphere.
-- E.g. If clinic / dental: Praise patient care, gentle treatments, and clinic hygiene standards.
-- E.g. If automotive / repair: Praise diagnostic precision, mechanical expertise, and honest repairs.
-- E.g. If construction / architecture: Praise architectural aesthetics, structural solidity, and modern finishes.
-- E.g. If fashion / jewelry / retail: Praise collection design, aesthetic detail, and premium customer appeal.
-- NEVER send generic praise like "you have a great business in the industry". Talk directly and authentically about their concrete ${nicheInfo.productFocus}!
+- You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business: ${observedProductsText}!
+${
+  deepInspection?.hasInstagram
+    ? `- Explicitly state that our team inspected their Instagram profile (@${deepInspection.instagramHandle || "page"}) and was deeply impressed by their collection, product aesthetics, and craftsmanship.`
+    : ""
+}
+- Diagnose their exact operational bottleneck / digital need:
+${criticalNeedsText}
+- If they currently take orders through Instagram Direct or WhatsApp, highlight how manual order taking and inquiries create bottlenecks, and how an interactive dedicated web catalog / shop will automate their ordering process while preserving their high-touch customer care.
+- Connect the FREE interactive prototype offer directly to showcasing those specific products and solving that bottleneck.
 
 CRITICAL VALUE PROPOSITION & PROTOTYPE OFFER:
 1. Tailored Context:
    ${
      hasWebsite
        ? `- The business already has a website (${websiteUrl}). State that our team reviewed it and spotted practical opportunities to significantly boost mobile speed, interactive UX, and customer conversions.`
-       : `- The business currently does NOT have a dedicated corporate website. Emphasize how a modern, lightning-fast website designed by our team will act as a 24/7 digital showcase for their ${nicheInfo.productFocus} to attract clients in ${location} and elevate their brand prestige.`
+       : `- The business currently does NOT have a dedicated corporate website. Emphasize how a modern, lightning-fast website designed by our team will act as a 24/7 digital showcase for their ${observedProductsText} to attract clients in ${location} and elevate their brand prestige.`
    }
 2. Free Prototype Offer from the Team:
-   - Explicitly offer: "Our team can design and build an initial live interactive preview prototype of your new website completely for FREE with zero obligation, tailored specifically to highlight your ${nicheInfo.productFocus}. If you like our work, we can discuss taking it live together."
+   - Explicitly offer: "Our team can design and build an initial live interactive preview prototype of your new website completely for FREE with zero obligation, tailored specifically to highlight your ${observedProductsText}. If you like our work, we can discuss taking it live together."
 3. Human, Courteous, and Warm:
    - No robotic templates, no spammy buzzwords. Authentic and respectful peer-to-peer business communication.
 
@@ -177,18 +195,27 @@ ${options?.customInstructions ? `Additional user instructions: ${options.customI
 
     const userPrompt = `Target Business Context:
 Business Name: ${businessName}
-Niche Archetype: ${nicheInfo.niche} (${nicheInfo.productFocus})
+Niche Archetype: ${nicheInfo.niche} (${observedProductsText})
 Sector: ${category}
 Location: ${location}
 Target Channel: ${channel}
 Language: ${langObj.name}
+Instagram Footprint: ${deepInspection?.hasInstagram ? `${deepInspection.instagramUrl} (@${deepInspection.instagramHandle})` : "Not detected"}
+Instagram Bio / Content: ${deepInspection?.instagramBio || "None"}
+Current Sales Model: ${deepInspection?.salesModelObserved || "Direct orders"}
+Diagnosed Critical Needs:
+${criticalNeedsText}
+Authentic Admiration Points:
+${(deepInspection?.admirationPoints || []).map((a) => `* ${a}`).join("\n") || `* High quality of ${observedProductsText}`}
+Tailored Prototype Concept: ${deepInspection?.tailoredPrototypeProposal || nicheInfo.prototype.fa}
 
 MANDATORY RULES:
-1. Speak specifically about their real products/services (${nicheInfo.productFocus})! Praise their quality and craftsmanship authentically.
-2. Use ONLY "ما / تیم ما / We / Our team". Never use "من / I".
-3. Offer the free live prototype tailored to those specific offerings built by our team.
-4. Do NOT include any website URLs or links anywhere.
-5. End with the team signature specified in the system instructions.`;
+1. Speak specifically about their real products/services (${observedProductsText})! Praise their quality and craftsmanship authentically.
+${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and admiring their work.` : ""}
+3. Use ONLY "ما / تیم ما / We / Our team". Never use "من / I".
+4. Address their operational bottleneck and offer the free live prototype tailored to those specific offerings built by our team.
+5. Do NOT include any website URLs or links anywhere.
+6. End with the team signature specified in the system instructions.`;
 
     logger.info(
       `[ChatGptOutreach] Generating outreach for "${businessName}" in ${langObj.name} (${langObj.code})...`

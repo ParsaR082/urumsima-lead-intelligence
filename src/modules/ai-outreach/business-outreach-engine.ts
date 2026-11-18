@@ -6,6 +6,7 @@ import { whatsappClient } from "@/modules/project-discovery/notifications/whatsa
 import { GoogleGenAI } from "@google/genai";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { detectBusinessNiche, BusinessNicheInfo } from "./niche-personalization";
+import { businessDeepInspector, DeepBusinessInspectionResult } from "./business-deep-inspector";
 
 export interface BusinessTargetLanguage {
   code: string;
@@ -569,11 +570,27 @@ export class BusinessOutreachEngine {
 
     const location = [opp.city, opp.countryName].filter(Boolean).join(", ");
 
+    // 0. Perform Deep Business & Instagram Inspection before drafting outreach
+    let deepInspection: DeepBusinessInspectionResult | null = null;
+    try {
+      deepInspection = await businessDeepInspector.inspectBusiness(opportunityId);
+    } catch (inspErr: any) {
+      logger.warn(`[BusinessOutreach] Deep inspection warning for ${opportunityId}: ${inspErr.message}`);
+    }
+
     const websiteCondition = !hasWebsite
       ? "HAS_NO_WEBSITE"
       : isWeakWebsite
       ? "HAS_WEAK_WEBSITE"
       : "WEBSITE_UPGRADE_POTENTIAL";
+
+    const observedProductsText = deepInspection?.observedProducts?.length
+      ? deepInspection.observedProducts.join(", ")
+      : nicheInfo.productFocus;
+
+    const criticalNeedsText = deepInspection?.criticalDigitalNeeds?.length
+      ? deepInspection.criticalDigitalNeeds.map((n) => `  * ${n}`).join("\n")
+      : "  * Needs a modern, dedicated 24/7 web presence to capture high-intent customers.";
 
     // System prompt enforcing collective voice, native language, and deep personalization
     const systemPrompt = `You are writing on behalf of ${lang.team} at ${lang.company} (led by ${lang.lead}, ${lang.leadTitle}).
@@ -607,10 +624,18 @@ CRITICAL MANDATE 2: STRICT NATIVE MONOLINGUAL OUTPUT (NO ENGLISH DEFAULTING):
 - If target is Russian: 100% pure Russian script.
 - If target is Turkish: 100% pure Turkish language.
 
-CRITICAL MANDATE 3: DEEP PRODUCT & SERVICE PERSONALIZATION (NO GENERIC TEMPLATES):
-- Every message MUST be unique, thoughtful, and specifically tailored to "${opp.title}".
-- Speak specifically about their real products/services (${nicheInfo.productFocus}). E.g. for shoes, praise the footwear collection, stitching, leather quality, and comfort; for a restaurant, praise their culinary flavors and dishes; for a clinic, praise patient care.
-- Connect the FREE interactive prototype offer directly to showcasing those specific products/services.
+CRITICAL MANDATE 3: DEEP BUSINESS & INSTAGRAM DIAGNOSTIC GROUNDING (MANDATORY):
+- Every message MUST be unique, thoughtful, and deeply grounded in our inspection of "${opp.title}".
+- Speak specifically about their real products/services: ${observedProductsText}.
+${
+  deepInspection?.hasInstagram
+    ? `- Mention that our team reviewed their Instagram profile (@${deepInspection.instagramHandle || "page"}) and was genuinely impressed by their items, post presentation, and craftsmanship.`
+    : ""
+}
+- Address their diagnosed operational need / bottleneck:
+${criticalNeedsText}
+- If they currently take orders through Instagram Direct or WhatsApp, highlight how manual order taking and inquiries create bottlenecks, and how an interactive dedicated web catalog / shop will automate their ordering process while preserving their high-touch customer care.
+- Connect the FREE interactive prototype offer directly to showcasing those specific products and solving that bottleneck.
 
 CRITICAL MANDATE 4 - NO WEBSITE URLS:
 - DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
@@ -631,11 +656,19 @@ OUTPUT FORMAT: Return STRICT JSON:
     const userPrompt = `Target Business Context:
 - Name: ${opp.title}
 - Detected Archetype / Niche: ${nicheInfo.niche}
-- Core Product / Service Focus: ${nicheInfo.productFocus}
+- Core Product / Service Focus: ${observedProductsText}
 - Industry / Sector: ${category}
 - Specific Labels / Keywords: ${categoryLabels.join(", ") || category}
 - Location: ${location}
 - Summary / Details: ${opp.summary || ""}
+- Instagram Footprint: ${deepInspection?.hasInstagram ? `${deepInspection.instagramUrl} (@${deepInspection.instagramHandle})` : "Not detected"}
+- Instagram Bio / Content: ${deepInspection?.instagramBio || "None"}
+- Current Sales Model: ${deepInspection?.salesModelObserved || "Direct orders"}
+- Diagnosed Critical Digital Needs:
+${criticalNeedsText}
+- Authentic Admiration Points:
+${(deepInspection?.admirationPoints || []).map((a) => `  * ${a}`).join("\n") || `  * High quality of ${observedProductsText}`}
+- Tailored Prototype Solution: ${deepInspection?.tailoredPrototypeProposal || nicheInfo.prototype.fa}
 - Website Condition: ${websiteCondition} (${websiteUrl || "No website found"})
 - Target Channel: ${channel}
 - Target Language: ${lang.name} (code: ${lang.code})
@@ -643,8 +676,9 @@ OUTPUT FORMAT: Return STRICT JSON:
 MANDATORY RULES:
 1. Write 100% strictly in ${lang.name} (code: ${lang.code}).
 2. Speak as WE / OUR TEAM ("ما / تیم ما"). Never use "I / me / من".
-3. Speak specifically and admiringly about their real products/services (${nicheInfo.productFocus}).
-4. Offer the free live prototype tailored to those specific offerings!`;
+3. Speak specifically and admiringly about their real products/services (${observedProductsText}).
+${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and seeing their great work.` : ""}
+5. Offer the free live prototype tailored to solve their specific bottleneck and showcase those offerings!`;
 
     let parsedResult: { subject: string; body: string } | null = null;
 
@@ -793,7 +827,7 @@ MANDATORY RULES:
 
     // 4. Deterministic Fail-safe Template
     if (!parsedResult || !parsedResult.body) {
-      parsedResult = this.generateDeterministicBusinessPitch(opp, b, lang, websiteCondition, nicheInfo);
+      parsedResult = this.generateDeterministicBusinessPitch(opp, b, lang, websiteCondition, nicheInfo, deepInspection);
     }
 
     const subject = parsedResult.subject || `Idea for ${opp.title} - UrumSima`;
@@ -946,7 +980,8 @@ ${waLink}
     b: any,
     lang: BusinessTargetLanguage,
     websiteCondition: string,
-    nicheInfo?: BusinessNicheInfo
+    nicheInfo?: BusinessNicheInfo,
+    deepInspection?: DeepBusinessInspectionResult | null
   ): { subject: string; body: string } {
     const city = opp.city || (lang.code === "fa" ? "منطقه شما" : "your area");
     const niche =
@@ -962,6 +997,14 @@ ${waLink}
     const getPraise = (code: string) => niche.praise[code] || niche.praise.en;
     const getPrototype = (code: string) => niche.prototype[code] || niche.prototype.en;
 
+    const instaMentionFa = deepInspection?.hasInstagram
+      ? `\n\nهمچنین تیم ما صفحه اینستاگرام مجموعه شما (${deepInspection.instagramHandle ? `@${deepInspection.instagramHandle}` : "پیج اینستاگرام"}) و تنوع مدل‌ها و کیفیت کارتان را با دقت بررسی کرد و ظرافت فعالیت شما مورد تحسین تیم ما قرار گرفت.`
+      : "";
+
+    const needsMentionFa = deepInspection?.criticalDigitalNeeds?.length
+      ? `\n\nبررسی‌های فنی تیم ما نشان داد که در حال حاضر ثبت سفارشات یا پاسخگویی به استعلامات عمدتاً به صورت دستی در دایرکت و پیام‌رسان‌ها انجام می‌شود که زمان زیادی از تیم شما می‌گیرد؛ یک وب‌سایت کاتالوگ و فروشگاهی مستقل می‌تواند تمام این فرآیند را کاملاً خودکار، ۲۴ ساعته و بدون خطا نماید.`
+      : "";
+
     // 1. Persian (فارسی) - کاملاً از زبان «ما» و «تیم ما»
     if (lang.code === "fa") {
       const subject = `پیشنهاد طراحی نمونه اولیه وب‌سایت برای ${opp.title} - شرکت اروم‌سیما`;
@@ -970,13 +1013,13 @@ ${waLink}
 ما در تیم توسعه و مهندسی نرم‌افزار شرکت اروم‌سیما (UrumSima) این پیام را برای شما ارسال می‌کنیم.
 
 طی بررسی‌های اخیر تیم ما روی فعالیت‌های تجاری برتر در شهر ${city}، با محصولات و خدمات ارزشمند مجموعه ${opp.title} آشنا شدیم.
-${getPraise("fa")}
+${getPraise("fa")}${instaMentionFa}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
     ? `بررسی‌های تیم ما نشان داد که در حال حاضر وب‌سایت رسمی و مستقلی برای مجموعه شما ثبت نشده است. داشتن یک وب‌سایت مدرن و پرسرعت می‌تواند به عنوان یک شعبه آنلاین ۲۴ ساعته عمل کرده و کیفیت محصولات و خدمات شما را به هزاران مشتری جدید معرفی کند.`
     : `تیم ما وب‌سایت فعلی شما را بررسی کرد؛ ارتقای رابط کاربری، افزایش چشمگیر سرعت موبایل و ساختار مدرن می‌تواند بازدیدکنندگان را به مشتریان قطعی و وفادار تبدیل کند.`
-}
+}${needsMentionFa}
 
 پیشنهاد اختصاصی تیم ما برای شما:
 تیم فنی ما می‌تواند ${getPrototype("fa")} را به صورت کاملاً رایگان به عنوان «پیش‌نمایش و نمونه اولیه زنده» برای ${opp.title} طراحی و پیاده‌سازی کند. شما و همکارانتان می‌توانید این نمونه اولیه را مشاهده فرمایید و چنانچه کاملاً مطابق سلیقه و استانداردهای شما بود، پروژه را با هم نهایی و فعال کنیم.
