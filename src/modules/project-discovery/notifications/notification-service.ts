@@ -41,6 +41,7 @@ export class NotificationService {
       aiProposalText?: string;
       aiProposalSubject?: string;
       outreachChannel?: string;
+      outreachStatus?: string;
     }
   ): Promise<{ notified: boolean; channelsNotified: string[] }> {
     const opp = await prisma.opportunity.findUnique({
@@ -129,6 +130,7 @@ export class NotificationService {
     const aiProposalText = extraOptions?.aiProposalText || latestDraft?.body;
     const aiProposalSubject = extraOptions?.aiProposalSubject || latestDraft?.subject;
     const outreachChannel = extraOptions?.outreachChannel || latestDraft?.channel;
+    const outreachStatus = extraOptions?.outreachStatus || (latestDraft?.status === "SENT" ? "SENT_AUTOMATICALLY" : "DRAFT_READY");
 
     const msg: NotificationMessage = {
       opportunityId: opp.id,
@@ -152,6 +154,7 @@ export class NotificationService {
       aiProposalText,
       aiProposalSubject,
       outreachChannel,
+      outreachStatus,
     };
 
     const channelsNotified: string[] = [];

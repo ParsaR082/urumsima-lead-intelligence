@@ -190,6 +190,7 @@ export class GlobalOpportunityMonitoringEngine {
                 aiProposalText: aiProposal?.body,
                 aiProposalSubject: aiProposal?.subject,
                 outreachChannel: aiProposal?.channel,
+                outreachStatus: aiProposal?.outreachStatus,
               });
             } catch (classErr: any) {
               logger.warn(`[MonitoringEngine] AI classification deferred for ${ingestRes.opportunityId}: ${classErr.message}`);

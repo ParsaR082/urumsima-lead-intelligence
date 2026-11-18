@@ -101,18 +101,31 @@ export class WhatsAppNotificationAdapter implements NotificationChannelAdapter {
     let contactSection = "";
     if (message.hasDirectContact) {
       const methodLabels: Record<string, string> = {
-        EMAIL: "ایمیل مستقیم 📧",
-        WHATSAPP: "واتساپ 💬",
+        EMAIL: "ایمیل مستقیم کارفرما 📧",
+        WHATSAPP: "واتساپ مستقیم 💬",
         PHONE: "تلفن مستقیم 📞",
         WEBSITE_FORM: "فرم تماس وب‌سایت 🌐",
         SOCIAL_PROFILE: "پروفایل عمومی 🔗",
         TELEGRAM: "تلگرام ✈️",
       };
       const methodText = methodLabels[message.primaryContactMethod || ""] || message.primaryContactMethod || "اطلاعات تماس مستقیم";
-      contactSection = `\n\n🟢 *اطلاعات تماس مستقیم (بدون واسطه):*
-- روش تماس: ${methodText}
-- اطلاعات: ${message.primaryContactValue || "مشاهده در منبع"}
-- وضعیت: ${message.primaryContactVerificationStatus === "EXTRACTED_PUBLIC" ? "عمومی و ثبت‌شده ✅" : "بررسی‌نشده ⚠️"}${message.primaryContactUrl ? `\n- آدرس منبع تماس: ${message.primaryContactUrl}` : ""}`;
+
+      let emailActionLink = "";
+      if (message.primaryContactMethod === "EMAIL" && message.primaryContactValue) {
+        const encodedSubject = encodeURIComponent(message.aiProposalSubject || `Proposal: ${message.originalTitle}`);
+        const encodedBody = encodeURIComponent(message.aiProposalText || "");
+        const mailto = `mailto:${message.primaryContactValue}?subject=${encodedSubject}&body=${encodedBody}`;
+        emailActionLink = `\n\n📬 *ارسال سریع به کارفرما با یک کلیک (باز شدن جیمیل با متن آماده):*\n${mailto}`;
+      }
+
+      const statusText = message.outreachStatus === "SENT_AUTOMATICALLY"
+        ? "ایمیل به صورت خودکار به کارفرما ارسال شد ✅"
+        : "پیش‌نویس پیشنهاد آماده است 📝";
+
+      contactSection = `\n\n🟢 *اطلاعات تماس مستقیم کارفرما (بدون واسطه):*
+- روش ارتباط: ${methodText}
+- آدرس/شماره تماس: ${message.primaryContactValue || "مشاهده در منبع"}
+- وضعیت ارسال: ${statusText}${message.primaryContactUrl ? `\n- آدرس صفحه آگهی: ${message.primaryContactUrl}` : ""}${emailActionLink}`;
     } else {
       contactSection = `\n\n⚪ *وضعیت ارتباط:* نیازمند ثبت‌نام و چت داخلی در پلتفرم واسطه (${message.sourceName})`;
     }

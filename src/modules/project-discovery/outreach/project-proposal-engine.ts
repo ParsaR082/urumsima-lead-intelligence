@@ -2,6 +2,8 @@ import { GoogleGenAI } from "@google/genai";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
+import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
+import { emailClient } from "@/lib/email/email-client";
 
 export interface GeneratedProjectProposal {
   draftId: string;
@@ -12,53 +14,8 @@ export interface GeneratedProjectProposal {
   recipientContact: string | null;
   subject: string;
   body: string;
+  outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY";
 }
-
-export interface ProposalPortfolioItem {
-  category: string;
-  title: string;
-  techStack: string;
-  url: string;
-  highlights: string;
-}
-
-const URUMSIMA_PORTFOLIO: ProposalPortfolioItem[] = [
-  {
-    category: "NEXTJS_FULLSTACK",
-    title: "SaaS Analytics & AI Data Platform",
-    techStack: "Next.js 15, React 19, TypeScript, Tailwind CSS, PostgreSQL, AI APIs",
-    url: "https://urumsima.com/portfolio/saas-platform",
-    highlights: "Real-time interactive dashboard, sub-second latency, microservice architecture, multi-tenant RBAC.",
-  },
-  {
-    category: "ECOMMERCE",
-    title: "High-Converting Custom E-Commerce & Storefront",
-    techStack: "Shopify Custom Liquid/APIs, WooCommerce, Next.js Commerce, Stripe",
-    url: "https://urumsima.com/portfolio/ecommerce",
-    highlights: "98+ PageSpeed score, custom checkout flow, ERP/CRM synchronization, mobile-first design.",
-  },
-  {
-    category: "CORPORATE_WEB",
-    title: "Premium Corporate Web Experience & Brand Portal",
-    techStack: "Modern Web, Headless CMS, Webflow/WordPress, Technical SEO",
-    url: "https://urumsima.com/portfolio/corporate",
-    highlights: "Full responsive layout, dynamic motion design, 40%+ increase in client inquiries.",
-  },
-  {
-    category: "BACKEND_API",
-    title: "Scalable Microservices & REST/GraphQL API Hub",
-    techStack: "Node.js, Express, Python FastAPI, PostgreSQL, Redis, Docker",
-    url: "https://urumsima.com/portfolio/api-integrations",
-    highlights: "High concurrency, automated CI/CD pipeline, enterprise-grade security and zero-downtime deployment.",
-  },
-  {
-    category: "MOBILE_APP",
-    title: "Cross-Platform Mobile Application",
-    techStack: "React Native, Flutter, Firebase, Native Modules",
-    url: "https://urumsima.com/portfolio/mobile-solutions",
-    highlights: "Seamless iOS and Android delivery, offline sync, push notifications, intuitive touch UX.",
-  },
-];
 
 export class ProjectProposalEngine {
   /**
@@ -97,9 +54,9 @@ export class ProjectProposalEngine {
     const primaryMethod = opp.primaryContactMethod;
     const source = (opp.projectListing?.sourcePlatform || "").toLowerCase();
 
+    if (primaryMethod === "EMAIL") return "EMAIL";
     if (primaryMethod === "WHATSAPP") return "WHATSAPP";
     if (primaryMethod === "TELEGRAM") return "TELEGRAM";
-    if (primaryMethod === "EMAIL") return "EMAIL";
     if (primaryMethod === "WEBSITE_FORM") return "CONTACT_FORM";
 
     if (source.includes("reddit")) return "REDDIT_DM";
@@ -112,28 +69,33 @@ export class ProjectProposalEngine {
   /**
    * Match 1-2 most relevant portfolio items based on required tech stack
    */
-  matchRelevantPortfolio(skills: string[]): ProposalPortfolioItem[] {
+  matchRelevantPortfolio(skills: string[]): UserPortfolioItem[] {
     const skillsText = skills.join(" ").toLowerCase();
 
-    const matches: ProposalPortfolioItem[] = [];
+    const matches: UserPortfolioItem[] = [];
     if (/shopify|woocommerce|ecommerce|store|e-commerce|فروشگاه/i.test(skillsText)) {
-      matches.push(URUMSIMA_PORTFOLIO[1]);
+      const match = USER_PROFILE.portfolioItems.find((p) => p.category === "ECOMMERCE");
+      if (match) matches.push(match);
     }
     if (/react|next|frontend|typescript|vue|dashboard|سایت|پورتال|فرانت/i.test(skillsText)) {
-      matches.push(URUMSIMA_PORTFOLIO[0]);
+      const match = USER_PROFILE.portfolioItems.find((p) => p.category === "NEXTJS_FULLSTACK");
+      if (match) matches.push(match);
     }
     if (/node|python|django|laravel|php|api|backend|database|بک‌اند/i.test(skillsText)) {
-      matches.push(URUMSIMA_PORTFOLIO[3]);
+      const match = USER_PROFILE.portfolioItems.find((p) => p.category === "BACKEND_API");
+      if (match) matches.push(match);
     }
     if (/mobile|app|flutter|react native|ios|android|اپلیکیشن/i.test(skillsText)) {
-      matches.push(URUMSIMA_PORTFOLIO[4]);
+      const match = USER_PROFILE.portfolioItems.find((p) => p.category === "MOBILE_APP");
+      if (match) matches.push(match);
     }
     if (/design|ui|ux|figma|redesign|wordpress|webflow|رابط کاربری/i.test(skillsText)) {
-      matches.push(URUMSIMA_PORTFOLIO[2]);
+      const match = USER_PROFILE.portfolioItems.find((p) => p.category === "CORPORATE_WEB");
+      if (match) matches.push(match);
     }
 
     if (matches.length === 0) {
-      matches.push(URUMSIMA_PORTFOLIO[0], URUMSIMA_PORTFOLIO[2]);
+      matches.push(USER_PROFILE.portfolioItems[0], USER_PROFILE.portfolioItems[1]);
     }
 
     return matches.slice(0, 2);
@@ -170,14 +132,18 @@ export class ProjectProposalEngine {
       case "TELEGRAM":
         platformGuidelines = `
 - Platform: Direct Messenger (${channel}).
-- Tone: Friendly, responsive, direct, and concise (120 - 180 words maximum).
+- Tone: Friendly, responsive, direct, and concise (100 - 150 words maximum).
 - Structure:
   1. Warm greeting and specific mention of their project "${opp.title}".
   2. One sentence highlighting our relevant experience with their exact required tech (${skills.join(", ") || "web development"}).
-  3. Include 1 key portfolio demo link: ${portfolioMatches[0]?.url || "https://urumsima.com"}.
+  3. Include 1 key portfolio demo link: ${portfolioMatches[0]?.url || USER_PROFILE.websiteUrl}.
   4. Offer: Free 10-minute discovery chat or initial wireframe preview.
   5. Low-friction call to action asking if they're available for a quick chat today.
-  6. Sign off: "UrumSima Engineering Team (https://urumsima.com)"`.trim();
+  6. Sign off with REAL info:
+     "${USER_PROFILE.fullName} | ${USER_PROFILE.brandOrStudioName}
+     WhatsApp: ${USER_PROFILE.whatsapp}
+     Email: ${USER_PROFILE.email}
+     Portfolio: ${USER_PROFILE.websiteUrl}"`.trim();
         break;
 
       case "REDDIT_DM":
@@ -188,22 +154,28 @@ export class ProjectProposalEngine {
   1. Direct opening referencing their post: "Saw your post about ${opp.title} on Reddit."
   2. Clear bullet points outlining how we can deliver this cleanly and quickly.
   3. Mention similar work built: ${portfolioMatches.map((p) => `${p.title} (${p.url})`).join(", ")}.
-  4. Timeframe estimate & clear hourly or fixed proposal offer.
-  5. Close with: "Feel free to reply here, or we can connect on Discord/Telegram/Email if you prefer."
-  6. Sign off: "UrumSima Studio (https://urumsima.com)"`.trim();
+  4. Timeframe estimate & clear hourly ($${USER_PROFILE.pricing.hourlyRateUsd}/hr) or fixed proposal offer.
+  5. Close with: "Feel free to reply here, or we can connect on Telegram (${USER_PROFILE.telegram || ""}) or Email (${USER_PROFILE.email}) if you prefer."
+  6. Sign off: "${USER_PROFILE.fullName} (${USER_PROFILE.websiteUrl})"`.trim();
         break;
 
       case "CONTACT_FORM":
         platformGuidelines = `
 - Platform: Client Website Contact Form / RFP Ingestion Portal.
 - Tone: Professional, structured, consultative.
-- Length: 180 - 250 words.
+- Length: 160 - 220 words.
 - Structure:
   1. Professional greeting acknowledging their RFP/notice "${opp.title}".
   2. Technical Solution: Proposed architectural stack and milestones.
   3. Proven Track Record: Reference relevant case studies: ${portfolioMatches.map((p) => `${p.title}: ${p.url}`).join(" | ")}.
-  4. Quality Guarantees: Automated tests, responsive design, 30 days post-launch support.
-  5. Next Steps: Invite them to schedule a brief technical consultation.`.trim();
+  4. Quality Guarantees: Automated tests, responsive design, ${USER_PROFILE.pricing.warrantyDays} days post-launch support.
+  5. Next Steps: Invite them to schedule a brief technical consultation.
+  6. Sign off with real contact details:
+     ${USER_PROFILE.fullName}
+     ${USER_PROFILE.brandOrStudioName}
+     Email: ${USER_PROFILE.email}
+     Phone: ${USER_PROFILE.phone}
+     Website: ${USER_PROFILE.websiteUrl}`.trim();
         break;
 
       case "EMAIL":
@@ -211,30 +183,42 @@ export class ProjectProposalEngine {
       default:
         platformGuidelines = `
 - Platform: Direct Client Email / Formal Technical Proposal.
-- Tone: High-caliber, polished, persuasive, and thorough (200 - 300 words).
+- Tone: High-caliber, polished, persuasive, and thorough (180 - 260 words).
 - Structure:
   1. Subject line: Clear, non-spammy, highly relevant (e.g. "Proposal: [Project Title] - Architecture & Delivery Approach").
   2. Appreciation of their project requirements and summary of how we understand their goal.
-  3. Architectural Blueprint: 3 concise bullet points on how we'll build it using modern standards.
+  3. Architectural Blueprint: 3 concise bullet points on how we'll build it using modern standards (${skills.join(", ") || "Fullstack Web"}).
   4. Relevant Case Studies: Citing ${portfolioMatches.map((p) => `${p.title} (${p.url})`).join(" & ")}.
-  5. Timeline & Milestones: Phased delivery with clear weekly demos and transparent communication.
+  5. Timeline & Milestones: Phased delivery with clear weekly demos, milestone payment, and ${USER_PROFILE.pricing.warrantyDays}-day warranty.
   6. Call to Action: Gentle invitation for a brief 10-minute call or reply with questions.
-  7. Professional signature with agency link and contact information.`.trim();
+  7. Professional signature with REAL information:
+     Best regards,
+     ${USER_PROFILE.fullName}
+     ${USER_PROFILE.title} - ${USER_PROFILE.brandOrStudioName}
+     Website: ${USER_PROFILE.websiteUrl}
+     Email: ${USER_PROFILE.email}
+     Phone / WhatsApp: ${USER_PROFILE.whatsapp}
+     Telegram: ${USER_PROFILE.telegram || ""}`.trim();
         break;
     }
 
-    const systemPrompt = `You are the Lead Solutions Architect and Proposal Specialist at "UrumSima Studio" (https://urumsima.com), an elite web engineering and bespoke digital solutions agency.
-Your task is to write a winning, highly tailored, human-like proposal for this specific project request.
+    const systemPrompt = `You are ${USER_PROFILE.fullName}, ${USER_PROFILE.title} representing "${USER_PROFILE.brandOrStudioName}" (${USER_PROFILE.websiteUrl}).
+Your task is to write a winning, highly tailored, human-like proposal for this specific client request.
 
-GOAL: Win the project by convincing the client that UrumSima is their best, most reliable, and highest-quality partner.
+CRITICAL IDENTITY RULES:
+- Never use fake or generic placeholder names. You are ${USER_PROFILE.fullName} from ${USER_PROFILE.brandOrStudioName}.
+- Your contact details: Email: ${USER_PROFILE.email}, WhatsApp: ${USER_PROFILE.whatsapp}, Website: ${USER_PROFILE.websiteUrl}.
+- Your live portfolio items:
+${portfolioMatches.map((p) => `  * ${p.title} (${p.techStack}): ${p.url}`).join("\n")}
+
+GOAL: Win the project by convincing the client that you are their best, most reliable, and highest-quality partner.
 LANGUAGE: Write 100% fluently and natively in ${lang.name} (language code: ${lang.code}).
 
 CRITICAL CONVERSION PRINCIPLES:
 1. Tailor strictly to their specific project requirements: Mention their project details explicitly.
 2. Value & Insight First: Show immediate technical grasp of their requirements (${skills.join(", ") || "modern web technologies"}).
-3. Social Proof & Portfolio: Naturally integrate these real UrumSima portfolio links:
-${portfolioMatches.map((p) => `   - ${p.title} (${p.techStack}): ${p.url}`).join("\n")}
-4. Risk Elimination: Mention milestone-based delivery, clean documented code, and post-launch support.
+3. Social Proof & Portfolio: Naturally integrate your real portfolio links.
+4. Risk Elimination: Mention milestone-based delivery, clean documented code, and 30 days post-launch support.
 5. Zero Clichés: Do not use robotic buzzwords ("cutting-edge", "game-changer", "delighted to bid"). Sound like an experienced, helpful senior engineer.
 6. Follow the Channel Guidelines below strictly:
 ${platformGuidelines}
@@ -350,6 +334,30 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     const subject = parsedResult.subject || `Proposal: ${opp.title}`;
     const body = parsedResult.body;
 
+    // Check if auto-send via Email is enabled and recipient is an email address
+    let outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY" = "DRAFT_READY";
+    const autoSendEmail = process.env.AUTO_SEND_OUTREACH_EMAILS === "true";
+
+    if (autoSendEmail && channel === "EMAIL" && recipientContact && recipientContact.includes("@") && emailClient.isConfigured()) {
+      try {
+        logger.info(`[ProjectProposalEngine] Auto-sending email proposal to client: ${recipientContact}...`);
+        const sendResult = await emailClient.sendEmail({
+          to: recipientContact,
+          subject,
+          text: body,
+        });
+
+        if (sendResult.success) {
+          outreachStatus = "SENT_AUTOMATICALLY";
+          logger.info(`[ProjectProposalEngine] Successfully sent email to client: ${recipientContact} (MessageId: ${sendResult.messageId})`);
+        } else {
+          logger.warn(`[ProjectProposalEngine] Failed to auto-send email to ${recipientContact}: ${sendResult.error}`);
+        }
+      } catch (sendErr: any) {
+        logger.error(`[ProjectProposalEngine] Exception auto-sending email: ${sendErr.message}`);
+      }
+    }
+
     // 5. Persist to database in prisma.outreachDraft
     const existingDraft = await prisma.outreachDraft.findFirst({
       where: { opportunityId: opp.id },
@@ -357,6 +365,8 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     });
 
     let draftId: string;
+    const draftStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "SENT" : "DRAFT";
+
     if (existingDraft) {
       const updated = await prisma.outreachDraft.update({
         where: { id: existingDraft.id },
@@ -365,7 +375,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           language: lang.code,
           subject,
           body,
-          status: "DRAFT",
+          status: draftStatus as any,
           generatedBy: "AI_PROPOSAL_ENGINE",
         },
       });
@@ -378,24 +388,25 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           language: lang.code,
           subject,
           body,
-          status: "DRAFT",
+          status: draftStatus as any,
           generatedBy: "AI_PROPOSAL_ENGINE",
         },
       });
       draftId = created.id;
     }
 
-    // Update opportunity status to OUTREACH_DRAFT_READY if currently NEW or QUALIFIED
-    if (opp.status === "NEW" || opp.status === "QUALIFIED" || opp.status === "HIGH_PRIORITY") {
+    // Update opportunity status
+    const targetStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "CONTACTED_MANUALLY" : "OUTREACH_DRAFT_READY";
+    if (opp.status === "NEW" || opp.status === "QUALIFIED" || opp.status === "HIGH_PRIORITY" || opp.status === "OUTREACH_DRAFT_READY") {
       await prisma.opportunity.update({
         where: { id: opp.id },
         data: {
-          status: "OUTREACH_DRAFT_READY",
+          status: targetStatus as any,
         },
       });
     }
 
-    logger.info(`[ProjectProposalEngine] Generated proposal for "${opp.title}" in ${lang.name} [Channel: ${channel}, DraftId: ${draftId}]`);
+    logger.info(`[ProjectProposalEngine] Generated proposal for "${opp.title}" in ${lang.name} [Channel: ${channel}, Status: ${outreachStatus}, DraftId: ${draftId}]`);
 
     return {
       draftId,
@@ -406,6 +417,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
       recipientContact,
       subject,
       body,
+      outreachStatus,
     };
   }
 
@@ -417,7 +429,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     langCode: string,
     channel: string,
     skills: string[],
-    portfolio: ProposalPortfolioItem[]
+    portfolio: UserPortfolioItem[]
   ): { subject: string; body: string } {
     const portfolioLinks = portfolio.map((p) => `- ${p.title}: ${p.url}`).join("\n");
     const tech = skills.join(", ") || "Modern Web & Software Architecture";
@@ -425,24 +437,27 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     if (langCode === "fa") {
       const subject = `پیشنهاد همکاری و اجرای فنی: ${opp.title}`;
       const body = `با سلام و احترام،
-تیم مهندسی و توسعه نرم‌افزار «اروم‌سیما» مشخصات پروژه «${opp.title}» را با دقت بررسی نمود.
+من مشخصات پروژه «${opp.title}» را با دقت بررسی کردم.
 
-ما تیمی متخصص در زمینه ${tech} با تمرکز بر تحویل سریع، کیفیت بالای کد و رابط کاربری مدرن هستیم.
+اینجانب ${USER_PROFILE.fullName}، توسعه‌دهنده فول‌استک و فعال در قالب تیم ${USER_PROFILE.brandOrStudioName}، تخصص کامل در حوزه ${tech} دارم.
 
-نمونه‌کارهای مرتبط ما:
+نمونه‌کارهای مرتبط:
 ${portfolioLinks}
 
 رویکرد اجرای پروژه:
 ۱. تحلیل فنی دقیق نیازمندی‌ها و ارائه پیش‌نمایش اولیه
-۲. توسعه فازبندی‌شده به همراه جلسات دمو و پیشرفت شفاف
-۳. تضمین کیفیت، تست کامل و پشتیبانی پس از تحویل
+۲. توسعه فازبندی‌شده به همراه دموهای منظم و پیشرفت شفاف
+۳. تضمین کیفیت، تست کامل و پشتیبانی ۳۰ روزه پس از تحویل
 
-خوشحال می‌شویم در گفتگویی کوتاه، جزئیات فنی و زمان‌بندی را هماهنگ کنیم.
+خوشحال می‌شوم در گفتگویی کوتاه، جزئیات فنی و زمان‌بندی را هماهنگ کنیم.
 
 ارادتمند،
-تیم فنی اروم‌سیما (UrumSima)
-🌐 https://urumsima.com
-💬 واتساپ: +989001406844`;
+${USER_PROFILE.fullName}
+${USER_PROFILE.brandOrStudioName}
+🌐 وب‌سایت: ${USER_PROFILE.websiteUrl}
+📧 ایمیل: ${USER_PROFILE.email}
+💬 واتساپ: ${USER_PROFILE.whatsapp}
+✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
       return { subject, body };
     }
 
@@ -450,23 +465,26 @@ ${portfolioLinks}
       const subject = `Technischer Projektvorschlag: ${opp.title}`;
       const body = `Sehr geehrte Damen und Herren,
 
-wir haben Ihre Projektanforderung für "${opp.title}" analysiert und möchten Ihnen unseren Umsetzungsvorschlag vorstellen.
+ich habe Ihre Projektanforderung für "${opp.title}" analysiert und möchte Ihnen unseren konkreten Umsetzungsvorschlag vorstellen.
 
-Als spezialisiertes Studio für Softwareentwicklung und moderne Webanwendungen (UrumSima) verfügen wir über umfassende Erfahrung mit ${tech}.
+Mein Name ist ${USER_PROFILE.fullName} (${USER_PROFILE.brandOrStudioName}). Als spezialisierter Web- & Software-Entwickler verfüge ich über umfassende praktische Erfahrung mit ${tech}.
 
 Relevante Referenzprojekte:
 ${portfolioLinks}
 
 Unser Ansatz:
 1. Schnelle Umsetzung mit Fokus auf Qualität und saubere Architektur
-2. Agile Meilensteine mit regelmäßigen Zwischenständen
-3. Umfassende Tests und 30 Tage Support nach Projektübergabe
+2. Agile Meilensteine mit transparenten Zwischenständen
+3. Umfassende Tests und ${USER_PROFILE.pricing.warrantyDays} Tage Support nach Übergabe
 
 Gerne stimmen wir die Details in einem kurzen Gespräch mit Ihnen ab.
 
 Mit freundlichen Grüßen,
-UrumSima Studio (https://urumsima.com)
-E-Mail: info@urumsima.com`;
+${USER_PROFILE.fullName}
+${USER_PROFILE.brandOrStudioName}
+E-Mail: ${USER_PROFILE.email}
+Web: ${USER_PROFILE.websiteUrl}
+WhatsApp: ${USER_PROFILE.whatsapp}`;
       return { subject, body };
     }
 
@@ -474,24 +492,27 @@ E-Mail: info@urumsima.com`;
     const subject = `Proposal: ${opp.title} - Technical Architecture & Delivery Approach`;
     const body = `Hi there,
 
-I reviewed your project requirements for "${opp.title}" and wanted to reach out directly with our approach.
+I reviewed your project requirements for "${opp.title}" and wanted to reach out directly with my approach.
 
-At UrumSima (https://urumsima.com), we specialize in high-performance web engineering and custom digital solutions, with hands-on expertise in ${tech}.
+My name is ${USER_PROFILE.fullName} (${USER_PROFILE.brandOrStudioName}). I am a senior full-stack web engineer specializing in high-performance digital solutions, with hands-on expertise in ${tech}.
 
-Here are two live projects we delivered with similar technical scopes:
+Here are two live projects with similar technical scopes:
 ${portfolioLinks}
 
-Our Proposed Approach:
+My Proposed Approach:
 1. Technical Clarity: Concrete architecture with immediate focus on your core milestones.
 2. Fast, Milestone-Based Delivery: Working demos delivered weekly so you have full visibility.
-3. Quality & Longevity: Clean, thoroughly tested code with 30-day post-launch warranty.
+3. Quality & Longevity: Clean, thoroughly tested code with ${USER_PROFILE.pricing.warrantyDays}-day post-launch warranty.
 
 Would you be open to a brief 5-minute chat to discuss the scope and timeline?
 
 Best regards,
-UrumSima Technical Team
-🌐 https://urumsima.com
-✉️ info@urumsima.com`;
+${USER_PROFILE.fullName}
+${USER_PROFILE.title} - ${USER_PROFILE.brandOrStudioName}
+🌐 Portfolio: ${USER_PROFILE.websiteUrl}
+✉️ Email: ${USER_PROFILE.email}
+💬 WhatsApp: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
     return { subject, body };
   }
 }
