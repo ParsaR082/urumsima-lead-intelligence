@@ -224,7 +224,24 @@ export class WhatsAppClientManager {
    * Clean and normalize phone number to WhatsApp JID
    */
   private formatJid(phone: string): string {
-    const clean = phone.replace(/[^0-9]/g, "");
+    let clean = phone.replace(/[^0-9]/g, "");
+    if (clean.startsWith("00")) clean = clean.slice(2);
+    // Iran local mobile 0914... -> 98914...
+    if (clean.startsWith("09") && clean.length === 11) {
+      clean = `98${clean.slice(1)}`;
+    }
+    // Turkey local mobile 05... -> 905...
+    if (clean.startsWith("05") && clean.length === 11) {
+      clean = `90${clean.slice(1)}`;
+    }
+    // Iraq local mobile 07... -> 9647...
+    if (clean.startsWith("07") && clean.length === 11) {
+      clean = `964${clean.slice(1)}`;
+    }
+    // UAE local mobile 05... -> 9715...
+    if (clean.startsWith("05") && clean.length === 10) {
+      clean = `971${clean.slice(1)}`;
+    }
     return `${clean}@s.whatsapp.net`;
   }
 
