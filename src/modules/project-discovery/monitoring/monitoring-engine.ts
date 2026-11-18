@@ -174,12 +174,23 @@ export class GlobalOpportunityMonitoringEngine {
                 },
               });
 
-              // If qualified opportunity (especially with direct contact or high score), formulate winning tailored AI proposal
+              // Formulate proposal: ALWAYS generate and outreach if direct communication capability exists
               let aiProposal: any = null;
-              if (score.status !== "ARCHIVED" && classification.isQualifiedProject && (score.hasDirectContact || score.overallScore >= 60)) {
+              const hasDirectContact = Boolean(
+                score.hasDirectContact ||
+                ingestRes.hasDirectContact ||
+                (score.directContactScore && score.directContactScore > 0)
+              );
+              const isSelfPromotion = classification.intent === "SELF_PROMOTION";
+
+              const shouldGenerateProposal =
+                !isSelfPromotion &&
+                (hasDirectContact || (score.status !== "ARCHIVED" && classification.isQualifiedProject && score.overallScore >= 60));
+
+              if (shouldGenerateProposal) {
                 try {
                   aiProposal = await projectProposalEngine.generateProposal(ingestRes.opportunityId);
-                  logger.info(`[MonitoringEngine] AI proposal formulated for ${ingestRes.opportunityId} [Channel: ${aiProposal.channel}]`);
+                  logger.info(`[MonitoringEngine] AI proposal formulated for ${ingestRes.opportunityId} [Channel: ${aiProposal.channel}, Status: ${aiProposal.outreachStatus}]`);
                 } catch (propErr: any) {
                   logger.warn(`[MonitoringEngine] AI proposal generation deferred: ${propErr.message}`);
                 }

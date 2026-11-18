@@ -8,8 +8,13 @@ export interface UserPortfolioItem {
 
 export interface UserProfileConfig {
   fullName: string;
+  nameFa: string;
+  nameEn: string;
   brandOrStudioName: string;
+  companyNameFa: string;
+  companyNameEn: string;
   title: string;
+  titleFa: string;
   email: string;
   phone: string;
   whatsapp: string;
@@ -17,6 +22,7 @@ export interface UserProfileConfig {
   githubUrl?: string;
   linkedinUrl?: string;
   websiteUrl: string;
+  portfolioUrl: string;
   primarySkills: string[];
   bio: string;
   portfolioItems: UserPortfolioItem[];
@@ -26,6 +32,9 @@ export interface UserProfileConfig {
     paymentModel: string;
     warrantyDays: number;
   };
+  getName(langCode?: string): string;
+  getCompanyName(langCode?: string): string;
+  getTitle(langCode?: string): string;
 }
 
 /**
@@ -33,16 +42,31 @@ export interface UserProfileConfig {
  * Update this with your real portfolio links, brand name, and credentials.
  */
 export const USER_PROFILE: UserProfileConfig = {
-  fullName: process.env.USER_FULL_NAME || "پارسا رحمانی (Parsa Rahmani)",
-  brandOrStudioName: process.env.USER_BRAND_NAME || "Parsa Studio (اروم‌سیما)",
-  title: "Senior Full-Stack Web Engineer & Software Consultant",
+  fullName: "Parsa Rahmani",
+  nameFa: "پارسا رحمانی",
+  nameEn: "Parsa Rahmani",
+  brandOrStudioName: process.env.USER_BRAND_NAME || "UrumSima",
+  companyNameFa: "شرکت اروم‌سیما",
+  companyNameEn: "UrumSima Technologies",
+  title: "Technical Lead & Senior Software Engineer",
+  titleFa: "مدیر فنی و مهندس ارشد نرم‌افزار",
   email: process.env.USER_EMAIL || "prahmani082@gmail.com",
   phone: process.env.USER_PHONE || "+989001406844",
   whatsapp: "+989001406844",
   telegram: process.env.USER_TELEGRAM || "@prahmani082",
   githubUrl: process.env.USER_GITHUB_URL || "https://github.com",
   linkedinUrl: process.env.USER_LINKEDIN_URL || "https://linkedin.com",
-  websiteUrl: process.env.USER_WEBSITE_URL || "https://prahmani.dev",
+  websiteUrl: process.env.USER_WEBSITE_URL || "https://urumsima.com",
+  portfolioUrl: "https://prahmani.dev",
+  getName(langCode = "en"): string {
+    return langCode === "fa" ? this.nameFa : this.nameEn;
+  },
+  getCompanyName(langCode = "en"): string {
+    return langCode === "fa" ? this.companyNameFa : this.companyNameEn;
+  },
+  getTitle(langCode = "en"): string {
+    return langCode === "fa" ? this.titleFa : this.title;
+  },
   primarySkills: [
     "Next.js",
     "React",
@@ -56,7 +80,7 @@ export const USER_PROFILE: UserProfileConfig = {
     "REST/GraphQL APIs",
     "UI/UX Design (Figma)",
   ],
-  bio: "توسعه‌دهنده ارشد فول‌استک وب با سابقه طراحی و پیاده‌سازی سامانه‌های مدرن، وب‌سایت‌های پرترافیک و اتصال APIهای پیچیده، با تمرکز بر تحویل سریع و بالاترین استاندارد کیفی.",
+  bio: "شرکت فناوری و توسعه نرم‌افزار اروم‌سیما با رهبری فنی پارسا رحمانی، مجری تخصصی وب‌سایت‌های مدرن، سیستم‌های ابری، فروشگاه‌های آنلاین و سامانه‌های سازمانی با بالاترین استانداردهای معماری نرم‌افزار.",
   portfolioItems: [
     {
       category: "NEXTJS_FULLSTACK",

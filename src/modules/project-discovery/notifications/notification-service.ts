@@ -66,19 +66,9 @@ export class NotificationService {
       opp.projectListing?.intentType === "SELF_PROMOTION" ||
       (Array.isArray(opp.tags) && opp.tags.includes("SELF_PROMOTION"));
 
-    const isArchivedOrDisqualified =
-      opp.status === "ARCHIVED" ||
-      opp.isDoNotContact ||
-      isSelfPromotion ||
-      score <= 25;
-
-    // Strict suppression: NEVER notify for archived, self-promotion, or disqualified listings
-    if (isArchivedOrDisqualified) {
-      logger.info(`[NotificationService] Suppressing notification for disqualified opportunity [${opp.id}]: status=${opp.status}, intent=${opp.projectListing?.intentType}, score=${score}`);
-      return { notified: false, channelsNotified: [] };
-    }
-
-    if (isPermanent) {
+    // Absolute suppression for do-not-contact and seller promotions
+    if (opp.isDoNotContact || isSelfPromotion) {
+      logger.info(`[NotificationService] Suppressing notification for do-not-contact / self-promotion [${opp.id}]: intent=${opp.projectListing?.intentType}`);
       return { notified: false, channelsNotified: [] };
     }
 
@@ -87,20 +77,19 @@ export class NotificationService {
       opp.projectListing?.hasDirectContact ||
       (opp.primaryContactValue && opp.primaryContactValue.trim() !== "") ||
       (opp.contacts && opp.contacts.length > 0)
-      (opp.hasDirectContact || opp.projectListing?.hasDirectContact) &&
-      ((opp.primaryContactValue && opp.primaryContactValue.trim() !== "") ||
-       (opp.contacts && opp.contacts.length > 0))
     );
 
-    // If opportunity has direct contact, ALWAYS notify immediately!
-    // Otherwise filter out permanent employment, archived, or below-threshold opportunities
-    // If opportunity has no direct contact, check score threshold
+    // If opportunity has direct communication capability, ALWAYS dispatch notification & outreach!
+    // If it has NO direct contact, apply strict qualification and score threshold filtering
     if (!hasDirectContact) {
-      if (isPermanent || opp.status === "ARCHIVED") {
-        return { notified: false, channelsNotified: [] };
-      }
+      const isDisqualified =
+        opp.status === "ARCHIVED" ||
+        isPermanent ||
+        score <= 25 ||
+        (!this.notifyAllQualified && score < this.minScoreThreshold);
 
-      if (!this.notifyAllQualified && score < this.minScoreThreshold) {
+      if (isDisqualified) {
+        logger.info(`[NotificationService] Suppressing low-score / non-direct opportunity [${opp.id}]: status=${opp.status}, score=${score}`);
         return { notified: false, channelsNotified: [] };
       }
     }
