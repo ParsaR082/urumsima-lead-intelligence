@@ -5,6 +5,7 @@ import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
 import { GoogleGenAI } from "@google/genai";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
+import { detectBusinessNiche, BusinessNicheInfo } from "./niche-personalization";
 
 export interface BusinessTargetLanguage {
   code: string;
@@ -246,6 +247,20 @@ export class BusinessOutreachEngine {
     const isWeakWebsite = hasWebsite && qualityScore < 60;
 
     const category = b?.businessType || b?.industryKey || "Business";
+    const categoryLabels = Array.isArray(b?.categoryLabels)
+      ? (b.categoryLabels as string[])
+      : typeof b?.categoryLabels === "string"
+      ? JSON.parse(b.categoryLabels || "[]")
+      : [];
+
+    const nicheInfo = detectBusinessNiche({
+      title: opp.title,
+      industryKey: b?.industryKey,
+      businessType: b?.businessType,
+      categoryLabels,
+      summary: opp.summary,
+    });
+
     const location = [opp.city, opp.countryName].filter(Boolean).join(", ");
 
     const websiteCondition = !hasWebsite
@@ -266,18 +281,33 @@ STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT OR WORDS):
 - If writing in German: 100% pure German.
 - If writing in Spanish: 100% pure Spanish.
 
+CRITICAL PRODUCT & SERVICE PERSONALIZATION MANDATE (MANDATORY):
+- You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business!
+- For example:
+  * If this is a SHOE STORE / FOOTWEAR BRAND (shoes, footwear): You MUST explicitly praise their shoe collection, footwear designs, leather/materials, stitching, durability, and comfort (e.g. in Persian: "کفش‌های بسیار باکیفیت و خوش‌دوختی دارید و واقعاً کیفیت دوخت و متریال چرم کارتان ستودنی است").
+  * If this is a RESTAURANT / CAFE: You MUST explicitly praise their delicious dishes, appetizing recipes, fresh ingredients, and cozy dining atmosphere.
+  * If this is a DENTAL CLINIC / DENTIST: You MUST explicitly praise their gentle patient care, advanced modern dental technology, clinical hygiene, and healthy smiles.
+  * If this is an AUTO REPAIR / CAR SERVICE / DEALER: You MUST explicitly praise their automotive diagnostic precision, mechanic craftsmanship, reliability, and vehicle care.
+  * If this is a CONSTRUCTION / ARCHITECTURE FIRM: You MUST explicitly praise their architectural design, structural excellence, and interior craftsmanship.
+  * If this is a HOTEL / HOSPITALITY: You MUST explicitly praise their room comfort, relaxing ambiance, and hospitable guest care.
+  * If this is a FASHION BOUTIQUE: You MUST explicitly praise their stylish apparel line, fabrics, and contemporary trend curation.
+  * If this is a BEAUTY SALON: You MUST explicitly praise their styling artistry, skin/hair treatments, and personal care.
+  * For any other business: Identify their exact product or service and authentically admire THAT concrete product or craftsmanship!
+- NEVER send a generic message like "I saw your business in the industry and you do great work". That is strictly prohibited! Talk directly about their actual offerings!
+- Connect the FREE interactive prototype offer directly to showcasing those specific products/services (e.g. for shoes: a digital catalog with high-res photos, sizing and direct ordering; for a restaurant: a digital interactive menu with table reservation; for a clinic: an online appointment booking and doctor profile portal).
+
 MANDATORY MESSAGE FLOW & STRATEGY:
 1. Warm, respectful, human greeting addressed to ${opp.title}.
 2. Introduction: Introduce yourself as ${lang.sender}, representing the software and digital solutions company ${lang.company}.
-3. Sincere Admiration: State that you analyzed their business (${opp.title}) in ${location} and saw the great value and reputation of their work in ${category}.
+3. Sincere Admiration for their Products/Services: Speak specifically and enthusiastically about the high quality of their ${nicheInfo.productFocus}.
 4. Specific Digital Opportunity:
 ${
   websiteCondition === "HAS_NO_WEBSITE"
-    ? `   - Mention that you noticed they currently do not have a dedicated modern website. A bespoke, fast website will act as a 24/7 digital storefront, bring them more local customers in ${location}, and elevate their brand credibility.`
+    ? `   - Mention that you noticed they currently do not have a dedicated modern website. A bespoke, fast website will act as a 24/7 digital storefront to showcase their ${nicheInfo.productFocus}, bring them more local customers in ${location}, and elevate their brand credibility.`
     : `   - Mention that you reviewed their current website (${websiteUrl}) and identified practical opportunities to improve mobile speed, modern UI design, and customer conversion rates to help them generate significantly more sales.`
 }
 5. THE IRRESISTIBLE VALUE PROPOSITION (FREE INITIAL PROTOTYPE):
-   - Explicitly offer: "I can design and build an initial live interactive prototype / preview of your new website completely for FREE, with zero commitment. If you like it and it fits your taste, we can discuss finalizing and launching it together."
+   - Explicitly offer: "I can design and build an initial live interactive prototype / preview of your new website completely for FREE, with zero commitment, tailored specifically to highlight your ${nicheInfo.productFocus}. If you like it and it fits your taste, we can discuss finalizing and launching it together."
 6. Gentle Low-friction Call-to-Action:
    - Ask gently: Would you like me to prepare a free preview prototype for ${opp.title}?
 7. Professional Signature with real contact info (strictly in ${lang.name}):
@@ -296,13 +326,20 @@ OUTPUT FORMAT: Return STRICT JSON:
   "body": "The complete, polished pitch message"
 }`;
 
-    const userPrompt = `Target Business:
+    const userPrompt = `Target Business Context:
 - Name: ${opp.title}
-- Industry/Sector: ${category}
+- Detected Archetype / Niche: ${nicheInfo.niche}
+- Core Product / Service Focus: ${nicheInfo.productFocus}
+- Industry / Sector: ${category}
+- Specific Labels / Keywords: ${categoryLabels.join(", ") || category}
 - Location: ${location}
+- Summary / Details: ${opp.summary || ""}
 - Website Condition: ${websiteCondition} (${websiteUrl || "No website found"})
 - Target Channel: ${channel}
-- Target Language: ${lang.name} (code: ${lang.code})`;
+- Target Language: ${lang.name} (code: ${lang.code})
+
+MANDATORY:
+Speak specifically about their real products/services (${nicheInfo.productFocus})! Mention how high quality and impressive their offerings are (just like praising a shoe shop's great shoes, materials, and designs). Offer the free live prototype tailored to those specific offerings!`;
 
     let parsedResult: { subject: string; body: string } | null = null;
 
@@ -388,7 +425,7 @@ OUTPUT FORMAT: Return STRICT JSON:
 
     // 4. Deterministic Fail-safe Template
     if (!parsedResult || !parsedResult.body) {
-      parsedResult = this.generateDeterministicBusinessPitch(opp, b, lang, websiteCondition);
+      parsedResult = this.generateDeterministicBusinessPitch(opp, b, lang, websiteCondition, nicheInfo);
     }
 
     const subject = parsedResult.subject || `Idea for ${opp.title} - UrumSima`;
@@ -512,50 +549,68 @@ ${waLink}
 
   /**
    * Deterministic high-converting templates for business prototype offers
+   * Deeply personalized to the detected business niche & products/services!
    */
   private generateDeterministicBusinessPitch(
     opp: any,
     b: any,
     lang: BusinessTargetLanguage,
-    websiteCondition: string
+    websiteCondition: string,
+    nicheInfo?: BusinessNicheInfo
   ): { subject: string; body: string } {
-    const city = opp.city || "منطقه شما";
+    const city = opp.city || (lang.code === "fa" ? "منطقه شما" : "your area");
+    const niche =
+      nicheInfo ||
+      detectBusinessNiche({
+        title: opp.title,
+        industryKey: b?.industryKey,
+        businessType: b?.businessType,
+        categoryLabels: b?.categoryLabels,
+        summary: opp.summary,
+      });
 
+    const getPraise = (code: string) => niche.praise[code] || niche.praise.en;
+    const getPrototype = (code: string) => niche.prototype[code] || niche.prototype.en;
+
+    // 1. Persian (فارسی)
     if (lang.code === "fa") {
       const subject = `پیشنهاد طراحی نمونه اولیه وب‌سایت برای ${opp.title} - شرکت اروم‌سیما`;
       const body = `با سلام و احترام خدمت مدیریت محترم ${opp.title}،
 
 اینجانب پارسا رحمانی، مدیر فنی شرکت فناوری و توسعه نرم‌افزار اروم‌سیما (UrumSima) هستم.
 
-طی بررسی و پایش فعالیت‌های تجاری در شهر ${city}، با کسب‌وکار و خدمات ارزشمند ${opp.title} آشنا شدم و کیفیت کار شما را بسیار تحسین می‌کنم.
+طی بررسی فعالیت‌های تجاری در شهر ${city}، با محصولات و خدمات مجموعه ${opp.title} آشنا شدم.
+${getPraise("fa")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
-    ? `متوجه شدم که در حال حاضر وب‌سایت رسمی و مستقلی برای مجموعه شما ثبت نشده است. داشتن یک وب‌سایت مدرن، پرسرعت و واکنش‌گرا می‌تواند به عنوان یک شعبه آنلاین ۲۴ ساعته عمل کند، خدمات شما را به هزاران مشتری جدید معرفی کرده و اعتماد مراجعین را دوچندان کند.`
+    ? `متوجه شدم که در حال حاضر وب‌سایت رسمی و مستقلی برای مجموعه شما ثبت نشده است. داشتن یک وب‌سایت مدرن و پرسرعت می‌تواند به عنوان یک شعبه آنلاین ۲۴ ساعته عمل کرده و کیفیت خدمات و محصولات شما را به هزاران مشتری جدید معرفی کند.`
     : `وب‌سایت فعلی شما را بررسی کردم؛ ارتقای رابط کاربری، افزایش چشمگیر سرعت موبایل و مدرن‌سازی ساختار آن می‌تواند بازدیدکنندگان را به مشتریان قطعی و وفادار تبدیل کند.`
 }
 
 پیشنهاد اختصاصی من برای شما:
-من می‌توانم یک «پیش‌نمایش و نمونه اولیه زنده» از وب‌سایت جدید اختصاصی ${opp.title} را به صورت کاملاً رایگان برای شما طراحی و پیاده‌سازی کنم. شما می‌توانید این نمونه اولیه را مشاهده فرمایید و چنانچه کاملاً مطابق سلیقه و استانداردهای شما بود، پروژه را با هم نهایی و فعال کنیم.
+من می‌توانم ${getPrototype("fa")} را به صورت کاملاً رایگان به عنوان «پیش‌نمایش و نمونه اولیه زنده» برای ${opp.title} طراحی و پیاده‌سازی کنم. شما می‌توانید این نمونه اولیه را مشاهده فرمایید و چنانچه کاملاً مطابق سلیقه و استانداردهای شما بود، پروژه را با هم نهایی و فعال کنیم.
 
 آیا مایل هستید یک نمونه اولیه رایگان و اختصاصی برای کسب‌وکارتان آماده و ارسال کنم؟
 
 با احترام فراوان،
 پارسا رحمانی
-مدیر فنی - شرکت اروم‌سیما (UrumSima)
+مدیر فنی - شرکت فناوری و توسعه نرم‌افزار اروم‌سیما (UrumSima)
 📧 ایمیل: ${USER_PROFILE.email}
 💬 واتساپ: ${USER_PROFILE.whatsapp}
 ✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
       return { subject, body };
     }
 
+    // 2. German (Deutsch)
     if (lang.code === "de") {
       const subject = `Kostenloser Website-Prototyp für ${opp.title} - UrumSima`;
       const body = `Sehr geehrte Damen und Herren bei ${opp.title},
 
 mein Name ist Parsa Rahmani, technischer Leiter bei der Software- und Webagentur UrumSima Technologies.
 
-Im Rahmen unserer Marktbeobachtung in ${city} ist uns Ihr Unternehmen und Ihre hervorragende Arbeit in Ihrer Branche besonders positiv aufgefallen.
+Im Rahmen unserer Marktbeobachtung in ${city} ist uns Ihr Unternehmen ${opp.title} besonders positiv aufgefallen.
+${getPraise("de")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
@@ -564,7 +619,7 @@ ${
 }
 
 Unser konkreter Vorschlag für Sie:
-Wir erstellen für ${opp.title} unverbindlich und vollkommen kostenfrei einen ersten interaktiven Website-Prototyp. Sie können sich den Entwurf in aller Ruhe ansehen. Nur wenn er Ihren Vorstellungen voll und ganz entspricht, stimmen wir die finale Umsetzung gemeinsam ab.
+Wir erstellen für ${opp.title} unverbindlich und vollkommen kostenfrei ${getPrototype("de")}. Sie können sich den Entwurf in aller Ruhe ansehen. Nur wenn er Ihren Vorstellungen voll und ganz entspricht, stimmen wir die finale Umsetzung gemeinsam ab.
 
 Wären Sie an einem unverbindlichen, kostenfreien Prototyp-Entwurf für Ihr Unternehmen interessiert?
 
@@ -577,13 +632,15 @@ Technischer Leiter - UrumSima Technologies
       return { subject, body };
     }
 
+    // 3. Spanish (Español)
     if (lang.code === "es") {
       const subject = `Propuesta de prototipo web inicial para ${opp.title} - UrumSima`;
       const body = `Estimado equipo de ${opp.title},
 
 Mi nombre es Parsa Rahmani, Director Técnico en UrumSima Technologies.
 
-Analizamos su negocio en ${city} y quedamos gratamente impresionados con la calidad y reputación de sus servicios.
+Analizamos su negocio en ${city} y quedamos gratamente impresionados con sus servicios y productos.
+${getPraise("es")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
@@ -592,7 +649,7 @@ ${
 }
 
 Nuestra propuesta especial:
-Podemos diseñar un primer prototipo interactivo en vivo de su nuevo sitio web de manera totalmente GRATUITA y sin compromiso. Podrán evaluarlo y, si es de su agrado و supera sus expectativas, completamos el proyecto juntos.
+Podemos diseñar ${getPrototype("es")} de manera totalmente GRATUITA y sin compromiso para ${opp.title}. Podrán evaluarlo y, si es de su agrado y supera sus expectativas, completamos el proyecto juntos.
 
 ¿Le gustaría que preparemos un prototipo inicial gratuito para su empresa?
 
@@ -605,13 +662,15 @@ Director Técnico - UrumSima Technologies
       return { subject, body };
     }
 
+    // 4. French (Français)
     if (lang.code === "fr") {
       const subject = `Proposition de prototype web initial pour ${opp.title} - UrumSima`;
       const body = `Bonjour à toute l'équipe de ${opp.title},
 
 Je m'appelle Parsa Rahmani, Directeur Technique chez UrumSima Technologies.
 
-En observant l'activité commerciale à ${city}, nous avons particulièrement apprécié la réputation et le sérieux de votre entreprise.
+En observant l'activité à ${city}, nous avons particulièrement apprécié l'excellence de votre entreprise.
+${getPraise("fr")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
@@ -620,7 +679,7 @@ ${
 }
 
 Notre proposition :
-Nous pouvons concevoir un premier prototype interactif pour votre entreprise tout à fait GRATUITEMENT et sans engagement. Vous pourrez découvrir le rendu, et si le concept vous séduit, nous pourrons concrétiser le projet ensemble.
+Nous pouvons concevoir ${getPrototype("fr")} pour ${opp.title} tout à fait GRATUITEMENT et sans engagement. Vous pourrez découvrir le rendu, et si le concept vous séduit, nous pourrons concrétiser le projet ensemble.
 
 Seriez-vous intéressé par un premier aperçu gratuit pour votre établissement ?
 
@@ -633,13 +692,15 @@ Directeur Technique - UrumSima Technologies
       return { subject, body };
     }
 
+    // 5. Portuguese (Português)
     if (lang.code === "pt") {
       const subject = `Proposta de protótipo web exclusivo para ${opp.title} - UrumSima`;
       const body = `Olá a toda a equipe da ${opp.title},
 
 Meu nome é Parsa Rahmani, Diretor Técnico na UrumSima Technologies.
 
-Acompanhando o mercado e as empresas de destaque em ${city}, ficamos muito bem impressionados com a reputação e os serviços da ${opp.title}.
+Acompanhando as empresas de destaque em ${city}, ficamos muito bem impressionados com o padrão dos seus serviços e produtos.
+${getPraise("pt")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
@@ -648,7 +709,7 @@ ${
 }
 
 Nossa proposta de valor:
-Podemos desenvolver uma prévia interativa do novo site da sua empresa de forma 100% GRATUITA e sem qualquer compromisso. Vocês poderão testar a navegação e, se gostarem do resultado, finalizamos o projeto juntos.
+Podemos desenvolver ${getPrototype("pt")} para a ${opp.title} de forma 100% GRATUITA e sem qualquer compromisso. Vocês poderão testar a navegação e, se gostarem do resultado, finalizamos o projeto juntos.
 
 Gostariam de receber essa demonstração inicial gratuita desenvolvida sob medida para a ${opp.title}?
 
@@ -661,22 +722,173 @@ Diretor Técnico - UrumSima Technologies
       return { subject, body };
     }
 
-    // English Default
+    // 6. Russian (Русский)
+    if (lang.code === "ru") {
+      const subject = `Предложение по разработке бесплатного прототипа сайта для ${opp.title} - UrumSima`;
+      const body = `Здравствуйте, уважаемая команда ${opp.title}!
+
+Меня зовут Парса Рахмани, я технический директор компании UrumSima Technologies.
+
+Изучая деятельность предприятий в ${city}, мы обратили внимание на высокое качество вашей работы и продукции.
+${getPraise("ru")}
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `Мы заметили, что в настоящее время у вас нет современного официального веб-сайта. Собственный быстрый сайт станет круглосуточной витриной для привлечения новых клиентов и укрепления доверия к вашему бренду.`
+    : `Мы проанализировали ваш текущий сайт: обновление дизайна и ускорение мобильной версии помогут привлечь еще больше клиентов.`
+}
+
+Наше предложение:
+Мы готовы полностью БЕСПЛАТНО и без каких-либо обязательств разработать для ${opp.title} ${getPrototype("ru")}. Вы сможете оценить результат в действии, и если концепт вам понравится, мы обсудим дальнейшее сотрудничество.
+
+Было бы вам интересно увидеть бесплатный концепт-прототип для вашей компании?
+
+С уважением,
+Парса Рахмани
+Технический директор - UrumSima Technologies
+✉️ Эл. почта: ${USER_PROFILE.email}
+💬 WhatsApp / Тел: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    // 7. Arabic (العربية)
+    if (lang.code === "ar") {
+      const subject = `عرض تصميم نموذج أولي مجاني لموقع ${opp.title} - شركة أوروم سيما`;
+      const body = `تحية طيبة لإدارة وفريق عمل ${opp.title}،
+
+أنا پارسا رحماني، المدير التقني في شركة أوروم سيما للبرمجيات والحلول الرقمية (UrumSima Technologies).
+
+خلال متابعتنا للأنشطة التجارية في ${city}، لفت انتباهنا المستوى الرفيع لخدماتكم ومنتجاتكم.
+${getPraise("ar")}
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `وقد لاحظنا عدم توفر موقع إلكتروني رسمي وحديث يمثل منشأتكم حالياً. إن امتلاك موقع عصري وسريع يعمل كواجهة رقمية على مدار الساعة يجلب لكم عملاء جدد ويعزز ثقة المتعاملين.`
+    : `راجعنا موقعكم الحالي ووجدنا فرصاً ممتازة لتحسين سرعة التصفح وتحديث التصميم لتحويل الزوار إلى عملاء دائمين.`
+}
+
+عرضنا الخاص لكم:
+يسرني أن أقترح تصميم ${getPrototype("ar")} كنموذج أولي تفاعلي مجاناً وبدون أي التزام من طرفكم. يمكنكم الاطلاع على التصميم، وإذا نال إعجابكم نناقش إطلاقه معاً.
+
+هل تودون الاطلاع على نموذج تجريبي مجاني مصمم خصيصاً لمنشأتكم؟
+
+مع خالص التقدير،
+پارسا رحماني
+المدير التقني - UrumSima Technologies
+✉️ البريد الإلكتروني: ${USER_PROFILE.email}
+💬 واتساب: ${USER_PROFILE.whatsapp}
+✈️ تلغرام: ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    // 8. Turkish (Türkçe)
+    if (lang.code === "tr") {
+      const subject = `${opp.title} için ücretsiz web sitesi ön izleme prototipi - UrumSima`;
+      const body = `Merhaba ${opp.title} yetkilileri,
+
+Ben Parsa Rahmani, UrumSima Technologies yazılım şirketinde Teknik Lider olarak görev yapıyorum.
+
+${city} bölgesindeki ticari faaliyetleri incelerken, firmanızın sunduğu kaliteli hizmetler ve ürünler dikkatimizi çekti.
+${getPraise("tr")}
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `Şu anda işletmenize ait özel ve modern bir web sitesinin bulunmadığını fark ettik. Hızlı ve şık bir web sitesi, 7/24 açık bir vitrin görevi görerek yeni müşteriler kazanmanızı sağlar.`
+    : `Mevcut web sitenizi inceledik; mobil hızın artırılması ve modern bir tasarıma geçilmesi müşteri dönüşüm oranlarınızı ciddi ölçüde yükseltecektir.`
+}
+
+Size özel değer teklifimiz:
+${opp.title} için tamamen ÜCRETSİZ ve hiçbir bağlayıcılığı olmayan ${getPrototype("tr")} tasarlayabiliriz. Tasarımı inceleyebilir, tam olarak beğeninize uygun olursa projeyi birlikte tamamlayabiliriz.
+
+İşletmeniz için hazırlayacağımız ücretsiz demo prototipini görmek ister misiniz?
+
+Saygılarımla,
+Parsa Rahmani
+Teknik Lider - UrumSima Technologies
+✉️ E-posta: ${USER_PROFILE.email}
+💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    // 9. Italian (Italiano)
+    if (lang.code === "it") {
+      const subject = `Proposta prototipo web iniziale per ${opp.title} - UrumSima`;
+      const body = `Gentile team di ${opp.title},
+
+Mi chiamo Parsa Rahmani, Direttore Tecnico presso UrumSima Technologies.
+
+Nell'ambito delle nostre ricerche sulle attività di rilievo a ${city}, abbiamo particolarmente apprezzato i vostri prodotti e servizi.
+${getPraise("it")}
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `Abbiamo notato che attualmente non disponete di un sito web ufficiale moderno. Un sito veloce e su misura rappresenta una vetrina digitale aperta 24/7 capace di attrarre nuovi clienti.`
+    : `Abbiamo esaminato il vostro attuale sito: una modernizzazione visiva e una maggiore velocità su dispositivi mobili permetteranno di incrementare notevolmente le conversioni.`
+}
+
+La nostra proposta:
+Possiamo sviluppare ${getPrototype("it")} per ${opp.title} in modo completamente GRATUITO e senza impegno. Potrete visionare il prototipo e, solo se soddisferà pienamente le vostre aspettative, finalizzeremo il progetto insieme.
+
+Gradireste ricevere una prima dimostrazione gratuita su misura per la vostra attività?
+
+Cordiali saluti,
+Parsa Rahmani
+Direttore Tecnico - UrumSima Technologies
+✉️ Email: ${USER_PROFILE.email}
+💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    // 10. Dutch (Nederlands)
+    if (lang.code === "nl") {
+      const subject = `Voorstel voor gratis webprototype voor ${opp.title} - UrumSima`;
+      const body = `Beste team van ${opp.title},
+
+Mijn naam is Parsa Rahmani, Technisch Directeur bij UrumSima Technologies.
+
+Tijdens onze marktverkenning in ${city} viel uw onderneming ${opp.title} ons bijzonder positief op.
+${getPraise("nl")}
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `We merkten op dat u momenteel nog niet over een moderne website beschikt. Een op maat gemaakte, snelle website fungeert als een 24/7 digitaal uithangbord dat uw lokale naamsbekendheid en klantenaanwas vergroot.`
+    : `We hebben uw huidige website bekeken: het moderniseren van de gebruikersinterface en optimaliseren van mobiele snelheden kan uw conversies meetbaar verhogen.`
+}
+
+Ons voorstel voor u:
+Wij maken voor ${opp.title} geheel vrijblijvend en 100% GRATIS ${getPrototype("nl")}. U kunt het interactieve concept bekijken, en alleen als het u bevalt stemmen we de definitieve lancering gezamenlijk af.
+
+Zou u een gratis, vrijblijvend conceptprototype voor uw bedrijf willen zien?
+
+Met vriendelijke groet,
+Parsa Rahmani
+Technisch Directeur - UrumSima Technologies
+✉️ E-mail: ${USER_PROFILE.email}
+💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    // 11. English Default
     const subject = `Bespoke web prototype proposal for ${opp.title} - UrumSima`;
     const body = `Hello to the team at ${opp.title},
 
 My name is Parsa Rahmani, Technical Lead and Senior Software Engineer at UrumSima Technologies.
 
-While researching outstanding local businesses in ${city}, we came across ${opp.title} and were genuinely impressed by your presence and customer reputation.
+While researching outstanding businesses in ${city}, we came across ${opp.title} and were genuinely impressed by your quality and craftsmanship.
+${getPraise("en")}
 
 ${
   websiteCondition === "HAS_NO_WEBSITE"
-    ? `We noticed that you currently do not have an official, modern website. Having a bespoke, high-performance website serves as a 24/7 digital storefront, helping you acquire more clients in ${city} and establishing market authority.`
+    ? `We noticed that you currently do not have an official, modern website. Having a bespoke, high-performance website serves as a 24/7 digital storefront, helping you showcase your quality offerings, acquire more clients in ${city}, and establish market authority.`
     : `We took a close look at your current website and identified practical design and speed optimizations that could significantly enhance user experience and convert more visitors into paying customers.`
 }
 
 Our Value Offer For You:
-I can design and develop an initial live preview prototype of your new website completely FREE of charge, with zero obligation. You can review the interactive preview, and if you love the design and feel it elevates your business, we can finalize and launch it together.
+I can design and develop ${getPrototype("en")} completely FREE of charge, with zero obligation for ${opp.title}. You can review the interactive preview, and if you love the design and feel it elevates your business, we can finalize and launch it together.
 
 Would you be open to seeing a free initial concept preview designed specifically for ${opp.title}?
 

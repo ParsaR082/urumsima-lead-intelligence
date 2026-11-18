@@ -1,6 +1,9 @@
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
+import { USER_PROFILE } from "@/config/user-profile";
+import { stripWebsiteUrls } from "./business-outreach-engine";
+import { detectBusinessNiche } from "./niche-personalization";
 
 export interface GeneratedOutreach {
   draftId: string;
@@ -138,6 +141,20 @@ export class ChatGptOutreachService {
     const websiteUrl = b?.officialWebsiteUrl || null;
     const businessName = opp.title;
     const category = b?.businessType || b?.industryKey || prj?.category || "Commercial Business";
+    const categoryLabels = Array.isArray(b?.categoryLabels)
+      ? (b.categoryLabels as string[])
+      : typeof b?.categoryLabels === "string"
+      ? JSON.parse(b.categoryLabels || "[]")
+      : [];
+
+    const nicheInfo = detectBusinessNiche({
+      title: opp.title,
+      industryKey: b?.industryKey,
+      businessType: b?.businessType,
+      categoryLabels,
+      summary: opp.summary,
+    });
+
     const location = [opp.city, opp.countryName].filter(Boolean).join(", ");
 
     const geminiSummary = geminiData?.businessSummary || latestGemini?.businessSummary || "";
@@ -148,35 +165,57 @@ export class ChatGptOutreachService {
       ? geminiData.recommendedServices.join(", ")
       : "Custom Web Application, High-Converting UI/UX, SEO";
 
-    const systemPrompt = `You are an elite, natural, human business development consultant representing "UrumSima Studio" (a premier web engineering, bespoke software development, and UI/UX design studio).
-You are writing a direct, warm, professional first outreach message to a real business or client.
-The message MUST be written fluently in the target language: ${langObj.name} (language code: ${langObj.code}).
+    const isFa = langObj.code === "fa";
+    const companyName = isFa
+      ? "شرکت فناوری و توسعه نرم‌افزار اروم‌سیما (UrumSima)"
+      : "UrumSima Technologies";
+    const senderName = isFa ? "پارسا رحمانی" : "Parsa Rahmani";
+    const senderTitle = isFa ? "مدیر فنی و مهندس ارشد نرم‌افزار" : "Technical Lead & Senior Software Engineer";
 
-CRITICAL HUMAN-LIKE RULES:
-1. Sounds 100% human, courteous, and authentic. Absolutely NO automated marketing clichés, robotic hype words ("game-changer", "synergy", "revolutionary"), or pushy sales jargon.
-2. Value-First & Consultative: Show that you genuinely took time to research their business in ${location}.
+    const systemPrompt = `You are ${senderName}, ${senderTitle} at ${companyName}.
+You are writing a direct, warm, professional first outreach message to a real business or client at "${businessName}" in ${location}.
+The message MUST be written 100% fluently and exclusively in the target language: ${langObj.name} (language code: ${langObj.code}).
+
+CRITICAL PRODUCT & SERVICE PERSONALIZATION MANDATE (MANDATORY):
+- You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business!
+- E.g. If this is a shoe store or footwear brand: You MUST specifically praise their shoes, footwear designs, leather quality, comfort, and craftsmanship (e.g. in Persian: "کفش‌های بسیار باکیفیت و خوش‌دوختی دارید و واقعاً کیفیت متریال چرم و دوخت کارتان ستودنی است").
+- E.g. If restaurant/cafe: praise their delicious dishes, authentic recipes, and welcoming dining atmosphere.
+- E.g. If dental/clinic: praise patient care, painless treatments, and clinic hygiene.
+- E.g. If auto repair: praise vehicle diagnostics and mechanic expertise.
+- E.g. If construction/architecture: praise architectural design, structural quality, and modern finishes.
+- For any other business: Identify their core product or service and authentically admire THAT concrete product or craftsmanship!
+- NEVER EVER send a generic message like "I saw your business and you do great work in the industry". Talk directly about their actual offerings!
+
+CRITICAL HUMAN-LIKE & VALUE PROPOSITION RULES:
+1. Sounds 100% human, courteous, and authentic. Absolutely NO automated marketing clichés, robotic hype words, or pushy sales jargon.
+2. Value-First: Show that you genuinely took time to research their business in ${location} and admire their ${nicheInfo.productFocus}.
 3. Tailored Context:
    ${
      hasWebsite
        ? `- The business has a website (${websiteUrl}). Mention that while reviewing their digital presence, you spotted practical opportunities to boost mobile speed, UX flow, and client conversions.`
-       : `- The business currently does NOT have a dedicated corporate website. Emphasize how having a modern, fast, bespoke website and digital showcase will help them capture clients in ${location} and project top-tier credibility.`
+       : `- The business currently does NOT have a dedicated corporate website. Emphasize how having a modern, fast, bespoke website will act as a 24/7 digital showcase for their ${nicheInfo.productFocus} to capture clients in ${location} and project top-tier credibility.`
    }
-4. Gemini's Prior Strategic Analysis:
-   - Business Overview: ${geminiSummary || "Respected commercial business in its sector"}
-   - Key Value Drivers: ${geminiReasons || "High customer potential, needs dedicated digital channel"}
-   - Recommended Services to Propose: ${geminiServices}
-5. Keep it concise, engaging, and readable:
-   - For WhatsApp / direct message: Around 100 to 160 words (short paragraphs, easily skimmable on mobile).
-   - Polite, natural signature: Sign as "UrumSima Studio" (or your local consulting representative).
-6. Low-friction Call to Action: End with a gentle, non-pressuring question, such as asking if they would be open to a quick 3-minute look at a concept or design draft we prepared for them.
+4. Free Prototype Offer:
+   - Explicitly offer: "I can design and develop an initial live preview prototype of your new website completely for FREE with zero commitment, tailored specifically to highlight your ${nicheInfo.productFocus}. If you like it, we can discuss launching it together."
+5. Professional Signature:
+   ${senderName}
+   ${senderTitle} - ${companyName}
+   Email: ${USER_PROFILE.email}
+   WhatsApp: ${USER_PROFILE.whatsapp}
+
+CRITICAL MANDATE - NO WEBSITE URLS:
+- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
 ${options?.customInstructions ? `Additional user instructions: ${options.customInstructions}` : ""}`;
 
-    const userPrompt = `Write the first outreach message for:
+    const userPrompt = `Target Business Context:
 Business Name: ${businessName}
+Niche Archetype: ${nicheInfo.niche} (${nicheInfo.productFocus})
 Sector: ${category}
 Location: ${location}
 Target Channel: ${channel}
-Language: ${langObj.name}`;
+Language: ${langObj.name}
+
+MANDATORY: Speak specifically about their real products/services (${nicheInfo.productFocus})! Mention how high quality their offerings are (like praising shoes and leather quality for a shoe store). Offer the free live prototype tailored to those specific offerings!`;
 
     logger.info(
       `[ChatGptOutreach] Generating outreach via ${process.env.OPENAI_MODEL || "gpt-4o"} for "${businessName}" in ${langObj.name}...`
@@ -305,13 +344,14 @@ Language: ${langObj.name}`;
       : `Bespoke digital presence proposal for ${businessName}`;
 
     // Store in OutreachDraft
+    const cleanedBody = stripWebsiteUrls(generatedBody);
     const draft = await prisma.outreachDraft.create({
       data: {
         opportunityId: opp.id,
         channel,
         language: langObj.code,
         subject,
-        body: generatedBody,
+        body: cleanedBody,
         status: "DRAFT",
         generatedBy: "CHATGPT_4O",
         responseNotes: `Generated by ChatGPT (gpt-4o) in ${langObj.name} grounded in Gemini analysis. Target: ${recipientContact || "Pending confirmation"}`,
