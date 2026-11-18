@@ -610,6 +610,7 @@ Technical Lead - UrumSima Technologies
 
   /**
    * Batch process all business leads that have direct contact and no/weak website
+   * Systematically covers BOTH previously found/audited businesses and newly discovered ones!
    */
   async processBatchPendingLeads(limit = 20): Promise<{
     processed: number;
@@ -619,11 +620,12 @@ Technical Lead - UrumSima Technologies
   }> {
     logger.info(`[BusinessOutreach] Running batch outreach for up to ${limit} pending business leads...`);
 
-    // Find business leads that have at least one contact channel and no/weak website
+    // Systematically query businesses that have contacts and have not yet received an outreach
     const candidates = await prisma.opportunity.findMany({
       where: {
         type: "BUSINESS_LEAD",
-        status: { notIn: ["DO_NOT_CONTACT", "ARCHIVED"] },
+        isDoNotContact: false,
+        status: { notIn: ["DO_NOT_CONTACT", "CONTACTED_MANUALLY", "REPLIED", "OUTREACH_DRAFT_READY"] },
         outreachDrafts: {
           none: {
             status: { in: ["SENT_MANUALLY", "REPLIED"] },
@@ -631,9 +633,10 @@ Technical Lead - UrumSima Technologies
         },
         OR: [
           { businessLead: { email: { not: null } } },
+          { contacts: { some: { type: "EMAIL" } } },
           { businessLead: { phone: { not: null } } },
           { businessLead: { whatsappPhone: { not: null } } },
-          { contacts: { some: {} } },
+          { contacts: { some: { type: { in: ["PHONE", "WHATSAPP"] } } } },
         ],
       },
       include: {
@@ -641,7 +644,11 @@ Technical Lead - UrumSima Technologies
         contacts: true,
       },
       take: limit,
-      orderBy: { createdAt: "desc" },
+      // Order by scoreOverall desc (top-qualified first), then by createdAt asc (processing all existing historical leads)
+      orderBy: [
+        { scoreOverall: "desc" },
+        { createdAt: "asc" },
+      ],
     });
 
     let emailed = 0;
@@ -653,6 +660,9 @@ Technical Lead - UrumSima Technologies
         const result = await this.generateBusinessOutreach(opp.id);
         if (result.outreachStatus === "SENT_AUTOMATICALLY") emailed++;
         else drafted++;
+
+        // Gentle pause between sends to be 100% compliant with SMTP rates
+        await new Promise((resolve) => setTimeout(resolve, 600));
       } catch (err: any) {
         logger.warn(`[BusinessOutreach] Error processing ${opp.id}: ${err.message}`);
         skipped++;
