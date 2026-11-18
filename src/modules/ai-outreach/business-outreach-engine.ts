@@ -28,10 +28,48 @@ export interface GeneratedBusinessOutreach {
 
 export class BusinessOutreachEngine {
   /**
-   * Resolve target native language and localized identity based on country code
+   * Resolve target native language and localized identity based on country code and context hints
    */
-  resolveTargetLanguage(countryCode?: string | null): BusinessTargetLanguage {
-    const code = (countryCode || "").toUpperCase().trim();
+  resolveTargetLanguage(
+    countryCode?: string | null,
+    hints?: { phone?: string | null; email?: string | null; text?: string | null }
+  ): BusinessTargetLanguage {
+    let code = (countryCode || "").toUpperCase().trim();
+
+    // If countryCode is generic or missing, infer from phone prefix, email domain, or text scripts
+    if (!code || code === "GLOBAL" || code === "EU") {
+      const p = (hints?.phone || "").replace(/[^0-9+]/g, "");
+      const em = (hints?.email || "").toLowerCase().trim();
+      const txt = hints?.text || "";
+
+      if (p.startsWith("+98") || p.startsWith("0098") || em.endsWith(".ir") || /[گچپژیآ]/.test(txt)) {
+        code = "IR";
+      } else if (p.startsWith("+49") || p.startsWith("0049") || em.endsWith(".de")) {
+        code = "DE";
+      } else if (p.startsWith("+43") || em.endsWith(".at")) {
+        code = "AT";
+      } else if (p.startsWith("+41") || em.endsWith(".ch")) {
+        code = "CH";
+      } else if (p.startsWith("+33") || p.startsWith("0033") || em.endsWith(".fr")) {
+        code = "FR";
+      } else if (p.startsWith("+32") || em.endsWith(".be")) {
+        code = "BE";
+      } else if (p.startsWith("+34") || em.endsWith(".es")) {
+        code = "ES";
+      } else if (p.startsWith("+39") || em.endsWith(".it")) {
+        code = "IT";
+      } else if (p.startsWith("+31") || em.endsWith(".nl")) {
+        code = "NL";
+      } else if (p.startsWith("+90") || em.endsWith(".tr")) {
+        code = "TR";
+      } else if (p.startsWith("+7") || em.endsWith(".ru") || /[а-яА-ЯёЁ]/.test(txt)) {
+        code = "RU";
+      } else if (p.startsWith("+55") || em.endsWith(".br")) {
+        code = "BR";
+      } else if (p.startsWith("+971") || p.startsWith("+966") || p.startsWith("+965") || p.startsWith("+974") || /[أإؤئء]/.test(txt)) {
+        code = "AE";
+      }
+    }
 
     if (code === "IR") {
       return {
@@ -70,6 +108,16 @@ export class BusinessOutreachEngine {
         company: "UrumSima Technologies",
         sender: "Parsa Rahmani",
         title: "Directeur Technique & Ingénieur Logiciel",
+      };
+    }
+
+    if (["BR", "PT"].includes(code)) {
+      return {
+        code: "pt",
+        name: "Português (Portuguese)",
+        company: "UrumSima Technologies",
+        sender: "Parsa Rahmani",
+        title: "Diretor Técnico & Engenheiro de Software",
       };
     }
 
@@ -155,7 +203,6 @@ export class BusinessOutreachEngine {
     }
 
     const b = opp.businessLead;
-    const lang = this.resolveTargetLanguage(opp.countryCode);
 
     // Identify primary contact channel
     const targetEmail = b?.email || opp.contacts.find((c) => c.type === "EMAIL")?.value || null;
@@ -165,6 +212,12 @@ export class BusinessOutreachEngine {
       opp.contacts.find((c) => c.type === "WHATSAPP")?.value ||
       opp.contacts.find((c) => c.type === "PHONE")?.value ||
       null;
+
+    const lang = this.resolveTargetLanguage(opp.countryCode, {
+      phone: targetPhone,
+      email: targetEmail,
+      text: `${opp.title} ${opp.summary || ""} ${opp.city || ""}`,
+    });
 
     const channel: "EMAIL" | "WHATSAPP" = targetEmail ? "EMAIL" : "WHATSAPP";
     const recipientContact = targetEmail || targetPhone;
@@ -573,6 +626,38 @@ Directeur Technique - UrumSima Technologies
 ✉️ Email : ${USER_PROFILE.email}
 💬 WhatsApp / Tél : ${USER_PROFILE.whatsapp}
 ✈️ Telegram : ${USER_PROFILE.telegram || ""}`;
+      return { subject, body };
+    }
+
+    if (lang.code === "pt") {
+      const subject = `Proposta de protótipo web exclusivo para ${opp.title} - UrumSima`;
+      const body = `Olá a toda a equipe da ${opp.title},
+
+Meu nome é Parsa Rahmani, Diretor Técnico na UrumSima Technologies.
+
+Acompanhando o mercado e as empresas de destaque em ${city}, ficamos muito bem impressionados com a reputação e os serviços da ${opp.title}.
+
+${
+  websiteCondition === "HAS_NO_WEBSITE"
+    ? `Notamos que vocês ainda não possuem um website oficial e moderno. Ter um site próprio de alta performance funciona como uma vitrine digital 24 horas por dia, atraindo novos clientes e fortalecendo sua marca no mercado.`
+    : `Analisamos o seu website atual e identificamos oportunidades excelentes de modernização visual e otimização para dispositivos móveis para converter mais visitantes em clientes.`
+}
+
+Nossa proposta de valor:
+Podemos desenvolver uma prévia interativa do novo site da sua empresa de forma 100% GRATUITA e sem qualquer compromisso. Vocês poderão testar a navegação e, se gostarem do resultado, finalizamos o projeto juntos.
+
+Vocês podem conhecer nossas soluções e padrões em nosso site oficial:
+🌐 Site: https://urumsima.com
+
+Gostariam de receber essa demonstração inicial gratuita desenvolvida sob medida para a ${opp.title}?
+
+Atenciosamente,
+Parsa Rahmani
+Diretor Técnico - UrumSima Technologies
+🌐 Site: https://urumsima.com
+✉️ E-mail: ${USER_PROFILE.email}
+💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
       return { subject, body };
     }
 

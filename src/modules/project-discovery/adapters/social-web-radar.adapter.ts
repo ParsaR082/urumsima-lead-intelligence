@@ -53,8 +53,8 @@ export class SocialWebRadarAdapter extends BaseProjectAdapter {
   /**
    * Pre-filter out seller / freelancer / agency self-promotions right at the source
    */
-  private isSelfPromotion(title: string, desc: string): boolean {
-    const text = `${title} ${desc}`.toLowerCase();
+  private isSelfPromotion(title?: string, desc?: string): boolean {
+    const text = `${title || ""} ${desc || ""}`.toLowerCase();
     
     // Explicit seller indicators
     if (

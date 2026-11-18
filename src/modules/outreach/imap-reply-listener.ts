@@ -96,7 +96,7 @@ export class ImapReplyListener {
         // so we don't spam notifications for old historical emails
         if (lastSeenUid === 0) {
           const status = await client.status("INBOX", { uidNext: true });
-          const uidNext = status.uidNext || 1;
+          const uidNext = (status && typeof status === "object" && status.uidNext) ? status.uidNext : 1;
           lastSeenUid = Math.max(1, uidNext - 1);
           await this.saveLastSeenUid(lastSeenUid);
           logger.info(`[ImapReplyListener] Initialized lastSeenUid cursor to ${lastSeenUid}`);

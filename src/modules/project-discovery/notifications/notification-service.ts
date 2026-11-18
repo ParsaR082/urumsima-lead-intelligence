@@ -116,10 +116,10 @@ export class NotificationService {
       : "نامشخص";
 
     const latestDraft = opp.outreachDrafts?.[0];
-    const aiProposalText = extraOptions?.aiProposalText || latestDraft?.body;
-    const aiProposalSubject = extraOptions?.aiProposalSubject || latestDraft?.subject;
+    const aiProposalText = extraOptions?.aiProposalText || latestDraft?.body || undefined;
+    const aiProposalSubject = extraOptions?.aiProposalSubject || latestDraft?.subject || undefined;
     const outreachChannel = extraOptions?.outreachChannel || latestDraft?.channel;
-    const outreachStatus = extraOptions?.outreachStatus || (latestDraft?.status === "SENT" ? "SENT_AUTOMATICALLY" : "DRAFT_READY");
+    const outreachStatus = extraOptions?.outreachStatus || (latestDraft?.status === "SENT_MANUALLY" ? "SENT_AUTOMATICALLY" : "DRAFT_READY");
 
     const msg: NotificationMessage = {
       opportunityId: opp.id,

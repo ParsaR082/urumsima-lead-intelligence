@@ -178,7 +178,7 @@ export class GlobalOpportunityMonitoringEngine {
               let aiProposal: any = null;
               const hasDirectContact = Boolean(
                 score.hasDirectContact ||
-                ingestRes.hasDirectContact ||
+                (ingestRes as any).hasDirectContact ||
                 (score.directContactScore && score.directContactScore > 0)
               );
               const isSelfPromotion = classification.intent === "SELF_PROMOTION";

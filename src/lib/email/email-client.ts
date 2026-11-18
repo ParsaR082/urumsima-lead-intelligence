@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import logger from "@/lib/logger";
 
 export interface SendEmailOptions {
@@ -17,7 +17,7 @@ export interface EmailSendResult {
 }
 
 export class EmailClient {
-  private transporter: nodemailer.Transporter | null = null;
+  private transporter: Transporter | null = null;
   private isInitialized = false;
 
   private initTransporter(): void {
