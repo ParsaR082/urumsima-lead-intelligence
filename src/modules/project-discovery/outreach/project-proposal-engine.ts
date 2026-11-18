@@ -4,6 +4,7 @@ import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
 import { emailClient } from "@/lib/email/email-client";
+import { stripWebsiteUrls } from "@/modules/ai-outreach/business-outreach-engine";
 
 export interface GeneratedProjectProposal {
   draftId: string;
@@ -142,13 +143,11 @@ export class ProjectProposalEngine {
 - Flow Sequence:
   1. Warm greeting and full introduction: "${senderName}" representing the software & tech company "${companyName}".
   2. Clear acceptance: State that you reviewed their project '${opp.title}' and on behalf of ${companyName}, accept the proposal with full readiness to deliver with top quality.
-  3. Introduce and share company website link: ${websiteUrl}.
-  4. Offer: State that if they are interested, we will gladly send over relevant live portfolio samples and case studies, or have a quick chat.
-  5. Real signature (strictly in ${lang.name}):
+  3. Offer live samples: State that if they are interested, we will gladly send over relevant live portfolio samples and case studies, or have a quick chat.
+  4. Real signature (strictly in ${lang.name}):
      ${senderName} | ${companyName}
      WhatsApp: ${USER_PROFILE.whatsapp}
-     Email: ${USER_PROFILE.email}
-     Website: ${websiteUrl}`.trim();
+     Email: ${USER_PROFILE.email}`.trim();
         break;
 
       case "REDDIT_DM":
@@ -159,9 +158,8 @@ export class ProjectProposalEngine {
 - Flow Sequence:
   1. Opening & introduction: "Hi! I am ${senderName} from ${companyName}."
   2. Acceptance: "Saw your post about '${opp.title}'. We reviewed your requirements and accept the proposal with full readiness to deliver this cleanly."
-  3. Introduce website: "You can check our company & work standards at ${websiteUrl}."
-  4. Portfolio offer: "If you're interested, I can share live portfolio demos and previous work directly related to your tech stack (${skills.join(", ") || "software development"})."
-  5. Close: "Feel free to reply here, or on WhatsApp (${USER_PROFILE.whatsapp}) / Email (${USER_PROFILE.email})."`.trim();
+  3. Portfolio offer: "If you're interested, I can share live portfolio demos and previous work directly related to your tech stack (${skills.join(", ") || "software development"})."
+  4. Close: "Feel free to reply here, or on WhatsApp (${USER_PROFILE.whatsapp}) / Email (${USER_PROFILE.email})."`.trim();
         break;
 
       case "CONTACT_FORM":
@@ -172,9 +170,8 @@ export class ProjectProposalEngine {
 - Flow Sequence:
   1. Formal greeting and full introduction of ${senderName} representing ${companyName}.
   2. Clear statement accepting the project '${opp.title}' and confirming full readiness for technical execution.
-  3. Introduction and link to our official website: ${websiteUrl}.
-  4. Offer to provide tailored live portfolio links, technical specs, or a quick consultation upon interest.
-  5. Real contact signature (strictly in ${lang.name}): ${senderName}, ${companyName}, Email: ${USER_PROFILE.email}, Phone: ${USER_PROFILE.phone}, Website: ${websiteUrl}`.trim();
+  3. Offer to provide tailored live portfolio links, technical specs, or a quick consultation upon interest.
+  4. Real contact signature (strictly in ${lang.name}): ${senderName}, ${companyName}, Email: ${USER_PROFILE.email}, Phone: ${USER_PROFILE.phone}`.trim();
         break;
 
       case "EMAIL":
@@ -188,29 +185,30 @@ export class ProjectProposalEngine {
   1. Compelling subject line strictly in ${lang.name}: (e.g. In English: "Project Acceptance & Technical Proposal: [Project Title] - UrumSima", In Persian: "پیشنهاد همکاری و پذیرش پروژه: [عنوان پروژه] - شرکت اروم‌سیما").
   2. Full introduction: Introduce ${senderName}, ${professionalTitle} representing ${companyName}.
   3. Acceptance & Readiness: Explicitly state that on behalf of ${companyName}, you reviewed the requirements for "${opp.title}", accept the project offer, and are fully ready to deliver it with highest software engineering quality, clean architecture, within timeline and budget.
-  4. Company Website: Introduce our official company web presence (${websiteUrl}) and enterprise standards.
-  5. Portfolio offer: Explicitly state that if they are interested, we will gladly provide relevant live demos, case studies, or arrange a brief introductory call.
-  6. Professional signature with REAL contact details (strictly in ${lang.name}):
+  4. Portfolio offer: Explicitly state that if they are interested, we will gladly provide relevant live demos, case studies, or arrange a brief introductory call.
+  5. Professional signature with REAL contact details (strictly in ${lang.name}):
      Best regards,
      ${senderName}
      ${professionalTitle} - ${companyName}
-     Website: ${websiteUrl}
      Email: ${USER_PROFILE.email}
      WhatsApp / Phone: ${USER_PROFILE.whatsapp}
      Telegram: ${USER_PROFILE.telegram || ""}`.trim();
         break;
     }
 
-    const systemPrompt = `You are ${senderName}, ${professionalTitle} representing "${companyName}" (${websiteUrl}).
+    const systemPrompt = `You are ${senderName}, ${professionalTitle} representing "${companyName}".
 Your task is to write a winning, highly tailored, human-like proposal for this specific client request.
 
 CRITICAL IDENTITY RULES:
-- You represent the company "${companyName}" (${websiteUrl}).
+- You represent the company "${companyName}".
 - The lead engineer/representative is ${senderName}.
 - Never use fake or generic placeholder names.
-- Contact details: Email: ${USER_PROFILE.email}, WhatsApp: ${USER_PROFILE.whatsapp}, Website: ${websiteUrl}.
-- Company website URL: ${websiteUrl}
+- Contact details: Email: ${USER_PROFILE.email}, WhatsApp: ${USER_PROFILE.whatsapp}.
 - Relevant skills: ${skills.join(", ") || "Modern Web Development, Enterprise APIs & Software Architecture"}.
+
+CRITICAL MANDATE - NO WEBSITE URLS:
+- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
+- Contact channels must strictly be limited to Email and WhatsApp.
 
 STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT OR WORDS):
 - The listing language is ${lang.name} (code: ${lang.code}).
@@ -222,11 +220,10 @@ STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT OR WORDS):
 - If writing in French: Use STRICTLY French.
 - Every single character, greeting, explanation, call to action, and signature must be in ${lang.name}!
 
-MANDATORY 4-STEP MESSAGE STRUCTURE (STRICTLY REQUIRED):
+MANDATORY 3-STEP MESSAGE STRUCTURE (STRICTLY REQUIRED):
 1. COMPLETE INTRODUCTION: Introduce ${companyName} and yourself (${senderName}, ${professionalTitle}).
 2. ACCEPTANCE OF OFFER & READINESS: Explicitly state that on behalf of ${companyName}, you thoroughly reviewed their project requirements for "${opp.title}", accept the offer/proposal, and are fully ready to execute and deliver it with the highest quality, clean architecture, and on time within budget.
-3. COMPANY WEBSITE PRESENTATION: Explicitly introduce and provide our official company website link (${websiteUrl}) so the client can review our background and engineering standards.
-4. PORTFOLIO & NEXT STEPS OFFER: Explicitly state that if they are interested, you will gladly send over relevant live portfolio samples, past case studies, and demos, or schedule a quick chat to align on details.
+3. PORTFOLIO & NEXT STEPS OFFER: Explicitly state that if they are interested, you will gladly send over relevant live portfolio samples, past case studies, and demos, or schedule a quick chat to align on details.
 
 GOAL: Win the project by convincing the client that ${companyName} is their best, most reliable, and highest-quality partner.
 LANGUAGE: Write 100% fluently and natively in ${lang.name} (language code: ${lang.code}).
@@ -347,7 +344,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     }
 
     const subject = parsedResult.subject || `Proposal: ${opp.title}`;
-    const body = parsedResult.body;
+    const body = stripWebsiteUrls(parsedResult.body);
 
     // Check if auto-send via Email is enabled and recipient is an email address
     let outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY" = "DRAFT_READY";
@@ -456,15 +453,11 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
 
 مشخصات و نیازمندی‌های پروژه «${opp.title}» را با دقت و به‌طور کامل بررسی کردم. بدین‌وسیله شرکت اروم‌سیما آمادگی کامل خود را برای پذیرش این پیشنهاد و اجرای صفر تا صد پروژه با بالاترین استانداردهای مهندسی نرم‌افزار، معماری پایدار و در چارچوب زمان‌بندی و بودجه مدنظر شما اعلام می‌نماید.
 
-برای بررسی پیشینه حرفه‌ای، تخصص‌ها و راهکارهای نرم‌افزاری شرکت ما، می‌توانید از وب‌سایت رسمی اروم‌سیما بازدید بفرمایید:
-🌐 وب‌سایت شرکت: https://urumsima.com
-
 در صورتی که تمایل داشته باشید، با کمال میل نمونه‌کارهای آنلاین، پروژه‌های زنده و دموهای فنی متناسب با این پروژه (${tech}) را خدمتتان ارسال می‌کنیم یا در قالب یک گفتگوی کوتاه، جزئیات مراحل کار را نهایی خواهیم کرد.
 
 با احترام،
 پارسا رحمانی
 مدیر فنی - شرکت اروم‌سیما (UrumSima)
-🌐 وب‌سایت: https://urumsima.com
 📧 ایمیل: ${USER_PROFILE.email}
 💬 واتساپ: ${USER_PROFILE.whatsapp}
 ✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
@@ -480,15 +473,11 @@ mein Name ist Parsa Rahmani, technischer Leiter und Senior Software-Ingenieur be
 
 Ich habe Ihre Anforderungen für das Projekt "${opp.title}" eingehend analysiert. Im Namen von UrumSima nehmen wir das Projektangebot sehr gerne an und bestätigen unsere uneingeschränkte Bereitschaft, das Vorhaben von Anfang bis Ende mit höchster architektonischer Qualität, sauberem Code und termingerecht innerhalb Ihres Budgets umzusetzen.
 
-Einen umfassenden Überblick über unsere Arbeitsweise, Qualitätsstandards und Unternehmenslösungen finden Sie auf unserer offiziellen Website:
-🌐 Unternehmenswebsite: https://urumsima.com
-
-Falls Sie interessiert sind, senden wir Ihnen بسیار gerne gezielte Live-Referenzprojekte, Codebeispiele und Demos zu, die genau zu Ihren Anforderungen (${techDe}) passen. Gerne können wir die Details auch in einem kurzen Gespräch abstimmen.
+Falls Sie interessiert sind, senden wir Ihnen sehr gerne gezielte Live-Referenzprojekte, Codebeispiele und Demos zu, die genau zu Ihren Anforderungen (${techDe}) passen. Gerne können wir die Details auch in einem kurzen Gespräch abstimmen.
 
 Mit freundlichen Grüßen,
 Parsa Rahmani
 Technischer Leiter - UrumSima Technologies
-🌐 Website: https://urumsima.com
 📧 E-Mail: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -504,15 +493,11 @@ My name is Parsa Rahmani, Technical Lead and Senior Software Engineer at UrumSim
 
 I have thoroughly analyzed your project requirements for "${opp.title}". On behalf of UrumSima, I would like to formally accept your project offer and confirm our full readiness to execute and deliver this project end-to-end with the highest software engineering standards, clean architecture, and on schedule within your budget.
 
-To explore our corporate background, enterprise standards, and digital solutions, please visit our official website:
-🌐 Company Website: https://urumsima.com
-
 If you are interested, we would be delighted to send over relevant live portfolio samples, working demos, and case studies specifically matching your tech requirements (${techEn}), or schedule a brief 5-minute call to discuss the delivery roadmap.
 
 Best regards,
 Parsa Rahmani
 Technical Lead - UrumSima Technologies
-🌐 Website: https://urumsima.com
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Phone: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;

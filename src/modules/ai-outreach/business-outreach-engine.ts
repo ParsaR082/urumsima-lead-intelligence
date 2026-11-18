@@ -26,6 +26,24 @@ export interface GeneratedBusinessOutreach {
   outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY";
 }
 
+/**
+ * Utility to reliably strip any website links or domain references from message body
+ */
+export function stripWebsiteUrls(text: string): string {
+  if (!text) return "";
+  return text
+    // Remove entire lines with website labels or links (Persian, English, German, French, Spanish, etc.)
+    .replace(/^[ \t]*(?:🌐|🌍|🔗|\*|-)?\s*(?:وب‌سایت(?: شرکت)?|سایت|website|site|sitio\s*web|site\s*web|unternehmenswebsite)[^\n]*$/gim, "")
+    // Remove lines prompting to visit our website
+    .replace(/^[ \t]*.*(?:بازدید بفرمایید|besuchen sie|visit our (?:company )?website|visiter notre site|visite nuestro sitio|visite nosso site).*$/gim, "")
+    // Remove any remaining urumsima.com URLs or mentions
+    .replace(/https?:\/\/(?:www\.)?urumsima\.com[^\s)\]]*/gi, "")
+    .replace(/(?:www\.)?urumsima\.com/gi, "")
+    // Clean up multiple blank lines
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export class BusinessOutreachEngine {
   /**
    * Resolve target native language and localized identity based on country code and context hints
@@ -237,7 +255,7 @@ export class BusinessOutreachEngine {
       : "WEBSITE_UPGRADE_POTENTIAL";
 
     // System prompt enforcing the exact narrative and strict monolingual output
-    const systemPrompt = `You are ${lang.sender}, ${lang.title} at ${lang.company} (${USER_PROFILE.websiteUrl}).
+    const systemPrompt = `You are ${lang.sender}, ${lang.title} at ${lang.company}.
 You are writing a direct, warm, high-converting first outreach message to the business owner or management of "${opp.title}" in ${location}.
 
 STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT OR WORDS):
@@ -260,15 +278,17 @@ ${
 }
 5. THE IRRESISTIBLE VALUE PROPOSITION (FREE INITIAL PROTOTYPE):
    - Explicitly offer: "I can design and build an initial live interactive prototype / preview of your new website completely for FREE, with zero commitment. If you like it and it fits your taste, we can discuss finalizing and launching it together."
-6. Company Website: Include our official company website link (${USER_PROFILE.websiteUrl}) so they can review our enterprise standards.
-7. Gentle Low-friction Call-to-Action:
+6. Gentle Low-friction Call-to-Action:
    - Ask gently: Would you like me to prepare a free preview prototype for ${opp.title}?
-8. Professional Signature with real contact info (strictly in ${lang.name}):
+7. Professional Signature with real contact info (strictly in ${lang.name}):
    ${lang.sender}
    ${lang.title} - ${lang.company}
-   Website: ${USER_PROFILE.websiteUrl}
    Email: ${USER_PROFILE.email}
    WhatsApp: ${USER_PROFILE.whatsapp}
+
+CRITICAL MANDATE - NO WEBSITE URLS:
+- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
+- Contact channels must strictly be limited to Email and WhatsApp.
 
 OUTPUT FORMAT: Return STRICT JSON:
 {
@@ -372,7 +392,7 @@ OUTPUT FORMAT: Return STRICT JSON:
     }
 
     const subject = parsedResult.subject || `Idea for ${opp.title} - UrumSima`;
-    const body = parsedResult.body;
+    const body = stripWebsiteUrls(parsedResult.body);
 
     // Check if auto-send via Email is enabled and recipient is an email address
     let outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY" = "DRAFT_READY";
@@ -518,15 +538,11 @@ ${
 پیشنهاد اختصاصی من برای شما:
 من می‌توانم یک «پیش‌نمایش و نمونه اولیه زنده» از وب‌سایت جدید اختصاصی ${opp.title} را به صورت کاملاً رایگان برای شما طراحی و پیاده‌سازی کنم. شما می‌توانید این نمونه اولیه را مشاهده فرمایید و چنانچه کاملاً مطابق سلیقه و استانداردهای شما بود، پروژه را با هم نهایی و فعال کنیم.
 
-برای بررسی پیشینه کاری و استانداردهای نرم‌افزاری شرکت ما، وب‌سایت رسمی اروم‌سیما در دسترس شماست:
-🌐 وب‌سایت شرکت: https://urumsima.com
-
 آیا مایل هستید یک نمونه اولیه رایگان و اختصاصی برای کسب‌وکارتان آماده و ارسال کنم؟
 
 با احترام فراوان،
 پارسا رحمانی
 مدیر فنی - شرکت اروم‌سیما (UrumSima)
-🌐 وب‌سایت: https://urumsima.com
 📧 ایمیل: ${USER_PROFILE.email}
 💬 واتساپ: ${USER_PROFILE.whatsapp}
 ✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
@@ -550,15 +566,11 @@ ${
 Unser konkreter Vorschlag für Sie:
 Wir erstellen für ${opp.title} unverbindlich und vollkommen kostenfrei einen ersten interaktiven Website-Prototyp. Sie können sich den Entwurf in aller Ruhe ansehen. Nur wenn er Ihren Vorstellungen voll und ganz entspricht, stimmen wir die finale Umsetzung gemeinsam ab.
 
-Einen Überblick über unsere Qualitätsstandards und Unternehmensprojekte finden Sie auf unserer offiziellen Website:
-🌐 Website: https://urumsima.com
-
 Wären Sie an einem unverbindlichen, kostenfreien Prototyp-Entwurf für Ihr Unternehmen interessiert?
 
 Mit freundlichen Grüßen,
 Parsa Rahmani
 Technischer Leiter - UrumSima Technologies
-🌐 Website: https://urumsima.com
 📧 E-Mail: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -580,17 +592,13 @@ ${
 }
 
 Nuestra propuesta especial:
-Podemos diseñar un primer prototipo interactivo en vivo de su nuevo sitio web de manera totalmente GRATUITA y sin compromiso. Podrán evaluarlo y, si es de su agrado y supera sus expectativas, completamos el proyecto juntos.
-
-Pueden consultar nuestros estándares y soluciones en nuestra web oficial:
-🌐 Sitio web: https://urumsima.com
+Podemos diseñar un primer prototipo interactivo en vivo de su nuevo sitio web de manera totalmente GRATUITA y sin compromiso. Podrán evaluarlo y, si es de su agrado و supera sus expectativas, completamos el proyecto juntos.
 
 ¿Le gustaría que preparemos un prototipo inicial gratuito para su empresa?
 
 Atentamente,
 Parsa Rahmani
 Director Técnico - UrumSima Technologies
-🌐 Web: https://urumsima.com
 ✉️ Correo: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -614,15 +622,11 @@ ${
 Notre proposition :
 Nous pouvons concevoir un premier prototype interactif pour votre entreprise tout à fait GRATUITEMENT et sans engagement. Vous pourrez découvrir le rendu, et si le concept vous séduit, nous pourrons concrétiser le projet ensemble.
 
-Découvrez nos réalisations et nos standards d'ingénierie sur notre site officiel :
-🌐 Site web : https://urumsima.com
-
 Seriez-vous intéressé par un premier aperçu gratuit pour votre établissement ?
 
 Bien cordialement,
 Parsa Rahmani
 Directeur Technique - UrumSima Technologies
-🌐 Site web : https://urumsima.com
 ✉️ Email : ${USER_PROFILE.email}
 💬 WhatsApp / Tél : ${USER_PROFILE.whatsapp}
 ✈️ Telegram : ${USER_PROFILE.telegram || ""}`;
@@ -646,15 +650,11 @@ ${
 Nossa proposta de valor:
 Podemos desenvolver uma prévia interativa do novo site da sua empresa de forma 100% GRATUITA e sem qualquer compromisso. Vocês poderão testar a navegação e, se gostarem do resultado, finalizamos o projeto juntos.
 
-Vocês podem conhecer nossas soluções e padrões em nosso site oficial:
-🌐 Site: https://urumsima.com
-
 Gostariam de receber essa demonstração inicial gratuita desenvolvida sob medida para a ${opp.title}?
 
 Atenciosamente,
 Parsa Rahmani
 Diretor Técnico - UrumSima Technologies
-🌐 Site: https://urumsima.com
 ✉️ E-mail: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -678,15 +678,11 @@ ${
 Our Value Offer For You:
 I can design and develop an initial live preview prototype of your new website completely FREE of charge, with zero obligation. You can review the interactive preview, and if you love the design and feel it elevates your business, we can finalize and launch it together.
 
-You can explore our engineering background and enterprise solutions on our official website:
-🌐 Company Website: https://urumsima.com
-
 Would you be open to seeing a free initial concept preview designed specifically for ${opp.title}?
 
 Best regards,
 Parsa Rahmani
 Technical Lead - UrumSima Technologies
-🌐 Website: https://urumsima.com
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Phone: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
