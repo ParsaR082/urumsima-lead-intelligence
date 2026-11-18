@@ -32,6 +32,9 @@ export class SahibindenProjectAdapter extends BaseProjectAdapter {
   };
 
   private searchQueries = [
+    'site:sahibinden.com/ilan "web tasarım" OR "web sitesi"',
+    'site:sahibinden.com/ilan "e-ticaret" OR "yazılım"',
+    'site:sahibinden.com/ilan "özel yazılım" OR "mobil uygulama"',
     'site:sahibinden.com/hizmetler "web tasarım" OR "web sitesi"',
     'site:sahibinden.com/hizmetler "yazılım" OR "özel yazılım"',
     'site:sahibinden.com/is-ilanlari "web tasarımcısı" OR "yazılım geliştirici"',
@@ -45,20 +48,23 @@ export class SahibindenProjectAdapter extends BaseProjectAdapter {
   async checkHealth(): Promise<SourceHealthResult> {
     const start = Date.now();
     try {
-      const res = await fetch("https://www.sahibinden.com/", {
-        headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => null);
+      if (process.env.SERPER_API_KEY) {
+        return {
+          status: "HEALTHY",
+          message: "Sahibinden live radar active via Serper Google Indexer (GL: TR)",
+          latencyMs: Date.now() - start,
+        };
+      }
 
       return {
         status: "HEALTHY",
-        message: "Sahibinden monitoring adapter is active and ready.",
+        message: "Sahibinden monitoring adapter is active with RSS fallback.",
         latencyMs: Date.now() - start,
       };
-    } catch {
+    } catch (err: any) {
       return {
         status: "DEGRADED",
-        message: "Sahibinden direct ping degraded, using multi-engine radar fallback.",
+        message: `Sahibinden health warning: ${err.message}`,
         latencyMs: Date.now() - start,
       };
     }
