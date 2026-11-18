@@ -5,6 +5,86 @@ import logger from "@/lib/logger";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "../project-discovery/notifications/whatsapp-client";
 
+/**
+ * Detect automated mail delivery failures (NDR / bounce), postmaster notices, and system bots
+ */
+function isDeliveryFailureOrSystemNotice(
+  fromAddr: string,
+  fromName: string,
+  subject: string,
+  textContent: string
+): boolean {
+  const fAddr = (fromAddr || "").toLowerCase().trim();
+  const fName = (fromName || "").toLowerCase().trim();
+  const subj = (subject || "").toLowerCase().trim();
+  const body = (textContent || "").toLowerCase();
+
+  // 1. Mail Delivery Subsystem / Daemon sender addresses
+  if (
+    fAddr.includes("mailer-daemon") ||
+    fAddr.includes("mail-daemon") ||
+    fAddr.includes("postmaster") ||
+    fAddr.includes("mdaemon") ||
+    fAddr.includes("bounce") ||
+    fAddr.includes("noreply") ||
+    fAddr.includes("no-reply") ||
+    fAddr.includes("donotreply") ||
+    fAddr.includes("auto-reply") ||
+    fAddr.includes("autoreply") ||
+    fAddr.includes("notification") ||
+    fAddr.includes("googlecommunityteam") ||
+    fAddr.includes("accounts.google.com")
+  ) {
+    return true;
+  }
+
+  // 2. Sender name matches delivery subsystem or system bots
+  if (
+    fName.includes("mail delivery") ||
+    fName.includes("delivery subsystem") ||
+    fName.includes("delivery system") ||
+    fName.includes("postmaster") ||
+    fName.includes("mail administrator") ||
+    fName.includes("mailer-daemon") ||
+    fName.includes("automated response")
+  ) {
+    return true;
+  }
+
+  // 3. Subject lines indicating delivery failure, non-delivery report (NDR), or bounce
+  if (
+    subj.includes("delivery status notification") ||
+    subj.includes("undelivered mail") ||
+    subj.includes("undeliverable") ||
+    subj.includes("mail delivery failed") ||
+    subj.includes("failure notice") ||
+    subj.includes("returned mail") ||
+    subj.includes("delivery failure") ||
+    subj.includes("message not delivered") ||
+    subj.includes("address not found") ||
+    subj.includes("could not be delivered") ||
+    subj.includes("unzustellbar") ||
+    subj.includes("non remis")
+  ) {
+    return true;
+  }
+
+  // 4. Body snippets characteristic of delivery failure reports
+  if (
+    body.includes("message was not delivered") ||
+    body.includes("address couldn't be found") ||
+    body.includes("permanent fatal errors") ||
+    body.includes("550 5.1.1") ||
+    body.includes("550-5.1.1") ||
+    body.includes("the response from the remote server was") ||
+    body.includes("technical details of permanent failure")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export class ImapReplyListener {
   private client: ImapFlow | null = null;
   private isRunning = false;
@@ -126,16 +206,48 @@ export class ImapReplyListener {
             const textContent = (parsed.text || "").trim();
             const dateStr = parsed.date ? parsed.date.toLocaleString("fa-IR") : new Date().toLocaleString("fa-IR");
 
-            // Ignore our own outgoing emails or internal Google account security bots
+            // 1. Ignore our own outgoing emails or company email
             if (
               !fromAddr ||
               fromAddr === this.myEmail ||
-              fromAddr.includes("no-reply@accounts.google.com") ||
-              fromAddr.includes("googlecommunityteam-noreply")
+              fromAddr === "urum.sima.team@gmail.com"
             ) {
               lastSeenUid = Math.max(lastSeenUid, msg.uid);
               await this.saveLastSeenUid(lastSeenUid);
               continue;
+            }
+
+            // 2. Completely suppress Mail Delivery Subsystem bounce reports and automated system notices
+            if (isDeliveryFailureOrSystemNotice(fromAddr, fromName, subject, textContent)) {
+              logger.info(`[ImapReplyListener] 🚫 Suppressed delivery failure notice (bounce) from "${fromName}" <${fromAddr}>: "${subject}"`);
+
+              // Try to locate the failed recipient address from the bounce body to flag it in DB
+              const bounceTargetMatch =
+                textContent.match(/(?:to\s+<?|recipient:\s*<?|delivery to\s+<?)([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})>?/i) ||
+                textContent.match(/<([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})>/i);
+
+              if (bounceTargetMatch && bounceTargetMatch[1]) {
+                const failedEmail = bounceTargetMatch[1].toLowerCase().trim();
+                if (failedEmail !== this.myEmail && !failedEmail.includes("googlemail") && !failedEmail.includes("gmail.com")) {
+                  try {
+                    await prisma.opportunity.updateMany({
+                      where: { primaryContactValue: { equals: failedEmail, mode: "insensitive" } },
+                      data: { primaryContactVerificationStatus: "BOUNCED" },
+                    });
+                    await prisma.contact.updateMany({
+                      where: { value: { equals: failedEmail, mode: "insensitive" } },
+                      data: { verificationStatus: "BOUNCED" },
+                    });
+                    logger.info(`[ImapReplyListener] Marked contact "${failedEmail}" as BOUNCED in DB.`);
+                  } catch (err: any) {
+                    logger.warn(`[ImapReplyListener] Failed to mark bounced contact: ${err.message}`);
+                  }
+                }
+              }
+
+              lastSeenUid = Math.max(lastSeenUid, msg.uid);
+              await this.saveLastSeenUid(lastSeenUid);
+              continue; // Do NOT forward to user, do NOT count as a reply!
             }
 
             logger.info(`[ImapReplyListener] 📩 New incoming email detected from "${fromName}" <${fromAddr}>: "${subject}"`);
