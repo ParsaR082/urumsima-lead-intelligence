@@ -348,7 +348,8 @@ OUTPUT FORMAT: Return STRICT JSON:
 
 🌐 *وضعیت قبلی وب‌سایت:* ${hasWebsite ? `دارای وب‌سایت (${websiteUrl})` : "فاقد وب‌سایت"}
 ━━━━━━━━━━━━━━━━━━━━`;
-          whatsappClient.sendAlert({ phone: USER_PROFILE.whatsapp, message: adminAlert }).catch(() => {});
+          const adminPhone = (USER_PROFILE.whatsapp || "989001406844").replace(/[^0-9]/g, "");
+          whatsappClient.sendTextMessage(adminPhone, adminAlert).catch(() => {});
         } else {
           logger.warn(`[BusinessOutreach] Failed to auto-send email to ${targetEmail}: ${sendResult.error}`);
         }
@@ -376,7 +377,8 @@ OUTPUT FORMAT: Return STRICT JSON:
 📲 *ارسال با ۱ کلیک به کارفرما در واتساپ:*
 ${waLink}
 ━━━━━━━━━━━━━━━━━━━━`;
-      whatsappClient.sendAlert({ phone: USER_PROFILE.whatsapp, message: waAlert }).catch(() => {});
+      const adminPhone = (USER_PROFILE.whatsapp || "989001406844").replace(/[^0-9]/g, "");
+      whatsappClient.sendTextMessage(adminPhone, waAlert).catch(() => {});
     }
 
     // Persist to database in prisma.outreachDraft

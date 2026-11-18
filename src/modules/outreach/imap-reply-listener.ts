@@ -252,11 +252,9 @@ ${textContent.slice(0, 320)}${textContent.length > 320 ? "..." : ""}
 ${matchedOpp ? `🔗 *پروژه مرتبط:* ${matchedOpp.title}\n` : ""}📧 متن کامل به ایمیل شما (${this.alertEmail}) ارسال گردید.`;
 
             try {
-              await whatsappClient.sendAlert({
-                phone: this.alertPhone,
-                message: waAlertMessage,
-              });
-              logger.info(`[ImapReplyListener] Sent WhatsApp alert to ${this.alertPhone}`);
+              const cleanPhone = this.alertPhone.replace(/[^0-9]/g, "");
+              await whatsappClient.sendTextMessage(cleanPhone, waAlertMessage);
+              logger.info(`[ImapReplyListener] Sent WhatsApp alert to ${cleanPhone}`);
             } catch (waErr: any) {
               logger.warn(`[ImapReplyListener] WhatsApp alert dispatch warning: ${waErr.message}`);
             }
