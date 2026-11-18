@@ -48,6 +48,38 @@ export function stripWebsiteUrls(text: string): string {
     .trim();
 }
 
+/**
+ * Normalizes phone numbers to clean international format (digits only)
+ */
+export function normalizePhoneNumber(rawPhone?: string | null, countryCode?: string | null): string {
+  if (!rawPhone) return "";
+  let p = rawPhone.replace(/[^0-9+]/g, "").trim();
+  if (p.startsWith("+")) p = p.slice(1);
+  if (p.startsWith("00")) p = p.slice(2);
+
+  // Iran local format 0914... -> 98914...
+  if (p.startsWith("09") && p.length === 11) {
+    p = `98${p.slice(1)}`;
+  }
+  // Turkey local format 05... -> 905...
+  if (p.startsWith("05") && p.length === 11 && (countryCode === "TR" || !countryCode)) {
+    p = `90${p.slice(1)}`;
+  }
+  // Iraq local format 07... -> 9647...
+  if (p.startsWith("07") && p.length === 11 && countryCode === "IQ") {
+    p = `964${p.slice(1)}`;
+  }
+  // UAE local format 05... -> 9715...
+  if (p.startsWith("05") && p.length === 10 && countryCode === "AE") {
+    p = `971${p.slice(1)}`;
+  }
+  // Saudi local format 05... -> 9665...
+  if (p.startsWith("05") && p.length === 10 && countryCode === "SA") {
+    p = `966${p.slice(1)}`;
+  }
+  return p;
+}
+
 export class BusinessOutreachEngine {
   /**
    * Resolve target native language and localized team identity based on country code and context hints
@@ -58,73 +90,81 @@ export class BusinessOutreachEngine {
   ): BusinessTargetLanguage {
     let code = (countryCode || "").toUpperCase().trim();
 
-    // If countryCode is generic or missing, infer from phone prefix, email domain, or text scripts
-    if (!code || code === "GLOBAL" || code === "EU" || code === "WORLDWIDE") {
-      const p = (hints?.phone || "").replace(/[^0-9+]/g, "");
-      const em = (hints?.email || "").toLowerCase().trim();
-      const txt = (hints?.text || "").toLowerCase();
+    // Map 3-letter ISO alpha-3 to 2-letter alpha-2
+    const ISO3_MAP: Record<string, string> = {
+      RUS: "RU", DEU: "DE", IRN: "IR", TUR: "TR", ARE: "AE", SAU: "SA",
+      QAT: "QA", KWT: "KW", OMN: "OM", BHR: "BH", EGY: "EG", MAR: "MA",
+      IRQ: "IQ", ROU: "RO", GRC: "GR", HUN: "HU", CZE: "CZ", SVK: "SK",
+      POL: "PL", FRA: "FR", ITA: "IT", ESP: "ES", PRT: "PT", NLD: "NL",
+      BEL: "BE", AUT: "AT", CHE: "CH", SWE: "SE", NOR: "NO", DNK: "DK",
+      FIN: "FI", AZE: "AZ", KAZ: "KZ", UZB: "UZ", UKR: "UA", GBR: "GB",
+      USA: "US", CAN: "CA", AUS: "AU", NZL: "NZ", ZAF: "ZA", BRA: "BR",
+      MEX: "MX", COL: "CO", ARG: "AR", CHL: "CL", PER: "PE", GEO: "GE",
+      ARM: "AM", BGR: "BG", SVN: "SI", LTU: "LT", LVA: "LV", EST: "EE",
+    };
+    if (ISO3_MAP[code]) {
+      code = ISO3_MAP[code];
+    }
 
-      if (p.startsWith("+98") || p.startsWith("0098") || em.endsWith(".ir") || /[گچپژیآ]/.test(txt)) {
-        code = "IR";
-      } else if (p.startsWith("+49") || p.startsWith("0049") || em.endsWith(".de")) {
-        code = "DE";
-      } else if (p.startsWith("+43") || em.endsWith(".at")) {
-        code = "AT";
-      } else if (p.startsWith("+41") || em.endsWith(".ch")) {
-        code = "CH";
-      } else if (p.startsWith("+33") || p.startsWith("0033") || em.endsWith(".fr")) {
-        code = "FR";
-      } else if (p.startsWith("+32") || em.endsWith(".be")) {
-        code = "BE";
-      } else if (p.startsWith("+34") || em.endsWith(".es")) {
-        code = "ES";
-      } else if (p.startsWith("+39") || em.endsWith(".it")) {
-        code = "IT";
-      } else if (p.startsWith("+31") || em.endsWith(".nl")) {
-        code = "NL";
-      } else if (p.startsWith("+90") || em.endsWith(".tr")) {
-        code = "TR";
-      } else if (p.startsWith("+7") || em.endsWith(".ru") || /[а-яА-ЯёЁ]/.test(txt)) {
-        code = "RU";
-      } else if (p.startsWith("+55") || em.endsWith(".br")) {
-        code = "BR";
-      } else if (p.startsWith("+351") || em.endsWith(".pt")) {
-        code = "PT";
-      } else if (p.startsWith("+40") || em.endsWith(".ro") || txt.includes("romania") || txt.includes("bucuresti") || txt.includes("cluj")) {
-        code = "RO";
-      } else if (p.startsWith("+30") || em.endsWith(".gr") || /[α-ωΑ-Ω]/.test(txt) || txt.includes("athens") || txt.includes("greece")) {
-        code = "GR";
-      } else if (p.startsWith("+36") || em.endsWith(".hu") || txt.includes("budapest") || txt.includes("hungary")) {
-        code = "HU";
-      } else if (p.startsWith("+420") || em.endsWith(".cz") || txt.includes("praha") || txt.includes("czech")) {
-        code = "CZ";
-      } else if (p.startsWith("+421") || em.endsWith(".sk") || txt.includes("slovakia")) {
-        code = "SK";
-      } else if (p.startsWith("+48") || em.endsWith(".pl") || txt.includes("poland") || txt.includes("warszawa")) {
-        code = "PL";
-      } else if (p.startsWith("+380") || em.endsWith(".ua") || txt.includes("ukraine") || txt.includes("kyiv")) {
-        code = "UA";
-      } else if (p.startsWith("+46") || em.endsWith(".se") || txt.includes("sweden") || txt.includes("stockholm")) {
-        code = "SE";
-      } else if (p.startsWith("+45") || em.endsWith(".dk") || txt.includes("denmark") || txt.includes("copenhagen")) {
-        code = "DK";
-      } else if (p.startsWith("+47") || em.endsWith(".no") || txt.includes("norway") || txt.includes("oslo")) {
-        code = "NO";
-      } else if (p.startsWith("+358") || em.endsWith(".fi") || txt.includes("finland") || txt.includes("helsinki")) {
-        code = "FI";
-      } else if (
-        p.startsWith("+971") ||
-        p.startsWith("+966") ||
-        p.startsWith("+965") ||
-        p.startsWith("+974") ||
-        p.startsWith("+968") ||
-        p.startsWith("+973") ||
-        p.startsWith("+962") ||
-        p.startsWith("+20") ||
-        /[أإؤئءة]/.test(txt)
-      ) {
-        code = "AE";
+    const p = (hints?.phone || "").replace(/[^0-9+]/g, "");
+    const em = (hints?.email || "").toLowerCase().trim();
+    const txt = (hints?.text || "").toLowerCase();
+
+    // 1. Script & Text Linguistic Detection (High priority: never send Arabic to Russian text or vice versa)
+    if (/[а-яА-ЯёЁ]/.test(txt) || p.startsWith("+7") || em.endsWith(".ru") || em.endsWith(".рф")) {
+      code = "RU";
+    } else if (/[گچپژیآ]/.test(txt) || p.startsWith("+98") || p.startsWith("0098") || em.endsWith(".ir")) {
+      code = "IR";
+    } else if (/[çğıöşüÇĞİÖŞÜ]/.test(txt) || p.startsWith("+90") || em.endsWith(".tr") || txt.includes("sahibinden")) {
+      code = "TR";
+    } else if (/[α-ωΑ-Ω]/.test(txt) || p.startsWith("+30") || em.endsWith(".gr")) {
+      code = "GR";
+    } else if (
+      /[أإؤئءة]/.test(txt) ||
+      p.startsWith("+964") ||
+      p.startsWith("+971") ||
+      p.startsWith("+966") ||
+      p.startsWith("+974") ||
+      p.startsWith("+965") ||
+      p.startsWith("+968") ||
+      p.startsWith("+973") ||
+      p.startsWith("+20")
+    ) {
+      if (!code || code === "GLOBAL" || code === "EU" || code === "RU" || code === "WORLDWIDE") {
+        code = p.startsWith("+964") ? "IQ" : "AE";
       }
+    } else if (p.startsWith("+40") || em.endsWith(".ro") || txt.includes("romania") || txt.includes("bucuresti") || txt.includes("cluj")) {
+      code = "RO";
+    } else if (p.startsWith("+48") || em.endsWith(".pl") || /[ąćęłńóśźż]/.test(txt)) {
+      code = "PL";
+    } else if (p.startsWith("+49") || em.endsWith(".de")) {
+      code = "DE";
+    } else if (p.startsWith("+33") || em.endsWith(".fr")) {
+      code = "FR";
+    } else if (p.startsWith("+39") || em.endsWith(".it")) {
+      code = "IT";
+    } else if (p.startsWith("+34") || em.endsWith(".es")) {
+      code = "ES";
+    } else if (p.startsWith("+46") || em.endsWith(".se")) {
+      code = "SE";
+    } else if (p.startsWith("+47") || em.endsWith(".no")) {
+      code = "NO";
+    } else if (p.startsWith("+45") || em.endsWith(".dk")) {
+      code = "DK";
+    } else if (p.startsWith("+358") || em.endsWith(".fi")) {
+      code = "FI";
+    } else if (p.startsWith("+420") || em.endsWith(".cz")) {
+      code = "CZ";
+    } else if (p.startsWith("+421") || em.endsWith(".sk")) {
+      code = "SK";
+    } else if (p.startsWith("+36") || em.endsWith(".hu")) {
+      code = "HU";
+    } else if (p.startsWith("+55") || em.endsWith(".br")) {
+      code = "BR";
+    } else if (p.startsWith("+351") || em.endsWith(".pt")) {
+      code = "PT";
+    } else if (p.startsWith("+31") || em.endsWith(".nl")) {
+      code = "NL";
     }
 
     if (code === "IR") {
@@ -503,8 +543,9 @@ export class BusinessOutreachEngine {
       text: `${opp.title} ${opp.summary || ""} ${opp.city || ""}`,
     });
 
-    const channel: "EMAIL" | "WHATSAPP" = targetEmail ? "EMAIL" : "WHATSAPP";
-    const recipientContact = targetEmail || targetPhone;
+    // Strict User Mandate: If the business has a phone/WhatsApp number, WHATSAPP is 100% strictly prioritized!
+    const channel: "WHATSAPP" | "EMAIL" = targetPhone ? "WHATSAPP" : "EMAIL";
+    const recipientContact = targetPhone || targetEmail;
 
     const hasWebsite = Boolean(b?.officialWebsiteUrl && b.officialWebsiteUrl.trim().length > 3);
     const websiteUrl = b?.officialWebsiteUrl || "";
@@ -795,13 +836,35 @@ MANDATORY RULES:
       }
     }
 
-    // If channel is WhatsApp or has phone, dispatch 1-click WhatsApp alert to Parsa
+    // If channel is WhatsApp or has phone, dispatch directly via WhatsApp and notify admin
     if (channel === "WHATSAPP" && targetPhone) {
-      const cleanPhone = targetPhone.replace(/[^0-9]/g, "");
+      const cleanPhone = normalizePhoneNumber(targetPhone, opp.countryCode);
       const encodedPitch = encodeURIComponent(body);
       const waLink = `https://wa.me/${cleanPhone}?text=${encodedPitch}`;
 
-      const waAlert = `💼 *فرصت کسب‌وکار جدید - آماده ارسال پیام:*
+      // User Mandate: "اگر شماره داشت حتما از طریق واتساپ پیام بده"
+      // Attempt automated direct WhatsApp send if WhatsApp client is connected
+      if (cleanPhone.length >= 8) {
+        try {
+          const isConnected = await whatsappClient.waitForConnection(3000);
+          if (isConnected) {
+            logger.info(`[BusinessOutreach] Auto-dispatching pitch via WhatsApp to business: +${cleanPhone} (${opp.title})...`);
+            const waSendResult = await whatsappClient.sendTextMessage(cleanPhone, body);
+            if (waSendResult.success) {
+              outreachStatus = "SENT_AUTOMATICALLY";
+              logger.info(`[BusinessOutreach] ✔ Successfully sent WhatsApp message to +${cleanPhone} (MessageId: ${waSendResult.messageId})`);
+            } else {
+              logger.warn(`[BusinessOutreach] WhatsApp direct send failed: ${waSendResult.error}`);
+            }
+          } else {
+            logger.info(`[BusinessOutreach] WhatsApp client waiting for connection; draft ready for 1-click dispatch.`);
+          }
+        } catch (waErr: any) {
+          logger.warn(`[BusinessOutreach] Error dispatching WhatsApp to business: ${waErr.message}`);
+        }
+      }
+
+      const waAlert = `💼 *${outreachStatus === "SENT_AUTOMATICALLY" ? "🚀 پیام واتساپ به کسب‌وکار ارسال شد!" : "فرصت کسب‌وکار جدید - آماده ارسال پیام:"}*
 ━━━━━━━━━━━━━━━━━━━━
 🏢 *کسب‌وکار:* ${opp.title}
 📍 *موقعیت:* ${opp.city || "—"}، ${opp.countryName || "جهانی"}
@@ -1270,36 +1333,74 @@ Led by Parsa Rahmani, Technical Lead
   }> {
     logger.info(`[BusinessOutreach] Running batch outreach for up to ${limit} pending business leads...`);
 
-    // Systematically query businesses that have contacts and have not yet received an outreach
-    const candidates = await prisma.opportunity.findMany({
-      where: {
-        type: "BUSINESS_LEAD",
-        isDoNotContact: false,
-        status: { notIn: ["DO_NOT_CONTACT", "CONTACTED_MANUALLY", "REPLIED", "OUTREACH_DRAFT_READY"] },
-        outreachDrafts: {
-          none: {
-            status: { in: ["SENT_MANUALLY", "REPLIED"] },
-          },
+    const baseWhere = {
+      type: "BUSINESS_LEAD" as const,
+      isDoNotContact: false,
+      status: { notIn: ["DO_NOT_CONTACT", "CONTACTED_MANUALLY", "REPLIED", "OUTREACH_DRAFT_READY"] as any },
+      outreachDrafts: {
+        none: {
+          status: { in: ["SENT_MANUALLY", "REPLIED"] as any },
         },
-        OR: [
-          { businessLead: { email: { not: null } } },
-          { contacts: { some: { type: "EMAIL" } } },
-          { businessLead: { phone: { not: null } } },
-          { businessLead: { whatsappPhone: { not: null } } },
-          { contacts: { some: { type: { in: ["PHONE", "WHATSAPP"] } } } },
-        ],
       },
-      include: {
-        businessLead: true,
-        contacts: true,
-      },
-      take: limit,
-      // Order by scoreOverall desc (top-qualified first), then by createdAt asc (processing all existing historical leads)
-      orderBy: [
-        { scoreOverall: "desc" },
-        { createdAt: "asc" },
+      OR: [
+        { businessLead: { phone: { not: null } } },
+        { businessLead: { whatsappPhone: { not: null } } },
+        { contacts: { some: { type: { in: ["PHONE", "WHATSAPP"] as any } } } },
+        { businessLead: { email: { not: null } } },
+        { contacts: { some: { type: "EMAIL" as any } } },
       ],
-    });
+    };
+
+    // User Priority Mandate:
+    // 1. Iran FIRST (All Iranian businesses)
+    // 2. Turkey & Sahibinden (TR)
+    // 3. Middle East: Iraq, UAE (Dubai), Saudi, Qatar, Kuwait, Oman, Bahrain, Egypt, Morocco
+    // 4. Rest of the world
+    const candidates: any[] = [];
+    const collectedIds = new Set<string>();
+
+    const fetchTier = async (whereCondition: any, needed: number) => {
+      if (needed <= 0) return;
+      const list = await prisma.opportunity.findMany({
+        where: {
+          ...baseWhere,
+          ...whereCondition,
+          id: { notIn: Array.from(collectedIds) },
+        },
+        include: { businessLead: true, contacts: true },
+        take: needed,
+        orderBy: [{ scoreOverall: "desc" }, { createdAt: "asc" }],
+      });
+      for (const item of list) {
+        if (!collectedIds.has(item.id)) {
+          collectedIds.add(item.id);
+          candidates.push(item);
+        }
+      }
+    };
+
+    // Tier 1: Iran FIRST
+    await fetchTier(
+      { OR: [{ countryCode: "IR" }, { countryName: { contains: "Iran", mode: "insensitive" } }] },
+      limit - candidates.length
+    );
+
+    // Tier 2: Turkey (TR & Sahibinden)
+    await fetchTier(
+      { OR: [{ countryCode: "TR" }, { countryName: { contains: "Turkey", mode: "insensitive" } }] },
+      limit - candidates.length
+    );
+
+    // Tier 3: Middle East (Iraq, Dubai/UAE, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Egypt, Morocco)
+    await fetchTier(
+      {
+        countryCode: { in: ["IQ", "AE", "SA", "QA", "KW", "OM", "BH", "EG", "MA"] },
+      },
+      limit - candidates.length
+    );
+
+    // Tier 4: Rest of the world
+    await fetchTier({}, limit - candidates.length);
 
     let emailed = 0;
     let drafted = 0;

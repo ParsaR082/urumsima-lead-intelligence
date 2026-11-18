@@ -15,6 +15,7 @@ import { RemoteOKProjectAdapter } from "./remoteok.adapter";
 import { SocialWebRadarAdapter } from "./social-web-radar.adapter";
 import { MastodonProjectAdapter } from "./mastodon.adapter";
 import { PonishaTelegramAdapter } from "./ponisha-telegram.adapter";
+import { SahibindenProjectAdapter } from "./sahibinden.adapter";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 
@@ -26,22 +27,27 @@ class ProjectSourceRegistry {
   }
 
   private registerDefaults() {
-    this.register(new RemotiveProjectAdapter());
-    this.register(new ArbeitnowProjectAdapter());
+    // 1. Priority 1: Iranian project & freelance sources (Divar, Ponisha, Karlancer)
+    this.register(new DivarProjectAdapter());
+    this.register(new PonishaTelegramAdapter());
+    this.register(new KarlancerTelegramAdapter());
+
+    // 2. Priority 2: Turkey & Sahibinden (https://secure.sahibinden.com/)
+    this.register(new SahibindenProjectAdapter());
+
+    // 3. Priority 3 & 4: Multi-Engine Radar, Regional & International Sources
+    this.register(new SocialWebRadarAdapter());
+    this.register(new RemoteOKProjectAdapter());
+    this.register(new FreelancerProjectAdapter());
     this.register(new UpworkRssAdapter());
     this.register(new CraigslistGigAdapter());
     this.register(new RedditOpportunityAdapter());
     this.register(new HackerNewsWhoIsHiringAdapter());
     this.register(new TedProcurementAdapter());
-    this.register(new FreelancerProjectAdapter());
     this.register(new WorkingNomadsProjectAdapter());
     this.register(new WeWorkRemotelyProjectAdapter());
-    // Iranian project & freelance sources:
-    this.register(new DivarProjectAdapter());
-    this.register(new KarlancerTelegramAdapter());
-    this.register(new PonishaTelegramAdapter());
-    this.register(new RemoteOKProjectAdapter());
-    this.register(new SocialWebRadarAdapter());
+    this.register(new RemotiveProjectAdapter());
+    this.register(new ArbeitnowProjectAdapter());
     this.register(new MastodonProjectAdapter());
   }
 

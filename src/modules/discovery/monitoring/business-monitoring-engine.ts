@@ -572,14 +572,44 @@ export const TARGET_COUNTRY_CATALOG: Record<string, CountryCatalogItem> = {
     nameFa: "مراکش",
     cities: ["Casablanca", "Rabat", "Marrakech", "Tangier", "Fez", "Agadir"],
   },
+  IQ: {
+    code: "IQ",
+    name: "Iraq",
+    nameFa: "عراق",
+    cities: [
+      "Baghdad",
+      "Erbil",
+      "Basra",
+      "Sulaymaniyah",
+      "Najaf",
+      "Karbala",
+      "Mosul",
+      "Kirkuk",
+      "Duhok",
+      "Nasiriyah",
+    ],
+  },
 };
 
+/**
+ * Strict Priority Order for Global Auto-Pilot Motor A:
+ * 1. Iran FIRST (All Iranian cities & businesses)
+ * 2. Turkey & Sahibinden (https://secure.sahibinden.com/)
+ * 3. Middle East: Iraq, UAE (Dubai/Abu Dhabi), Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Egypt, Morocco
+ * 4. Rest of the world (Europe, Americas, Global)
+ */
 export const AUTO_PILOT_COUNTRIES = [
-  "DE", "US", "RU", "AE", "GB", "CA", "FR", "IT", "ES", "NL",
-  "CH", "AT", "BR", "MX", "TR", "IR", "SA", "QA", "AU", "SE",
-  "NO", "PL", "AR", "CO", "NZ", "ZA", "EG", "MA", "KZ", "PT",
-  "BE", "DK", "FI", "IE", "GR", "CZ", "HU", "RO", "CL", "PE",
-  "OM", "KW", "BH", "GE", "AM", "AZ"
+  // Tier 1: Iran FIRST
+  "IR",
+  // Tier 2: Turkey (Sahibinden / Turkish Hubs)
+  "TR",
+  // Tier 3: Middle East (Iraq, Dubai/UAE, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain, Egypt, Morocco)
+  "IQ", "AE", "SA", "QA", "KW", "OM", "BH", "EG", "MA",
+  // Tier 4: Rest of the world
+  "DE", "RU", "GB", "US", "CA", "FR", "IT", "ES", "NL",
+  "CH", "AT", "BR", "MX", "AU", "SE", "NO", "PL", "AR",
+  "CO", "NZ", "ZA", "KZ", "PT", "BE", "DK", "FI", "IE",
+  "GR", "CZ", "HU", "RO", "CL", "PE", "GE", "AM", "AZ"
 ];
 
 export const INDUSTRY_CATEGORIES = [

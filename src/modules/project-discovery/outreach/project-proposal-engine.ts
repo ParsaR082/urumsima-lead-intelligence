@@ -4,7 +4,7 @@ import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
 import { emailClient } from "@/lib/email/email-client";
-import { stripWebsiteUrls } from "@/modules/ai-outreach/business-outreach-engine";
+import { stripWebsiteUrls, businessOutreachEngine } from "@/modules/ai-outreach/business-outreach-engine";
 
 export interface GeneratedProjectProposal {
   draftId: string;
@@ -23,29 +23,12 @@ export class ProjectProposalEngine {
    * Resolve target language and human-readable name based on listing language or country
    */
   resolveTargetLanguage(opp: any): { code: string; name: string } {
-    const langCode = (opp.projectListing?.originalLanguage || opp.languageCodes?.[0] || "").toLowerCase();
-    const country = (opp.countryCode || "").toUpperCase();
-
-    if (country === "IR" || langCode === "fa" || /[\u0600-\u06FF]/.test(opp.title)) {
-      return { code: "fa", name: "فارسی (Persian)" };
-    }
-    if (["DE", "AT", "CH"].includes(country) || langCode === "de") {
-      return { code: "de", name: "Deutsch (German)" };
-    }
-    if (["FR", "BE"].includes(country) || langCode === "fr") {
-      return { code: "fr", name: "Français (French)" };
-    }
-    if (["ES", "MX", "AR", "CO", "CL"].includes(country) || langCode === "es") {
-      return { code: "es", name: "Español (Spanish)" };
-    }
-    if (["AE", "SA", "QA", "KW", "EG"].includes(country) || langCode === "ar") {
-      return { code: "ar", name: "العربية (Arabic)" };
-    }
-    if (["RU", "BY", "KZ"].includes(country) || langCode === "ru") {
-      return { code: "ru", name: "Русский (Russian)" };
-    }
-
-    return { code: "en", name: "English" };
+    const text = `${opp.title || ""} ${opp.summary || ""} ${opp.description || ""}`;
+    const res = businessOutreachEngine.resolveTargetLanguage(opp.countryCode, {
+      text,
+      phone: opp.primaryContactValue,
+    });
+    return { code: res.code, name: res.name };
   }
 
   /**
@@ -53,10 +36,15 @@ export class ProjectProposalEngine {
    */
   resolveOutreachChannel(opp: any): "EMAIL" | "WHATSAPP" | "TELEGRAM" | "CONTACT_FORM" | "REDDIT_DM" | "PROPOSAL" {
     const primaryMethod = opp.primaryContactMethod;
+    const contactVal = opp.primaryContactValue || "";
     const source = (opp.projectListing?.sourcePlatform || "").toLowerCase();
 
+    // Strict rule: If phone / WhatsApp number is detected, ALWAYS prioritize WHATSAPP!
+    if (primaryMethod === "WHATSAPP" || primaryMethod === "PHONE" || /(?:\+?98|09|\+?90|\+?964|\+?971|\+?1|\+?44)\d{7,14}/.test(contactVal)) {
+      return "WHATSAPP";
+    }
+
     if (primaryMethod === "EMAIL") return "EMAIL";
-    if (primaryMethod === "WHATSAPP") return "WHATSAPP";
     if (primaryMethod === "TELEGRAM") return "TELEGRAM";
     if (primaryMethod === "WEBSITE_FORM") return "CONTACT_FORM";
 

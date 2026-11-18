@@ -59,9 +59,25 @@ export class GlobalOpportunityMonitoringEngine {
       },
     });
 
+    // User Priority Mandate:
+    // 1. Iran FIRST (Divar, Ponisha, Karlancer)
+    // 2. Turkey & Sahibinden (https://secure.sahibinden.com/)
+    // 3. Middle East / UAE / Iraq / Saudi / Qatar (Radar)
+    // 4. Rest of the world (Global / European portals)
+    const getSourcePriority = (key: string): number => {
+      if (["divar-projects", "ponisha-telegram", "karlancer-telegram"].includes(key)) return 1;
+      if (key === "sahibinden-turkey") return 2;
+      if (key === "social-web-radar") return 3;
+      return 4;
+    };
+
+    const sortedConfigs = [...configs].sort(
+      (a, b) => getSourcePriority(a.sourceKey) - getSourcePriority(b.sourceKey)
+    );
+
     const summaries: SourceCheckSummary[] = [];
 
-    for (const config of configs) {
+    for (const config of sortedConfigs) {
       // Check if pollIntervalSeconds has elapsed since lastCheckAt
       if (config.lastCheckAt) {
         const elapsedSec = (now.getTime() - config.lastCheckAt.getTime()) / 1000;
