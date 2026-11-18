@@ -101,3 +101,4 @@ export const USER_PROFILE: UserProfileConfig = {
     warrantyDays: 30,
   },
 };
+
