@@ -11,7 +11,7 @@ export class ImapReplyListener {
   private pollTimer: NodeJS.Timeout | null = null;
   private isChecking = false;
   private myEmail = (process.env.SMTP_USER || "prahmani082@gmail.com").toLowerCase();
-  private alertEmail = process.env.USER_EMAIL || "prahmani082@gmail.com";
+  private alertEmail = process.env.NOTIFICATION_EMAIL || "prahmani082@gmail.com";
   private alertPhone = process.env.USER_PHONE || "+989001406844";
 
   private getClient(): ImapFlow {

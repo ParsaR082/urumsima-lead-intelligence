@@ -50,7 +50,7 @@ export const USER_PROFILE: UserProfileConfig = {
   companyNameEn: "UrumSima Technologies",
   title: "Technical Lead & Senior Software Engineer",
   titleFa: "مدیر فنی و مهندس ارشد نرم‌افزار",
-  email: process.env.USER_EMAIL || "prahmani082@gmail.com",
+  email: process.env.USER_EMAIL || "urum.sima.team@gmail.com",
   phone: process.env.USER_PHONE || "+989001406844",
   whatsapp: "+989001406844",
   telegram: process.env.USER_TELEGRAM || "@prahmani082",

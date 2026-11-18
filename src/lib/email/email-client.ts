@@ -64,7 +64,7 @@ export class EmailClient {
     if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
       return {
         provider: "SMTP",
-        fromEmail: process.env.EMAIL_FROM || process.env.SMTP_USER || "info@urumsima.com",
+        fromEmail: process.env.EMAIL_FROM || '"UrumSima Technologies" <urum.sima.team@gmail.com>',
       };
     }
     if (process.env.RESEND_API_KEY) {
@@ -132,7 +132,9 @@ export class EmailClient {
       try {
         const fromEmail =
           process.env.EMAIL_FROM ||
-          `"UrumSima Studio" <${process.env.SMTP_USER}>`;
+          `"UrumSima Technologies" <${process.env.USER_EMAIL || "urum.sima.team@gmail.com"}>`;
+
+        const replyToEmail = replyTo || process.env.EMAIL_REPLY_TO || process.env.USER_EMAIL || "urum.sima.team@gmail.com";
 
         const info = await this.transporter.sendMail({
           from: fromEmail,
@@ -140,7 +142,7 @@ export class EmailClient {
           subject,
           text,
           html: html || text.replace(/\n/g, "<br>"),
-          replyTo: replyTo || process.env.EMAIL_REPLY_TO || fromEmail,
+          replyTo: replyToEmail,
         });
 
         logger.info(`[EmailClient] Email dispatched via SMTP to ${to} (id: ${info.messageId})`);
