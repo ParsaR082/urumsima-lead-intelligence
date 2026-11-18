@@ -11,6 +11,7 @@ import { analyzeLeadWithGemini, analyzeOpportunityWithGemini } from "../src/modu
 import { globalOpportunityMonitoringEngine } from "../src/modules/project-discovery/monitoring/monitoring-engine";
 import { globalBusinessMonitoringEngine } from "../src/modules/discovery/monitoring/business-monitoring-engine";
 import { whatsappClient } from "../src/modules/project-discovery/notifications/whatsapp-client";
+import { imapReplyListener } from "../src/modules/outreach/imap-reply-listener";
 import logger from "../src/lib/logger";
 import dotenv from "dotenv";
 
@@ -331,6 +332,9 @@ globalOpportunityMonitoringEngine.initialize().then(() => {
       logger.warn(`[Worker] WhatsApp client background init: ${waErr.message}`);
     });
   }
+
+  // Start IMAP incoming client reply listener (monitors replies & alerts via email + whatsapp)
+  imapReplyListener.start(45);
 }).catch((err) => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
 });
@@ -344,6 +348,7 @@ async function shutdown() {
   logger.info("Stopping all background workers...");
   globalOpportunityMonitoringEngine.stopContinuousMonitoring();
   await globalBusinessMonitoringEngine.stop();
+  await imapReplyListener.stop();
   await Promise.all([discoveryWorker.close(), auditWorker.close(), aiWorker.close()]);
   await prisma.$disconnect();
   process.exit(0);

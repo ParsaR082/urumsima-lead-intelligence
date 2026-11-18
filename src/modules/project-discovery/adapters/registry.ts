@@ -36,10 +36,10 @@ class ProjectSourceRegistry {
     this.register(new FreelancerProjectAdapter());
     this.register(new WorkingNomadsProjectAdapter());
     this.register(new WeWorkRemotelyProjectAdapter());
-    // Iranian sources disabled temporarily per user request:
-    // this.register(new DivarProjectAdapter());
-    // this.register(new KarlancerTelegramAdapter());
-    // this.register(new PonishaTelegramAdapter());
+    // Iranian project & freelance sources:
+    this.register(new DivarProjectAdapter());
+    this.register(new KarlancerTelegramAdapter());
+    this.register(new PonishaTelegramAdapter());
     this.register(new RemoteOKProjectAdapter());
     this.register(new SocialWebRadarAdapter());
     this.register(new MastodonProjectAdapter());

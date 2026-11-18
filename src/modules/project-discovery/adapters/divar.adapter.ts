@@ -29,7 +29,18 @@ export class DivarProjectAdapter extends BaseProjectAdapter {
     termsNotes: "Uses Divar public postlist search API for web design and IT service listings in Iran.",
   };
 
-  private searchQueries = ["طراحی سایت", "برنامه نویسی", "سئو", "پشتیبانی سایت"];
+  private searchQueries = [
+    "نیازمند طراح سایت",
+    "نیازمند برنامه نویس",
+    "سفارش طراحی سایت",
+    "طراح سایت نیازمندیم",
+    "برنامه نویس نیازمندیم",
+    "استخدام برنامه نویس",
+    "استخدام طراح سایت",
+    "نیاز به سایت",
+    "سفارش اپلیکیشن",
+    "پروژه برنامه نویسی",
+  ];
   private cityCodes = [
     { id: "1", name: "تهران" },
     { id: "2", name: "مشهد" },
@@ -37,6 +48,66 @@ export class DivarProjectAdapter extends BaseProjectAdapter {
     { id: "4", name: "تبریز" },
     { id: "5", name: "شیراز" },
   ];
+
+  /**
+   * Filter out freelancers/agencies promoting their own services
+   * We only want actual clients/buyers seeking web designers or developers.
+   */
+  private isSelfPromotion(title: string, desc: string): boolean {
+    const text = `${title} ${desc}`.toLowerCase();
+
+    // 1. Definite seller / freelancer markers (always reject)
+    const sellerPatterns = [
+      /هستم(\s|$|[.،!])/i,
+      /براتون/i,
+      /انجام\s*میدم/i,
+      /انجام\s*می\s*دهم/i,
+      /طراحی\s*می\s*کنم/i,
+      /ارائه\s*دهنده/i,
+      /تیم\s*(فنی\s*)?ما/i,
+      /انجام\s*(کلیه|انواع)?\s*پروژه/i,
+      /طراحی\s*(انواع)?\s*سایت\s*(های)?/i,
+      /طراحی\s*سایت\s*(با\s*کمترین\s*قیمت|ارزان|اقساطی|فوری)/i,
+      /تخفیف\s*ویژه/i,
+      /مشاوره\s*رایگان/i,
+      /قبول\s*سفارش/i,
+      /با\s*\d+\s*سال\s*سابقه/i,
+      /هاست\s*و\s*دامنه\s*رایگان/i,
+      /پشتیبانی\s*رایگان/i,
+      /پکیج\s*طراحی/i,
+      /قیمت\s*مناسب\s*طراحی/i,
+      /آماده\s*همکاری/i,
+      /رزومه\s*قوی/i,
+    ];
+
+    if (sellerPatterns.some((pattern) => pattern.test(text))) {
+      return true;
+    }
+
+    // 2. Mandatory buyer intent requirement:
+    // If the ad doesn't contain explicit client/buyer hiring markers, reject it!
+    const buyerPatterns = [
+      /نیازمند/i,
+      /استخدام/i,
+      /جذب/i,
+      /دعوت\s*به\s*همکاری/i,
+      /دنبال\s*(یک\s*)?(برنامه\s*نویس|طراح)/i,
+      /نیاز\s*داریم/i,
+      /پروژه\s*داریم/i,
+      /کارفرما/i,
+      /سفارش\s*دهنده/i,
+      /پروژه\s*ای\s*دارم/i,
+      /نیاز\s*به\s*(یک\s*)?(سایت|اپلیکیشن|برنامه\s*نویس|طراح|هم\s*تیمی|نفر)/i,
+      /به\s*یک\s*(نفر|طراح|برنامه\s*نویس|هم\s*تیمی)/i,
+    ];
+
+    const hasBuyerSign = buyerPatterns.some((pattern) => pattern.test(text));
+    if (!hasBuyerSign) {
+      return true; // Not an explicit buyer request
+    }
+
+    return false;
+  }
 
   async checkHealth(): Promise<SourceHealthResult> {
     const start = Date.now();
@@ -115,6 +186,11 @@ export class DivarProjectAdapter extends BaseProjectAdapter {
             const bottomDesc = w.data?.bottom_description_text || "";
             const basicDesc = [title, topDesc, midDesc, bottomDesc].filter(Boolean).join(" - ");
 
+            // Drop self-promotion ads (freelancers/agencies advertising their services)
+            if (this.isSelfPromotion(title, basicDesc)) {
+              continue;
+            }
+
             allListings.push({
               sourceKey: this.sourceKey,
               externalId: `divar-${token}`,
@@ -178,6 +254,9 @@ export class DivarProjectAdapter extends BaseProjectAdapter {
 
             if (fullText) {
               listing.originalDescription = this.sanitizeText(`${listing.originalTitle}\n\n${fullText}`);
+              if (this.isSelfPromotion(listing.originalTitle, fullText)) {
+                continue; // drop if full text reveals it's a seller
+              }
             }
           }
         } catch {

@@ -132,50 +132,42 @@ export class ProjectProposalEngine {
       case "TELEGRAM":
         platformGuidelines = `
 - Platform: Direct Messenger (${channel}).
-- Tone: Friendly, responsive, direct, and concise (100 - 150 words maximum).
-- Structure:
-  1. Warm greeting and specific mention of their project "${opp.title}".
-  2. One sentence highlighting our relevant experience with their exact required tech (${skills.join(", ") || "web development"}).
-  3. Include 1 key portfolio demo link: ${portfolioMatches[0]?.url || USER_PROFILE.websiteUrl}.
-  4. Offer: Free 10-minute discovery chat or initial wireframe preview.
-  5. Low-friction call to action asking if they're available for a quick chat today.
-  6. Sign off with REAL info:
-     "${USER_PROFILE.fullName} | ${USER_PROFILE.brandOrStudioName}
+- Tone: Friendly, highly professional, direct, and concise (100 - 160 words).
+- Flow Sequence:
+  1. Warm greeting and full introduction: "${USER_PROFILE.fullName}" from "${USER_PROFILE.brandOrStudioName}".
+  2. Clear acceptance: "I reviewed your project '${opp.title}' and accept the proposal with full readiness to execute and deliver with top quality."
+  3. Introduce and share our website link: ${USER_PROFILE.websiteUrl}.
+  4. Offer: "If you're interested, I will gladly send over relevant live portfolio samples and case studies, or we can have a quick chat."
+  5. Real signature:
+     ${USER_PROFILE.fullName} | ${USER_PROFILE.brandOrStudioName}
      WhatsApp: ${USER_PROFILE.whatsapp}
      Email: ${USER_PROFILE.email}
-     Portfolio: ${USER_PROFILE.websiteUrl}"`.trim();
+     Website: ${USER_PROFILE.websiteUrl}`.trim();
         break;
 
       case "REDDIT_DM":
         platformGuidelines = `
 - Platform: Reddit Direct Message / Forum message.
-- Tone: Casual yet professional, developer-to-client, zero corporate fluff or sales buzzwords.
-- Structure:
-  1. Direct opening referencing their post: "Saw your post about ${opp.title} on Reddit."
-  2. Clear bullet points outlining how we can deliver this cleanly and quickly.
-  3. Mention similar work built: ${portfolioMatches.map((p) => `${p.title} (${p.url})`).join(", ")}.
-  4. Timeframe estimate & clear hourly ($${USER_PROFILE.pricing.hourlyRateUsd}/hr) or fixed proposal offer.
-  5. Close with: "Feel free to reply here, or we can connect on Telegram (${USER_PROFILE.telegram || ""}) or Email (${USER_PROFILE.email}) if you prefer."
-  6. Sign off: "${USER_PROFILE.fullName} (${USER_PROFILE.websiteUrl})"`.trim();
+- Tone: Friendly developer-to-client, zero corporate fluff or sales buzzwords.
+- Flow Sequence:
+  1. Opening & introduction: "Hi! I am ${USER_PROFILE.fullName} from ${USER_PROFILE.brandOrStudioName}."
+  2. Acceptance: "Saw your post about '${opp.title}'. I reviewed your requirements and accept the proposal with full readiness to deliver this cleanly."
+  3. Introduce website: "You can check our studio & work standards at ${USER_PROFILE.websiteUrl}."
+  4. Portfolio offer: "If you're interested, I can share live portfolio demos and previous work directly related to your tech stack (${skills.join(", ") || "web development"})."
+  5. Close: "Feel free to reply here, or on WhatsApp (${USER_PROFILE.whatsapp}) / Email (${USER_PROFILE.email})."`.trim();
         break;
 
       case "CONTACT_FORM":
         platformGuidelines = `
 - Platform: Client Website Contact Form / RFP Ingestion Portal.
 - Tone: Professional, structured, consultative.
-- Length: 160 - 220 words.
-- Structure:
-  1. Professional greeting acknowledging their RFP/notice "${opp.title}".
-  2. Technical Solution: Proposed architectural stack and milestones.
-  3. Proven Track Record: Reference relevant case studies: ${portfolioMatches.map((p) => `${p.title}: ${p.url}`).join(" | ")}.
-  4. Quality Guarantees: Automated tests, responsive design, ${USER_PROFILE.pricing.warrantyDays} days post-launch support.
-  5. Next Steps: Invite them to schedule a brief technical consultation.
-  6. Sign off with real contact details:
-     ${USER_PROFILE.fullName}
-     ${USER_PROFILE.brandOrStudioName}
-     Email: ${USER_PROFILE.email}
-     Phone: ${USER_PROFILE.phone}
-     Website: ${USER_PROFILE.websiteUrl}`.trim();
+- Length: 150 - 220 words.
+- Flow Sequence:
+  1. Formal greeting and full introduction of ${USER_PROFILE.fullName} from ${USER_PROFILE.brandOrStudioName}.
+  2. Clear statement accepting the project '${opp.title}' and confirming full readiness for technical execution.
+  3. Introduction and link to our official website: ${USER_PROFILE.websiteUrl}.
+  4. Offer to provide tailored live portfolio links, technical specs, or a quick consultation upon interest.
+  5. Real contact signature: ${USER_PROFILE.fullName}, Email: ${USER_PROFILE.email}, Phone: ${USER_PROFILE.phone}, Website: ${USER_PROFILE.websiteUrl}`.trim();
         break;
 
       case "EMAIL":
@@ -183,21 +175,20 @@ export class ProjectProposalEngine {
       default:
         platformGuidelines = `
 - Platform: Direct Client Email / Formal Technical Proposal.
-- Tone: High-caliber, polished, persuasive, and thorough (180 - 260 words).
-- Structure:
-  1. Subject line: Clear, non-spammy, highly relevant (e.g. "Proposal: [Project Title] - Architecture & Delivery Approach").
-  2. Appreciation of their project requirements and summary of how we understand their goal.
-  3. Architectural Blueprint: 3 concise bullet points on how we'll build it using modern standards (${skills.join(", ") || "Fullstack Web"}).
-  4. Relevant Case Studies: Citing ${portfolioMatches.map((p) => `${p.title} (${p.url})`).join(" & ")}.
-  5. Timeline & Milestones: Phased delivery with clear weekly demos, milestone payment, and ${USER_PROFILE.pricing.warrantyDays}-day warranty.
-  6. Call to Action: Gentle invitation for a brief 10-minute call or reply with questions.
-  7. Professional signature with REAL information:
+- Tone: High-caliber, polished, respectful, and persuasive (160 - 240 words).
+- Flow Sequence:
+  1. Compelling subject line: Clear, relevant (e.g. "Proposal & Acceptance: [Project Title] - Parsa Rahmani").
+  2. Full introduction: Introduce ${USER_PROFILE.fullName}, Senior Full-Stack Engineer & Technical Director at ${USER_PROFILE.brandOrStudioName}.
+  3. Acceptance & Readiness: Explicitly state that you reviewed the requirements for "${opp.title}", accept the project offer, and are fully ready to deliver it with highest quality, clean architecture, within timeline and budget.
+  4. Website presentation: Introduce our official web presence (${USER_PROFILE.websiteUrl}) and high standards.
+  5. Portfolio offer: Explicitly state that if they are interested, you will gladly provide relevant live demos, case studies, or arrange a brief introductory call.
+  6. Professional signature with REAL contact details:
      Best regards,
      ${USER_PROFILE.fullName}
-     ${USER_PROFILE.title} - ${USER_PROFILE.brandOrStudioName}
+     Senior Full-Stack Web Engineer - ${USER_PROFILE.brandOrStudioName}
      Website: ${USER_PROFILE.websiteUrl}
      Email: ${USER_PROFILE.email}
-     Phone / WhatsApp: ${USER_PROFILE.whatsapp}
+     WhatsApp / Phone: ${USER_PROFILE.whatsapp}
      Telegram: ${USER_PROFILE.telegram || ""}`.trim();
         break;
     }
@@ -208,8 +199,14 @@ Your task is to write a winning, highly tailored, human-like proposal for this s
 CRITICAL IDENTITY RULES:
 - Never use fake or generic placeholder names. You are ${USER_PROFILE.fullName} from ${USER_PROFILE.brandOrStudioName}.
 - Your contact details: Email: ${USER_PROFILE.email}, WhatsApp: ${USER_PROFILE.whatsapp}, Website: ${USER_PROFILE.websiteUrl}.
-- Your live portfolio items:
-${portfolioMatches.map((p) => `  * ${p.title} (${p.techStack}): ${p.url}`).join("\n")}
+- Your website URL: ${USER_PROFILE.websiteUrl}
+- Relevant skills: ${skills.join(", ") || "Full-Stack Web Development, Modern Frontend & Backend APIs"}.
+
+MANDATORY 4-STEP MESSAGE STRUCTURE (STRICTLY REQUIRED):
+1. COMPLETE INTRODUCTION: Fully introduce yourself (${USER_PROFILE.fullName}) and the studio (${USER_PROFILE.brandOrStudioName}).
+2. ACCEPTANCE OF OFFER & READINESS: Explicitly state that you thoroughly reviewed their project requirements for "${opp.title}", accept the offer/proposal, and are fully ready to execute and deliver it with the highest quality, clean architecture, and on time.
+3. WEBSITE PRESENTATION: Explicitly introduce and provide your official website link (${USER_PROFILE.websiteUrl}) so the client can review your background and engineering standards.
+4. PORTFOLIO & NEXT STEPS OFFER: Explicitly state that if they are interested, you will gladly send over relevant live portfolio samples, past case studies, and demos, or schedule a quick chat to align on details.
 
 GOAL: Win the project by convincing the client that you are their best, most reliable, and highest-quality partner.
 LANGUAGE: Write 100% fluently and natively in ${lang.name} (language code: ${lang.code}).
@@ -217,10 +214,8 @@ LANGUAGE: Write 100% fluently and natively in ${lang.name} (language code: ${lan
 CRITICAL CONVERSION PRINCIPLES:
 1. Tailor strictly to their specific project requirements: Mention their project details explicitly.
 2. Value & Insight First: Show immediate technical grasp of their requirements (${skills.join(", ") || "modern web technologies"}).
-3. Social Proof & Portfolio: Naturally integrate your real portfolio links.
-4. Risk Elimination: Mention milestone-based delivery, clean documented code, and 30 days post-launch support.
-5. Zero Clichés: Do not use robotic buzzwords ("cutting-edge", "game-changer", "delighted to bid"). Sound like an experienced, helpful senior engineer.
-6. Follow the Channel Guidelines below strictly:
+3. Zero Clichés: Do not use robotic buzzwords ("cutting-edge", "game-changer", "delighted to bid"). Sound like an experienced, helpful senior engineer.
+4. Follow the Channel Guidelines below strictly:
 ${platformGuidelines}
 
 OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
@@ -365,7 +360,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     });
 
     let draftId: string;
-    const draftStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "SENT" : "DRAFT";
+    const draftStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "SENT_MANUALLY" : "DRAFT";
 
     if (existingDraft) {
       const updated = await prisma.outreachDraft.update({
@@ -431,28 +426,24 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     skills: string[],
     portfolio: UserPortfolioItem[]
   ): { subject: string; body: string } {
-    const portfolioLinks = portfolio.map((p) => `- ${p.title}: ${p.url}`).join("\n");
-    const tech = skills.join(", ") || "Modern Web & Software Architecture";
+    const tech = skills.join(", ") || "توسعه مدرن وب، فرانت‌اند و بک‌اند";
 
     if (langCode === "fa") {
-      const subject = `پیشنهاد همکاری و اجرای فنی: ${opp.title}`;
+      const subject = `پیشنهاد همکاری و پذیرش پروژه: ${opp.title} - پارسا رحمانی`;
       const body = `با سلام و احترام،
-من مشخصات پروژه «${opp.title}» را با دقت بررسی کردم.
 
-اینجانب ${USER_PROFILE.fullName}، توسعه‌دهنده فول‌استک و فعال در قالب تیم ${USER_PROFILE.brandOrStudioName}، تخصص کامل در حوزه ${tech} دارم.
+اینجانب پارسا رحمانی، مدیر فنی و توسعه‌دهنده ارشد استودیو نرم‌افزاری پارسا هستم.
 
-نمونه‌کارهای مرتبط:
-${portfolioLinks}
+مشخصات و نیازمندی‌های پروژه «${opp.title}» را با دقت و به‌طور کامل بررسی کردم. بدین‌وسیله آمادگی کامل خود را برای پذیرش این پیشنهاد و اجرای صفر تا صد پروژه با بالاترین استاندارد کیفی، معماری تمیز و در چارچوب زمان‌بندی و بودجه مدنظر شما اعلام می‌نمایم.
 
-رویکرد اجرای پروژه:
-۱. تحلیل فنی دقیق نیازمندی‌ها و ارائه پیش‌نمایش اولیه
-۲. توسعه فازبندی‌شده به همراه دموهای منظم و پیشرفت شفاف
-۳. تضمین کیفیت، تست کامل و پشتیبانی ۳۰ روزه پس از تحویل
+برای آشنایی بیشتر با سوابق، تخصص‌ها و استانداردهای کیفی ما، می‌توانید از وب‌سایت رسمی ما بازدید بفرمایید:
+🌐 وب‌سایت استودیو: ${USER_PROFILE.websiteUrl}
 
-خوشحال می‌شوم در گفتگویی کوتاه، جزئیات فنی و زمان‌بندی را هماهنگ کنیم.
+در صورتی که مایل باشید، بسیار خوشحال می‌شوم نمونه‌کارهای آنلاین، پروژه‌های زنده و دموهای اجرایی مرتبط با نیازمندی‌های فنی این پروژه (${tech}) را خدمتتان ارسال کنم یا در قالب گفتگویی کوتاه، جزئیات مراحل کار را نهایی کنیم.
 
-ارادتمند،
-${USER_PROFILE.fullName}
+ارادتمند شما،
+پارسا رحمانی
+مدیر فنی و مهندس ارشد نرم‌افزار
 ${USER_PROFILE.brandOrStudioName}
 🌐 وب‌سایت: ${USER_PROFILE.websiteUrl}
 📧 ایمیل: ${USER_PROFILE.email}
@@ -462,56 +453,49 @@ ${USER_PROFILE.brandOrStudioName}
     }
 
     if (langCode === "de") {
-      const subject = `Technischer Projektvorschlag: ${opp.title}`;
+      const techEn = skills.join(", ") || "Modern Full-Stack Web Architecture";
+      const subject = `Projektannahme & Kooperationsangebot: ${opp.title} - Parsa Rahmani`;
       const body = `Sehr geehrte Damen und Herren,
 
-ich habe Ihre Projektanforderung für "${opp.title}" analysiert und möchte Ihnen unseren konkreten Umsetzungsvorschlag vorstellen.
+mein Name ist Parsa Rahmani, Senior Full-Stack Entwickler und technischer Leiter bei ${USER_PROFILE.brandOrStudioName}.
 
-Mein Name ist ${USER_PROFILE.fullName} (${USER_PROFILE.brandOrStudioName}). Als spezialisierter Web- & Software-Entwickler verfüge ich über umfassende praktische Erfahrung mit ${tech}.
+Ich habe Ihre Anforderungen für das Projekt "${opp.title}" eingehend geprüft und nehme das Projektangebot sehr gerne an. Ich bin voll einsatzbereit, das Projekt von Anfang bis Ende mit höchster architektonischer Qualität, sauberem Code und termingerecht innerhalb Ihres Budgets umzusetzen.
 
-Relevante Referenzprojekte:
-${portfolioLinks}
+Einen umfassenden Überblick über unsere Arbeitsweise, Qualitätsstandards und Referenzen finden Sie auf unserer offiziellen Website:
+🌐 Website: ${USER_PROFILE.websiteUrl}
 
-Unser Ansatz:
-1. Schnelle Umsetzung mit Fokus auf Qualität und saubere Architektur
-2. Agile Meilensteine mit transparenten Zwischenständen
-3. Umfassende Tests und ${USER_PROFILE.pricing.warrantyDays} Tage Support nach Übergabe
-
-Gerne stimmen wir die Details in einem kurzen Gespräch mit Ihnen ab.
+Falls Sie interessiert sind, sende ich Ihnen sehr gerne gezielte Live-Referenzprojekte, Codebeispiele und Demos zu, die genau zu Ihrem Stack (${techEn}) passen. Gerne können wir die Details auch in einem kurzen Gespräch abstimmen.
 
 Mit freundlichen Grüßen,
-${USER_PROFILE.fullName}
-${USER_PROFILE.brandOrStudioName}
-E-Mail: ${USER_PROFILE.email}
-Web: ${USER_PROFILE.websiteUrl}
-WhatsApp: ${USER_PROFILE.whatsapp}`;
+Parsa Rahmani
+Senior Full-Stack Engineer - ${USER_PROFILE.brandOrStudioName}
+🌐 Website: ${USER_PROFILE.websiteUrl}
+📧 E-Mail: ${USER_PROFILE.email}
+💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
+✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
       return { subject, body };
     }
 
     // English Default
-    const subject = `Proposal: ${opp.title} - Technical Architecture & Delivery Approach`;
-    const body = `Hi there,
+    const techEn = skills.join(", ") || "Modern Full-Stack Web Architecture";
+    const subject = `Project Acceptance & Technical Proposal: ${opp.title} - Parsa Rahmani`;
+    const body = `Hello,
 
-I reviewed your project requirements for "${opp.title}" and wanted to reach out directly with my approach.
+My name is Parsa Rahmani, Senior Full-Stack Web Engineer and Technical Lead at ${USER_PROFILE.brandOrStudioName}.
 
-My name is ${USER_PROFILE.fullName} (${USER_PROFILE.brandOrStudioName}). I am a senior full-stack web engineer specializing in high-performance digital solutions, with hands-on expertise in ${tech}.
+I have thoroughly reviewed your project requirements for "${opp.title}". I would like to formally accept the proposal and confirm my full readiness to deliver this project end-to-end with the highest software standards, clean architecture, and on time within your budget.
 
-Here are two live projects with similar technical scopes:
-${portfolioLinks}
+To explore our engineering standards, background, and digital solutions, please visit our official website:
+🌐 Studio Website: ${USER_PROFILE.websiteUrl}
 
-My Proposed Approach:
-1. Technical Clarity: Concrete architecture with immediate focus on your core milestones.
-2. Fast, Milestone-Based Delivery: Working demos delivered weekly so you have full visibility.
-3. Quality & Longevity: Clean, thoroughly tested code with ${USER_PROFILE.pricing.warrantyDays}-day post-launch warranty.
-
-Would you be open to a brief 5-minute chat to discuss the scope and timeline?
+If you are interested, I would be delighted to send over relevant live portfolio samples, working demos, and case studies specifically matching your tech requirements (${techEn}), or schedule a brief 5-minute chat to discuss the delivery roadmap.
 
 Best regards,
-${USER_PROFILE.fullName}
-${USER_PROFILE.title} - ${USER_PROFILE.brandOrStudioName}
-🌐 Portfolio: ${USER_PROFILE.websiteUrl}
+Parsa Rahmani
+Senior Full-Stack Web Engineer - ${USER_PROFILE.brandOrStudioName}
+🌐 Portfolio & Website: ${USER_PROFILE.websiteUrl}
 ✉️ Email: ${USER_PROFILE.email}
-💬 WhatsApp: ${USER_PROFILE.whatsapp}
+💬 WhatsApp / Phone: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
     return { subject, body };
   }
