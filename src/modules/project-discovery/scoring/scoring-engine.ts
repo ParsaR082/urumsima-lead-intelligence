@@ -60,6 +60,8 @@ export class ProjectScoringEngine {
         geographicEligibilityScore: 50,
         remoteDeliveryFeasibilityScore: 50,
         platformConstraintScore: 30,
+        directContactScore: 0,
+        hasDirectContact: false,
       };
     }
 

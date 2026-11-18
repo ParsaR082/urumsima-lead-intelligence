@@ -49,6 +49,19 @@ const PLATFORM_INTERNAL_EMAIL_DOMAINS = [
   "domain.com",
   "yourdomain.com",
   "test.com",
+  "subito.it",
+  "bark.com",
+  "gumtree.com",
+  "gumtree.co.uk",
+  "kijiji.ca",
+  "kleinanzeigen.de",
+  "leboncoin.fr",
+  "milanuncios.com",
+  "google.com",
+  "youtube.com",
+  "imgix.net",
+  "cloudflare.com",
+  "github.com",
 ];
 
 const PLATFORM_DOMAINS = [
@@ -73,6 +86,81 @@ const PLATFORM_DOMAINS = [
   "ted.europa.eu",
   "t.me",
   "telegram.me",
+];
+
+const EXCLUDED_GENERIC_AND_MEDIA_DOMAINS = [
+  "google.com",
+  "news.google.com",
+  "bing.com",
+  "duckduckgo.com",
+  "yahoo.com",
+  "serper.dev",
+  "tavily.com",
+  "jina.ai",
+  "firecrawl.dev",
+  "facebook.com",
+  "twitter.com",
+  "x.com",
+  "instagram.com",
+  "linkedin.com",
+  "threads.net",
+  "bsky.app",
+  "mastodon.social",
+  "reddit.com",
+  "youtube.com",
+  "youtu.be",
+  "vimeo.com",
+  "tiktok.com",
+  "wikipedia.org",
+  "wikimedia.org",
+  "medium.com",
+  "forbes.com",
+  "github.com",
+  "gitlab.com",
+  "bitbucket.org",
+  "subito.it",
+  "bark.com",
+  "thumbtack.com",
+  "gumtree.com",
+  "gumtree.co.uk",
+  "kijiji.ca",
+  "kleinanzeigen.de",
+  "leboncoin.fr",
+  "milanuncios.com",
+  "imgix.net",
+  "cloudflare.com",
+  "amazonaws.com",
+  "w3.org",
+  "schema.org",
+  "apple.com",
+  "microsoft.com",
+  "wordpress.org",
+  "wordpress.com",
+  "shopify.com",
+  "webflow.com",
+  "alignable.com",
+  "f6s.com",
+  "producthunt.com",
+  "indiehackers.com",
+  "ycombinator.com",
+  "habr.com",
+  "fl.ru",
+  "freelance.ru",
+  "kwork.ru",
+  "workana.com",
+  "mercadolibre.com",
+  "segundamano.mx",
+  "99freelas.com.br",
+  "getninjas.com.br",
+  "mostaql.com",
+  "khamsat.com",
+  "meetup.com",
+  "nextdoor.com",
+  "t.me",
+  "telegram.me",
+  "wa.me",
+  "api.whatsapp.com",
+  "chat.whatsapp.com",
 ];
 
 const PLATFORM_DISALLOWED_HANDLES = [
@@ -279,7 +367,7 @@ export class ContactExtractor {
     const results: ExtractedContact[] = [];
 
     // Matches URLs with contact/quote/hire/apply paths
-    const contactUrlRegex = /\bhttps?:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[^\s"'<>]*?(?:contact|get-in-touch|quote|hire|careers|apply)[^\s"'<>]*)?\b/gi;
+    const contactUrlRegex = /\bhttps?:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[^\s"'<>]*)?\b/gi;
     const matches = text.match(contactUrlRegex) || [];
 
     for (const rawUrl of matches) {
@@ -287,8 +375,11 @@ export class ContactExtractor {
         const urlObj = new URL(rawUrl);
         const host = urlObj.hostname.toLowerCase();
 
-        // Must not be internal platform domain
-        if (PLATFORM_DOMAINS.some((p) => host.includes(p) || p.includes(host))) {
+        // Must not be internal platform domain or generic media/search domain
+        if (
+          PLATFORM_DOMAINS.some((p) => host.includes(p) || p.includes(host)) ||
+          EXCLUDED_GENERIC_AND_MEDIA_DOMAINS.some((d) => host.endsWith(d) || host === d)
+        ) {
           continue;
         }
 
@@ -297,9 +388,10 @@ export class ContactExtractor {
           continue;
         }
 
-        const isContactForm = /(contact|get-in-touch|quote|hire|consultation|about)/i.test(urlObj.pathname);
-        if (!isContactForm && urlObj.pathname.length > 1) {
-          // If it has deep generic path, do not treat as client website form
+        // Must be an explicit contact/hire/quote/rfp path or form page
+        const isContactForm = /(contact|get-in-touch|quote|hire|consultation|apply|careers|rfp|inquiry|touch)/i.test(urlObj.pathname);
+        if (!isContactForm) {
+          // Exclude root homepages or arbitrary non-contact pages
           continue;
         }
 
@@ -309,7 +401,7 @@ export class ContactExtractor {
           sourceUrl,
           sourceProvider,
           verificationStatus: "EXTRACTED_PUBLIC",
-          confidence: isContactForm ? 0.90 : 0.75,
+          confidence: 0.90,
         });
       } catch {
         // Skip invalid URL

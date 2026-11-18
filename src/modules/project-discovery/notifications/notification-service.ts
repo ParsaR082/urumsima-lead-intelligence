@@ -50,15 +50,39 @@ export class NotificationService {
     const score = opp.scoreOverall ?? 0;
     const isPermanent = opp.type === "EMPLOYMENT_SIGNAL" || opp.projectListing?.isEmploymentSignal;
 
+    const isSelfPromotion =
+      opp.projectListing?.intentType === "SELF_PROMOTION" ||
+      (Array.isArray(opp.tags) && opp.tags.includes("SELF_PROMOTION"));
+
+    const isArchivedOrDisqualified =
+      opp.status === "ARCHIVED" ||
+      opp.isDoNotContact ||
+      isSelfPromotion ||
+      score <= 25;
+
+    // Strict suppression: NEVER notify for archived, self-promotion, or disqualified listings
+    if (isArchivedOrDisqualified) {
+      logger.info(`[NotificationService] Suppressing notification for disqualified opportunity [${opp.id}]: status=${opp.status}, intent=${opp.projectListing?.intentType}, score=${score}`);
+      return { notified: false, channelsNotified: [] };
+    }
+
+    if (isPermanent) {
+      return { notified: false, channelsNotified: [] };
+    }
+
     const hasDirectContact = Boolean(
       opp.hasDirectContact ||
       opp.projectListing?.hasDirectContact ||
       (opp.primaryContactValue && opp.primaryContactValue.trim() !== "") ||
       (opp.contacts && opp.contacts.length > 0)
+      (opp.hasDirectContact || opp.projectListing?.hasDirectContact) &&
+      ((opp.primaryContactValue && opp.primaryContactValue.trim() !== "") ||
+       (opp.contacts && opp.contacts.length > 0))
     );
 
     // If opportunity has direct contact, ALWAYS notify immediately!
     // Otherwise filter out permanent employment, archived, or below-threshold opportunities
+    // If opportunity has no direct contact, check score threshold
     if (!hasDirectContact) {
       if (isPermanent || opp.status === "ARCHIVED") {
         return { notified: false, channelsNotified: [] };

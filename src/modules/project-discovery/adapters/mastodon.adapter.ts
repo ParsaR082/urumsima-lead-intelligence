@@ -29,12 +29,12 @@ export class MastodonProjectAdapter extends BaseProjectAdapter {
     termsNotes: "Uses open public Mastodon/Fediverse REST API tag timelines without requiring authentication.",
   };
 
-  private tags = ["forhire", "freelance", "webdev", "getfedihired"];
+  private tags = ["hiring", "job", "freelancejob", "contractjob", "needdev"];
 
   async checkHealth(): Promise<SourceHealthResult> {
     const start = Date.now();
     try {
-      const res = await fetch("https://mastodon.social/api/v1/timelines/tag/forhire?limit=1", {
+      const res = await fetch("https://mastodon.social/api/v1/timelines/tag/hiring?limit=1", {
         headers: { "User-Agent": USER_AGENT },
         signal: AbortSignal.timeout(5000),
       });
@@ -82,7 +82,20 @@ export class MastodonProjectAdapter extends BaseProjectAdapter {
 
           // Strip HTML tags from Mastodon content
           const cleanText = post.content.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
-          if (cleanText.length < 15) continue;
+          if (cleanText.length < 20) continue;
+
+          // Skip candidate / developer self-promotions
+          const isSelfPromo =
+            /\b(forhire|hireme|available for hire|web developer from|my portfolio|check out my work|i build websites|looking for work|looking for gigs|followers|posts,\s*\d+\s*following)\b/i.test(cleanText) ||
+            /\b(i am a|i'm a)\s*(developer|designer|freelancer)\b/i.test(cleanText);
+
+          if (isSelfPromo) continue;
+
+          // Require buyer / hiring intent
+          const hasHiringSignal =
+            /\b(hiring|looking for a|need a|seeking a|contractor needed|we're looking|we need|freelance gig|open position|contract role)\b/i.test(cleanText);
+
+          if (!hasHiringSignal) continue;
 
           // Generate title from first line or up to 80 chars
           const firstLine = cleanText.split("\n")[0].slice(0, 90).trim();

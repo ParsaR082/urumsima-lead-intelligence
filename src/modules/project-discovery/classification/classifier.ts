@@ -423,9 +423,72 @@ Respond with STRICT JSON adhering to this schema:
       };
     }
 
-    // 5. Developer Self-Promotion Check
-    const selfPromotionRegex = /\b(\[for hire\]|for hire|hire me|i am a developer|i'm a developer|i am available|offering my services|check my portfolio|looking for work|looking for a job|ready for hire)\b/i;
-    const isSelfPromotion = selfPromotionRegex.test(title) || (selfPromotionRegex.test(text) && !/\b(we are hiring|we're hiring|looking for developer|need developer|seeking agency)\b/i.test(text));
+    // 5. Developer / Web Designer Self-Promotion Check (Strict Candidate vs Buyer Filter)
+    const selfPromotionPatterns = [
+      // English explicit self-promotions
+      /\b(\[for\s*hire\]|for\s*hire|hire\s*me|available\s*for\s*(hire|freelance|work|projects?))\b/i,
+      /\b(i am|i'm)\s*a\s*(web\s*developer|web\s*designer|full\s*stack|frontend|backend|software\s*engineer|freelance\s*developer|programmer)\b/i,
+      /\b(i am|i'm)\s*available\s*for\s*(hire|freelance|projects?|work|contract)\b/i,
+      /\b(web\s*developer|web\s*designer|frontend\s*developer|wordpress\s*developer|full\s*stack\s*developer)\s*available\b/i,
+      /\b(check|view|see)\s*(out\s*)?(my\s*)?(portfolio|recent\s*work|github)\b/i,
+      /\bmy\s*portfolio\b/i,
+      /\bportfolio\s*:\s*https?:\/\//i,
+      /\bgithub\.com\/[a-zA-Z0-9_-]+\/?\b/i,
+      /\b(accepting|taking\s*on)\s*new\s*(clients|projects)\b/i,
+      /\bopen\s*for\s*(commissions|new\s*projects|freelance\s*work|clients)\b/i,
+      /\bcommissions\s*are\s*open\b/i,
+      /\boffering\s*(my\s*)?(services|web\s*design|web\s*development|freelance\s*services)\b/i,
+      /\bi\s*can\s*(build|design|create)\s*(you\s*)?(a\s*)?(website|web\s*app|custom\s*site)\b/i,
+      /\bi\s*will\s*(build|design|create)\s*(you\s*)?(a\s*)?(website|web\s*app|custom\s*site)\b/i,
+      /\bmy\s*(hourly\s*)?rate\s*is\b/i,
+      /\bseeking\s*(freelance\s*)?work\b/i,
+      /\bseeking\s*contract\s*work\b/i,
+      /\blooking\s*for\s*(work|clients|gigs|freelance\s*work|new\s*projects)\b/i,
+      /\bready\s*for\s*hire\b/i,
+      /\b(dm|pm|contact)\s*me\s*if\s*you\s*need\s*(a\s*)?(website|developer|designer)\b/i,
+      /\bget\s*your\s*website\s*built\b/i,
+      /\bnew\s*developer\s*here\b/i,
+      /\bweb\s*design\s*and\s*development\s*in\s+[a-zA-Z\s]+-\s*(gumtree|kijiji|subito|leboncoin|bark)\b/i,
+      /\b\d+\s*posts?,\s*\d+\s*following,\s*\d+\s*followers\b/i,
+
+      // Persian explicit self-promotions
+      /(طراحی\s*سایت\s*(می‌?پذیرم|پذیرفته\s*می‌?شود|انجام\s*می‌?دهم))/i,
+      /(انجام\s*پروژه‌های?\s*(برنامه‌نویسی|طراحی\s*سایت|وب))/i,
+      /(رزومه\s*من|نمونه\s*کارهای?\s*من|پورتفولیو|نمونه\s*کار\s*:)/i,
+      /(آماده\s*همکاری\s*به\s*صورت\s*فریلنسری|آماده\s*پذیرش\s*پروژه)/i,
+      /(من\s*(برنامه‌نویس|طراح\s*وب|طراح\s*سایت|وب\s*دیزاینر)\s*هستم)/i,
+      /(سفارش\s*طراحی\s*سایت\s*پذیرفته\s*می‌?شود)/i,
+      /(برای\s*سفارش\s*(سایت|پروژه)\s*به\s*دایرکت)/i,
+      /(ارائه\s*خدمات\s*(طراحی\s*سایت|برنامه‌نویسی|سئو)\s*با\s*(قیمت|کیفیت))/i,
+
+      // German, French, Spanish, Russian self-promotions
+      /\b(ich biete|biete)\s*(webdesign|webentwicklung|it-dienstleistungen)\b/i,
+      /\b(webdesigner|webentwickler)\s*sucht\s*(aufträge|projekte)\b/i,
+      /\b(freiberufler|entwickler)\s*verfügbar\b/i,
+      /\bje\s*suis\s*(développeur|designer|freelance)\b/i,
+      /\b(développeur|designer)\s*web\s*disponible\b/i,
+      /\bpropose\s*mes\s*services\s*de\s*(développement|création)\b/i,
+      /\bsoy\s*(diseñador|desarrollador|programador)\s*web\b/i,
+      /\b(ofrezco\s*mis\s*servicios|hago\s*páginas\s*web|hago\s*sitios\s*web)\b/i,
+      /\b(desarrollador|diseñador)\s*disponible\s*(para\s*proyectos)?\b/i,
+      /(я\s*веб-разработчик|создаю\s*сайты|разработка\s*сайтов\s*на\s*заказ|принимаю\s*заказы|мое\s*портфолио)/i,
+    ];
+
+    const hasSelfPromotionSignal = selfPromotionPatterns.some((pattern) => pattern.test(title) || pattern.test(text));
+
+    // Client Buying / Hiring Signals (Strict counter-evidence)
+    const clientHiringSignals = [
+      /\b(we are hiring|we're hiring|\[hiring\]|hiring\s*:|looking to hire)\b/i,
+      /\b(looking for a|need a|seeking a|hiring a)\s*(web\s*developer|web\s*designer|developer|agency|freelancer|contractor|team)\b/i,
+      /\bneed\s*(someone|a\s*developer|an\s*agency)\s*to\s*(build|design|create|redesign|develop|fix)\b/i,
+      /\b(our company|our startup|our team)\s*(is\s*looking|needs|requires)\b/i,
+      /\b(we have a budget of|budget\s*:\s*\$|paying\s*\$|compensation\s*:)\b/i,
+      /\b(request for proposal|rfp|tender|ausschreibung)\b/i,
+      /(نیاز\s*به\s*(طراح|برنامه‌نویس|توسعه‌دهنده|متخصص\s*سایت)|دنبال\s*(یک\s*)?(برنامه‌نویس|طراح\s*سایت)\s*(هستیم|می‌?گردیم)|استخدام\s*(برنامه‌نویس|طراح))/i,
+    ];
+
+    const hasStrongClientHiring = clientHiringSignals.some((p) => p.test(title) || p.test(text));
+    const isSelfPromotion = hasSelfPromotionSignal && !hasStrongClientHiring;
 
     if (isSelfPromotion) {
       return {
@@ -435,15 +498,15 @@ Respond with STRICT JSON adhering to this schema:
         serviceCategories: [],
         technologies: [],
         titleFa: raw.originalTitle,
-        summaryFa: "این پست یک آگهی معرفی رزومه/خدمات توسط برنامه‌نویس است و درخواست استخدام پروژه از سوی کارفرما نیست.",
+        summaryFa: "این آگهی مربوط به معرفی خدمات توسط برنامه‌نویس یا طراح وب است (فریلنسر جویای پروژه) و سفارش پروژه از سوی کارفرما نیست.",
         urgency: "LOW",
-        confidenceScore: 0.95,
-        intentScore: 15,
-        reasoning: "Rule [v2.1-employment-remediation/SELF_PROMOTION]: Developer advertising individual services rather than client purchasing project.",
+        confidenceScore: 0.98,
+        intentScore: 10,
+        reasoning: "Rule [v2.2-buyer-intent-enforcement/SELF_PROMOTION]: Web designer/developer advertising services or portfolio; rejected to protect client project pipeline.",
         relevance: "IRRELEVANT",
         clientIntent: "SELF_PROMOTION",
         commercialActionability: "INDIVIDUAL_ONLY",
-        ruleVersion: "v2.1-employment-remediation",
+        ruleVersion: "v2.2-buyer-intent-enforcement",
       };
     }
 

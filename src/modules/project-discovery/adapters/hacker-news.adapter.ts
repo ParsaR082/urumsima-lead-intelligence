@@ -90,16 +90,35 @@ export class HackerNewsWhoIsHiringAdapter extends BaseProjectAdapter {
             .trim();
 
           const lowerText = text.toLowerCase();
-          // Filter comments that look like contract opportunities or hiring requests
-          const isRelevant =
-            lowerText.includes("seeking freelancer") ||
-            lowerText.includes("hiring") ||
-            lowerText.includes("contract") ||
-            lowerText.includes("freelance") ||
-            lowerText.includes("remote") ||
-            lowerText.includes("website");
 
-          if (!isRelevant) continue;
+          // 1. Immediately skip developer self-promotions ("Seeking Work")
+          const isSeekingWork =
+            lowerText.includes("seeking work") ||
+            lowerText.includes("seeking contract work") ||
+            lowerText.includes("seeking freelance work") ||
+            lowerText.includes("seeking remote work") ||
+            lowerText.includes("available for hire") ||
+            lowerText.includes("hire me") ||
+            lowerText.includes("check my portfolio") ||
+            /^\s*(location\s*:|remote\s*:|technologies\s*:|willing to relocate\s*:|resume\s*:|portfolio\s*:)/im.test(text);
+
+          if (isSeekingWork) continue;
+
+          // 2. Require genuine client hiring or contract opportunity signal
+          const isHiring =
+            lowerText.includes("seeking freelancer") ||
+            lowerText.includes("who is hiring") ||
+            lowerText.includes("we are hiring") ||
+            lowerText.includes("we're hiring") ||
+            lowerText.includes("contractor needed") ||
+            lowerText.includes("looking for a developer") ||
+            lowerText.includes("looking for developer") ||
+            lowerText.includes("need a developer") ||
+            lowerText.includes("need a web") ||
+            lowerText.includes("need an agency") ||
+            (lowerText.includes("hiring") && (lowerText.includes("freelance") || lowerText.includes("contract") || lowerText.includes("project")));
+
+          if (!isHiring) continue;
 
           const lines = text.split("\n").map((l: string) => l.trim()).filter((l: string) => l.length > 0);
           const firstLine = lines[0]?.slice(0, 90) || "Hacker News Freelance Request";

@@ -35,20 +35,46 @@ export class SocialWebRadarAdapter extends BaseProjectAdapter {
   private querySlices = [
     'site:facebook.com OR site:linkedin.com OR site:threads.net "looking for web developer" OR "need a website" OR "hiring web designer"',
     'site:x.com OR site:twitter.com OR site:bsky.app "looking for web developer" OR "need a website" OR "hiring web designer"',
-    'site:reddit.com/r/forhire OR site:reddit.com/r/WebDeveloperJobs OR site:reddit.com/r/hiredev "hiring" OR "[Hiring]" "web"',
-    'site:habr.com/freelance OR site:fl.ru OR site:freelance.ru OR site:kwork.ru "сайт" OR "веб-дизайн" OR "разработка сайтов"',
-    'site:vk.com OR site:t.me "нужен сайт" OR "ищу веб-разработчика" OR "создание сайта" OR "дизайн сайта"',
-    'site:workana.com OR site:mercadolibre.com OR site:segundamano.mx "diseño web" OR "desarrollo web" OR "necesito pagina web"',
-    'site:99freelas.com.br OR site:getninjas.com.br "desenvolvimento de sites" OR "criação de sites" OR "preciso de um site"',
-    'site:mostaql.com OR site:khamsat.com "تصميم موقع" OR "برمجة موقع" OR "مطلوب مطور ويب"',
-    'site:community.shopify.com OR site:wordpress.org/support OR site:discourse.webflow.com "need developer" OR "hire developer"',
-    '"website design" RFP OR "website redesign" RFP site:sam.gov OR site:contractsfinder.service.gov.uk OR "tender"',
-    'site:gumtree.com OR site:gumtree.co.uk OR site:kijiji.ca OR site:kleinanzeigen.de "web design" OR "website" OR "web developer"',
-    'site:leboncoin.fr OR site:subito.it OR site:milanuncios.com "site web" OR "sito web" OR "diseño web"',
-    'site:indiehackers.com OR site:producthunt.com OR site:f6s.com "need developer" OR "need a website" OR "looking for co-founder"',
-    'site:bark.com OR site:thumbtack.com OR site:alignable.com "web design" OR "website development"',
-    'site:mastodon.social OR site:meetup.com OR site:nextdoor.com "web developer" OR "need a website"',
+    'site:reddit.com/r/forhire OR site:reddit.com/r/WebDeveloperJobs OR site:reddit.com/r/hiredev "[Hiring]" "web"',
+    'site:habr.com/freelance OR site:fl.ru OR site:freelance.ru "требуется разработчик" OR "нужен сайт" OR "ищу программиста"',
+    'site:vk.com OR site:t.me "нужен сайт" OR "ищу веб-разработчика" OR "требуется верстка" OR "ищу разработчика сайта"',
+    'site:workana.com OR site:mercadolibre.com OR site:segundamano.mx "necesito pagina web" OR "busco desarrollador web" OR "busco programador web"',
+    'site:99freelas.com.br OR site:getninjas.com.br "preciso de um site" OR "procuro desenvolvedor" OR "preciso de programador"',
+    'site:mostaql.com OR site:khamsat.com "مطلوب مطور ويب" OR "مطلوب تصميم موقع" OR "محتاج موقع الكتروني"',
+    'site:community.shopify.com OR site:wordpress.org/support OR site:discourse.webflow.com "need a developer" OR "looking to hire developer" OR "hiring an agency"',
+    '"website design" RFP OR "website redesign" RFP OR "web development tender" site:sam.gov OR site:contractsfinder.service.gov.uk',
+    'site:gumtree.com OR site:gumtree.co.uk OR site:kijiji.ca OR site:kleinanzeigen.de "looking for web designer" OR "need a website built" OR "web developer wanted"',
+    'site:leboncoin.fr OR site:subito.it OR site:milanuncios.com "cherche développeur web" OR "besoin d\'un site web" OR "cerco sviluppatore web" OR "busco diseñador web"',
+    'site:indiehackers.com OR site:producthunt.com OR site:f6s.com "need a web developer" OR "need a website built" OR "hiring contract developer"',
+    '"نیازمند طراح سایت" OR "پروژه طراحی سایت" OR "نیازمند برنامه نویس وب" OR "استخدام فریلنسر سایت" OR "suche webdesigner" OR "webseite erstellen lassen"',
+    'site:mastodon.social OR site:meetup.com OR site:nextdoor.com "looking for web developer" OR "need a website built" OR "need a web designer"',
   ];
+
+  /**
+   * Pre-filter out seller / freelancer / agency self-promotions right at the source
+   */
+  private isSelfPromotion(title: string, desc: string): boolean {
+    const text = `${title} ${desc}`.toLowerCase();
+    
+    // Explicit seller indicators
+    if (
+      /\b(\[for\s*hire\]|for\s*hire|hire\s*me|available\s*for\s*(hire|freelance|work|projects?))\b/i.test(text) ||
+      /\b(i am|i'm)\s*a\s*(web\s*developer|web\s*designer|full\s*stack|frontend|backend|programmer)\b/i.test(text) ||
+      /\b(my\s*portfolio|portfolio\s*:\s*https?:\/\/|check\s*out\s*my\s*portfolio)\b/i.test(text) ||
+      /\b(offering\s*(my\s*)?services|accepting\s*new\s*clients|commissions\s*are\s*open)\b/i.test(text) ||
+      /\b(i\s*can\s*(build|design|create)\s*(you\s*)?(a\s*)?website)\b/i.test(text) ||
+      /\b(my\s*(hourly\s*)?rate\s*is|seeking\s*freelance\s*work)\b/i.test(text) ||
+      /\b(طراحی\s*سایت\s*می‌پذیرم|پروژه\s*قبول\s*می‌کنم|بنده\s*طراح\s*سایت\s*هستم|انجام\s*کلیه\s*پروژه‌های\s*وب)\b/i.test(text) ||
+      /\b(ich\s*biete\s*(ihnen\s*)?webdesign|ich\s*erstelle\s*(ihre\s*)?webseite|biete\s*homepage)\b/i.test(text) ||
+      /\b(je\s*suis\s*développeur|création\s*de\s*sites\s*pour\s*vous|je\s*propose\s*mes\s*services)\b/i.test(text) ||
+      /\b(soy\s*diseñador\s*web|ofrezco\s*mis\s*servicios|creo\s*tu\s*pagina\s*web)\b/i.test(text) ||
+      /\b(я\s*веб-разработчик|делаю\s*сайты|создам\s*сайт\s*под\s*ключ)\b/i.test(text)
+    ) {
+      return true;
+    }
+
+    return false;
+  }
 
   private currentSliceIndex = 0;
   private engineRotationIndex = 0;
@@ -136,6 +162,10 @@ export class SocialWebRadarAdapter extends BaseProjectAdapter {
       }
 
       for (const listing of fetchedResults) {
+        if (this.isSelfPromotion(listing.originalTitle, listing.originalDescription)) {
+          logger.info(`[SocialWebRadar] Pre-filtered out self-promotion: "${listing.originalTitle.slice(0, 40)}"`);
+          continue;
+        }
         allListings.push(listing);
         if (allListings.length >= limit) break;
       }

@@ -65,13 +65,17 @@ export async function generateMotorBExports(): Promise<{
     fs.mkdirSync(exportDir, { recursive: true });
   }
 
-  // 1. Fetch all real opportunities from Motor B
+  // 1. Fetch all real opportunities from Motor B (excluding archived & self-promotions)
   const opportunities = await prisma.opportunity.findMany({
     where: {
+      status: { not: "ARCHIVED" },
       OR: [
         { type: "PROJECT_LISTING" },
         { projectListing: { isNot: null } },
       ],
+      projectListing: {
+        intentType: { not: "SELF_PROMOTION" },
+      },
       // Exclude any leftover mock sources
       NOT: [
         { title: { startsWith: "High-Volume Software Request" } },

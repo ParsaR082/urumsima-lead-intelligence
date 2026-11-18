@@ -141,9 +141,62 @@ export class RedditOpportunityAdapter extends BaseProjectAdapter {
           .trim();
 
         const lowerTitle = title.toLowerCase();
+        const combinedText = `${lowerTitle} ${rawContent.toLowerCase()}`;
 
-        // Skip worker self-promotion ("[For Hire]", "[for hire]")
-        if (lowerTitle.includes("[for hire]") || lowerTitle.includes("[forhire]")) {
+        // 1. Skip developer/freelancer self-promotion on Reddit (Title & Content)
+        const isSelfPromotion =
+          lowerTitle.includes("[for hire]") ||
+          lowerTitle.includes("[forhire]") ||
+          lowerTitle.includes("for hire") ||
+          lowerTitle.includes("hire me") ||
+          lowerTitle.includes("available for hire") ||
+          lowerTitle.includes("available for freelance") ||
+          lowerTitle.includes("portfolio") ||
+          lowerTitle.includes("open for commissions") ||
+          lowerTitle.includes("commissions open") ||
+          lowerTitle.includes("i am a web developer") ||
+          lowerTitle.includes("i am a developer") ||
+          lowerTitle.includes("i'm a developer") ||
+          lowerTitle.includes("i can build your website") ||
+          lowerTitle.includes("i will build your website") ||
+          lowerTitle.includes("get your website built") ||
+          lowerTitle.includes("new developer here") ||
+          lowerTitle.includes("offering web design") ||
+          lowerTitle.includes("freelancer available") ||
+          lowerTitle.includes("accepting new clients") ||
+          combinedText.includes("my portfolio") ||
+          combinedText.includes("check out my portfolio") ||
+          combinedText.includes("check my portfolio") ||
+          combinedText.includes("behance.net") ||
+          combinedText.includes("dribbble.com") ||
+          combinedText.includes("my rate is") ||
+          combinedText.includes("hourly rate is") ||
+          combinedText.includes("i am offering my services") ||
+          combinedText.includes("dm me if you need a website") ||
+          combinedText.includes("pm me if you need a website");
+
+        if (isSelfPromotion) {
+          continue;
+        }
+
+        // 2. Enforce BUYER / HIRING intent on Reddit
+        const isBuyerIntent =
+          lowerTitle.includes("[hiring]") ||
+          lowerTitle.includes("[hiring/buying]") ||
+          lowerTitle.includes("hiring") ||
+          lowerTitle.includes("looking for a developer") ||
+          lowerTitle.includes("looking for developer") ||
+          lowerTitle.includes("need a developer") ||
+          lowerTitle.includes("need a website") ||
+          lowerTitle.includes("seeking developer") ||
+          lowerTitle.includes("looking to hire") ||
+          lowerTitle.includes("contractor needed") ||
+          lowerTitle.includes("freelancer needed") ||
+          lowerTitle.includes("need someone to build") ||
+          lowerTitle.includes("rfp") ||
+          (combinedText.includes("looking to hire") || combinedText.includes("we are hiring") || combinedText.includes("need someone to build"));
+
+        if (!isBuyerIntent) {
           continue;
         }
 
