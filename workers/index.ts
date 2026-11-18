@@ -12,6 +12,7 @@ import { globalOpportunityMonitoringEngine } from "../src/modules/project-discov
 import { globalBusinessMonitoringEngine } from "../src/modules/discovery/monitoring/business-monitoring-engine";
 import { whatsappClient } from "../src/modules/project-discovery/notifications/whatsapp-client";
 import { imapReplyListener } from "../src/modules/outreach/imap-reply-listener";
+import { businessOutreachEngine } from "../src/modules/ai-outreach/business-outreach-engine";
 import logger from "../src/lib/logger";
 import dotenv from "dotenv";
 
@@ -335,9 +336,32 @@ globalOpportunityMonitoringEngine.initialize().then(() => {
 
   // Start IMAP incoming client reply listener (monitors replies & alerts via email + whatsapp)
   imapReplyListener.start(45);
+
+  // Start continuous Business Leads Outreach loop (processes pending businesses with no/weak website)
+  runBusinessOutreachLoop();
 }).catch((err) => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
 });
+
+let businessOutreachTimer: NodeJS.Timeout | null = null;
+async function runBusinessOutreachLoop() {
+  logger.info("[Worker] Starting background business leads outreach loop (polling every 90s)...");
+  
+  const tick = async () => {
+    try {
+      const res = await businessOutreachEngine.processBatchPendingLeads(10);
+      if (res.processed > 0) {
+        logger.info(`[Worker] Business Outreach: ${res.processed} businesses processed (${res.emailed} emails sent, ${res.drafted} drafts prepared)`);
+      }
+    } catch (err: any) {
+      logger.warn(`[Worker] Business Outreach loop error: ${err.message}`);
+    }
+  };
+
+  // Immediate initial run then repeat every 90 seconds
+  setTimeout(tick, 5000);
+  businessOutreachTimer = setInterval(tick, 90000);
+}
 
 // Motor A (Business Engine) standby - will not auto-start on boot per user directive
 // (can still be started manually on demand from the dashboard)
@@ -346,6 +370,7 @@ logger.info("[Worker] Motor A is in standby mode. Only Motor B is running contin
 // Graceful shutdown
 async function shutdown() {
   logger.info("Stopping all background workers...");
+  if (businessOutreachTimer) clearInterval(businessOutreachTimer);
   globalOpportunityMonitoringEngine.stopContinuousMonitoring();
   await globalBusinessMonitoringEngine.stop();
   await imapReplyListener.stop();

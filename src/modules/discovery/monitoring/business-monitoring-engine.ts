@@ -1310,10 +1310,10 @@ export class GlobalBusinessMonitoringEngine {
           },
         });
 
-        // Pre-generate human-like outreach draft with ChatGPT (gpt-4o) in background
-        const { chatGptOutreachService } = await import("@/modules/ai-outreach/chatgpt-outreach.service");
-        chatGptOutreachService.generateOutreach(opp.id).catch((cgErr) => {
-          logger.warn(`[BusinessEngine] ChatGPT outreach generation warning for ${opp.id}: ${cgErr.message}`);
+        // Generate personalized UrumSima prototype pitch and auto-send outreach
+        const { businessOutreachEngine } = await import("@/modules/ai-outreach/business-outreach-engine");
+        businessOutreachEngine.generateBusinessOutreach(opp.id).catch((cgErr) => {
+          logger.warn(`[BusinessEngine] Business outreach generation warning for ${opp.id}: ${cgErr.message}`);
         });
 
         // Send Instant WhatsApp Alert to user
