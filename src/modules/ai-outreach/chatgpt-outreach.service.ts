@@ -2,7 +2,7 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
 import { USER_PROFILE } from "@/config/user-profile";
-import { stripWebsiteUrls } from "./business-outreach-engine";
+import { stripWebsiteUrls, businessOutreachEngine, BusinessTargetLanguage } from "./business-outreach-engine";
 import { detectBusinessNiche } from "./niche-personalization";
 
 export interface GeneratedOutreach {
@@ -18,67 +18,10 @@ export interface GeneratedOutreach {
 
 export class ChatGptOutreachService {
   /**
-   * Maps country code to target native language and readable name
+   * Maps country code to target native language and localized metadata, delegating to BusinessOutreachEngine
    */
-  resolveTargetLanguage(countryCode?: string | null): { code: string; name: string } {
-    const code = (countryCode || "").toUpperCase().trim();
-
-    switch (code) {
-      case "DE":
-      case "AT":
-      case "CH":
-        return { code: "de", name: "آلمانی (Deutsch)" };
-
-      case "RU":
-      case "KZ":
-      case "BY":
-      case "KG":
-      case "UZ":
-        return { code: "ru", name: "روسی (Русский)" };
-
-      case "AE":
-      case "SA":
-      case "QA":
-      case "OM":
-      case "KW":
-      case "BH":
-      case "EG":
-      case "MA":
-        return { code: "ar", name: "عربی (العربية)" };
-
-      case "IR":
-        return { code: "fa", name: "فارسی (Persian)" };
-
-      case "ES":
-      case "MX":
-      case "AR":
-      case "CO":
-      case "CL":
-      case "PE":
-        return { code: "es", name: "اسپانیایی (Español)" };
-
-      case "FR":
-        return { code: "fr", name: "فرانسوی (Français)" };
-
-      case "IT":
-        return { code: "it", name: "ایتالیایی (Italiano)" };
-
-      case "PT":
-      case "BR":
-        return { code: "pt", name: "پرتغالی (Português)" };
-
-      case "NL":
-        return { code: "nl", name: "هلندی (Nederlands)" };
-
-      case "US":
-      case "GB":
-      case "CA":
-      case "AU":
-      case "NZ":
-      case "IE":
-      default:
-        return { code: "en", name: "انگلیسی (English)" };
-    }
+  resolveTargetLanguage(countryCode?: string | null): BusinessTargetLanguage {
+    return businessOutreachEngine.resolveTargetLanguage(countryCode);
   }
 
   /**
@@ -110,9 +53,15 @@ export class ChatGptOutreachService {
       throw new Error(`Opportunity with ID "${opportunityId}" not found`);
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error("OPENAI_API_KEY is not configured in environment variables.");
+    const hasAiKey =
+      process.env.OPENROUTER_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      process.env.GROQ_API_KEY ||
+      process.env.COHERE_API_KEY ||
+      process.env.GEMINI_API_KEY;
+
+    if (!hasAiKey) {
+      throw new Error("هیچ کلید هوش مصنوعی فعالی در تنظیمات برنامه پیکربندی نشده است.");
     }
 
     const b = opp.businessLead;
@@ -121,7 +70,7 @@ export class ChatGptOutreachService {
     const geminiData = latestGemini?.structuredResult as any;
 
     const langObj = options?.forceLanguage
-      ? { code: options.forceLanguage, name: options.forceLanguage }
+      ? { ...this.resolveTargetLanguage(options.forceLanguage), code: options.forceLanguage, name: options.forceLanguage }
       : this.resolveTargetLanguage(opp.countryCode);
 
     // Identify target contact
@@ -166,45 +115,64 @@ export class ChatGptOutreachService {
       : "Custom Web Application, High-Converting UI/UX, SEO";
 
     const isFa = langObj.code === "fa";
-    const companyName = isFa
-      ? "شرکت فناوری و توسعه نرم‌افزار اروم‌سیما (UrumSima)"
-      : "UrumSima Technologies";
-    const senderName = isFa ? "پارسا رحمانی" : "Parsa Rahmani";
-    const senderTitle = isFa ? "مدیر فنی و مهندس ارشد نرم‌افزار" : "Technical Lead & Senior Software Engineer";
+    const companyName = langObj.company || (isFa ? "شرکت مهندسی نرم‌افزار اروم‌سیما (UrumSima)" : "UrumSima Technologies");
+    const teamName = langObj.team || (isFa ? "تیم توسعه و مهندسی نرم‌افزار شرکت اروم‌سیما" : "The Engineering Team at UrumSima Technologies");
+    const leadName = langObj.lead || (isFa ? "پارسا رحمانی" : "Parsa Rahmani");
+    const leadTitle = langObj.leadTitle || (isFa ? "مدیر فنی" : "Technical Lead");
 
-    const systemPrompt = `You are ${senderName}, ${senderTitle} at ${companyName}.
-You are writing a direct, warm, professional first outreach message to a real business or client at "${businessName}" in ${location}.
+    const systemPrompt = `You are writing on behalf of ${teamName} (${companyName}), led by ${leadName} (${leadTitle}).
+You are writing a direct, warm, professional first outreach message to a real business at "${businessName}" located in ${location}.
 The message MUST be written 100% fluently and exclusively in the target language: ${langObj.name} (language code: ${langObj.code}).
+
+CRITICAL TONE & PERSPECTIVE RULES (100% MANDATORY - STRICT TEAM VOICE):
+1. YOU MUST WRITE EXCLUSIVELY FROM THE FIRST-PERSON PLURAL PERSPECTIVE ("WE", "OUR TEAM"):
+   - In Persian: Always use "ما", "تیم ما", "تیم مهندسی ما", and 1st-person plural verb conjugations (بررسی کردیم، مشاهده کردیم، می‌توانیم، طراحی می‌کنیم، در اختیارتان قرار می‌دهیم).
+   - In English: Always use "we", "our team", "we reviewed", "our engineering team can build", "we would be delighted".
+   - In German: Always use "wir", "unser Team", "wir haben geprüft", "unser Team kann erstellen".
+   - In Spanish: Always use "nosotros", "nuestro equipo", "hemos analizado", "nuestro equipo puede diseñar".
+   - In French: Always use "nous", "notre équipe", "nous avons examiné", "notre équipe peut concevoir".
+   - In Italian: Always use "noi", "il nostro team", "abbiamo esaminato", "il nostro team può realizzare".
+   - In Portuguese: Always use "nós", "nossa equipe", "analisamos", "nossa equipe pode desenvolver".
+   - In Turkish: Always use "biz", "ekibimiz", "inceledik", "yazılım ekibimiz hazırlayabilir".
+   - In Russian: Always use "мы", "наша команда", "мы изучили", "наша команда может разработать".
+   - In Arabic: Always use "نحن", "فريقنا", "فريق التطوير الهندسي لدينا", "درسنا", "يسعدنا أن نقدم".
+   - In Romanian: Always use "noi", "echipa noastră", "am analizat", "echipa noastră poate realiza".
+   - In Greek: Always use "εμείς", "η ομάδα μας", "αναλύσαμε", "η ομάδα μας μπορεί να σχεδιάσει".
+2. ABSOLUTELY FORBIDDEN TO USE FIRST-PERSON SINGULAR ("I", "ME", "MY"):
+   - NEVER use "من", "اینجانب", "دیدم", "می‌توانم", "آماده کنم", "I", "me", "my", "myself", "ich", "je", "yo", "eu", "io", "я".
+   - The message must sound like a cohesive, professional software team reaching out together.
 
 CRITICAL PRODUCT & SERVICE PERSONALIZATION MANDATE (MANDATORY):
 - You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business!
-- E.g. If this is a shoe store or footwear brand: You MUST specifically praise their shoes, footwear designs, leather quality, comfort, and craftsmanship (e.g. in Persian: "کفش‌های بسیار باکیفیت و خوش‌دوختی دارید و واقعاً کیفیت متریال چرم و دوخت کارتان ستودنی است").
-- E.g. If restaurant/cafe: praise their delicious dishes, authentic recipes, and welcoming dining atmosphere.
-- E.g. If dental/clinic: praise patient care, painless treatments, and clinic hygiene.
-- E.g. If auto repair: praise vehicle diagnostics and mechanic expertise.
-- E.g. If construction/architecture: praise architectural design, structural quality, and modern finishes.
-- For any other business: Identify their core product or service and authentically admire THAT concrete product or craftsmanship!
-- NEVER EVER send a generic message like "I saw your business and you do great work in the industry". Talk directly about their actual offerings!
+- Niche archetype: ${nicheInfo.niche} (${nicheInfo.productFocus}).
+- E.g. If shoe store / footwear: Praise their shoe models, leather quality, stitching craftsmanship, comfort, and footwear designs (e.g. in Persian: "کفش‌های بسیار باکیفیت و خوش‌دوختی دارید و واقعاً کیفیت متریال چرم و دوخت کارتان ستودنی است").
+- E.g. If restaurant / cafe: Praise their delicious culinary recipes, culinary taste, and welcoming dining atmosphere.
+- E.g. If clinic / dental: Praise patient care, gentle treatments, and clinic hygiene standards.
+- E.g. If automotive / repair: Praise diagnostic precision, mechanical expertise, and honest repairs.
+- E.g. If construction / architecture: Praise architectural aesthetics, structural solidity, and modern finishes.
+- E.g. If fashion / jewelry / retail: Praise collection design, aesthetic detail, and premium customer appeal.
+- NEVER send generic praise like "you have a great business in the industry". Talk directly and authentically about their concrete ${nicheInfo.productFocus}!
 
-CRITICAL HUMAN-LIKE & VALUE PROPOSITION RULES:
-1. Sounds 100% human, courteous, and authentic. Absolutely NO automated marketing clichés, robotic hype words, or pushy sales jargon.
-2. Value-First: Show that you genuinely took time to research their business in ${location} and admire their ${nicheInfo.productFocus}.
-3. Tailored Context:
+CRITICAL VALUE PROPOSITION & PROTOTYPE OFFER:
+1. Tailored Context:
    ${
      hasWebsite
-       ? `- The business has a website (${websiteUrl}). Mention that while reviewing their digital presence, you spotted practical opportunities to boost mobile speed, UX flow, and client conversions.`
-       : `- The business currently does NOT have a dedicated corporate website. Emphasize how having a modern, fast, bespoke website will act as a 24/7 digital showcase for their ${nicheInfo.productFocus} to capture clients in ${location} and project top-tier credibility.`
+       ? `- The business already has a website (${websiteUrl}). State that our team reviewed it and spotted practical opportunities to significantly boost mobile speed, interactive UX, and customer conversions.`
+       : `- The business currently does NOT have a dedicated corporate website. Emphasize how a modern, lightning-fast website designed by our team will act as a 24/7 digital showcase for their ${nicheInfo.productFocus} to attract clients in ${location} and elevate their brand prestige.`
    }
-4. Free Prototype Offer:
-   - Explicitly offer: "I can design and develop an initial live preview prototype of your new website completely for FREE with zero commitment, tailored specifically to highlight your ${nicheInfo.productFocus}. If you like it, we can discuss launching it together."
-5. Professional Signature:
-   ${senderName}
-   ${senderTitle} - ${companyName}
-   Email: ${USER_PROFILE.email}
-   WhatsApp: ${USER_PROFILE.whatsapp}
+2. Free Prototype Offer from the Team:
+   - Explicitly offer: "Our team can design and build an initial live interactive preview prototype of your new website completely for FREE with zero obligation, tailored specifically to highlight your ${nicheInfo.productFocus}. If you like our work, we can discuss taking it live together."
+3. Human, Courteous, and Warm:
+   - No robotic templates, no spammy buzzwords. Authentic and respectful peer-to-peer business communication.
 
 CRITICAL MANDATE - NO WEBSITE URLS:
 - DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
+
+Professional Signature:
+${teamName}
+${isFa ? `به مدیریت ${leadName} - ${leadTitle}` : `Led by ${leadName} - ${leadTitle}`}
+${isFa ? "📧 ایمیل:" : "Email:"} ${USER_PROFILE.email}
+${isFa ? "💬 واتساپ:" : "WhatsApp:"} ${USER_PROFILE.whatsapp}
 ${options?.customInstructions ? `Additional user instructions: ${options.customInstructions}` : ""}`;
 
     const userPrompt = `Target Business Context:
@@ -215,46 +183,58 @@ Location: ${location}
 Target Channel: ${channel}
 Language: ${langObj.name}
 
-MANDATORY: Speak specifically about their real products/services (${nicheInfo.productFocus})! Mention how high quality their offerings are (like praising shoes and leather quality for a shoe store). Offer the free live prototype tailored to those specific offerings!`;
+MANDATORY RULES:
+1. Speak specifically about their real products/services (${nicheInfo.productFocus})! Praise their quality and craftsmanship authentically.
+2. Use ONLY "ما / تیم ما / We / Our team". Never use "من / I".
+3. Offer the free live prototype tailored to those specific offerings built by our team.
+4. Do NOT include any website URLs or links anywhere.
+5. End with the team signature specified in the system instructions.`;
 
     logger.info(
-      `[ChatGptOutreach] Generating outreach via ${process.env.OPENAI_MODEL || "gpt-4o"} for "${businessName}" in ${langObj.name}...`
+      `[ChatGptOutreach] Generating outreach for "${businessName}" in ${langObj.name} (${langObj.code})...`
     );
 
     let generatedBody = "";
-    let usedModel = process.env.OPENAI_MODEL || "gpt-4o";
+    let usedModel = "";
 
-    // 1. Try OpenAI ChatGPT
-    try {
-      const openAiRes = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: usedModel,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
-          ],
-          temperature: 0.7,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+    // 1. Primary: OpenRouter (fast, reliable, handles all global languages natively)
+    if (process.env.OPENROUTER_API_KEY) {
+      try {
+        const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://urumsima.ir",
+            "X-Title": "UrumSima Lead Outreach",
+          },
+          body: JSON.stringify({
+            model: "meta-llama/llama-3.3-70b-instruct",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            temperature: 0.7,
+            max_tokens: 1200,
+          }),
+          signal: AbortSignal.timeout(25000),
+        });
 
-      if (openAiRes.ok) {
-        const aiData = await openAiRes.json();
-        generatedBody = aiData.choices?.[0]?.message?.content?.trim() || "";
-      } else {
-        const errText = await openAiRes.text();
-        logger.warn(`[ChatGptOutreach] OpenAI returned HTTP ${openAiRes.status}: ${errText}. Attempting fallback...`);
+        if (orRes.ok) {
+          const orData = await orRes.json();
+          generatedBody = orData.choices?.[0]?.message?.content?.trim() || "";
+          usedModel = "meta-llama/llama-3.3-70b-instruct (OpenRouter)";
+          logger.info(`[ChatGptOutreach] Successfully generated outreach via OpenRouter (${usedModel})`);
+        } else {
+          const errText = await orRes.text();
+          logger.warn(`[ChatGptOutreach] OpenRouter returned HTTP ${orRes.status}: ${errText}. Attempting fallback...`);
+        }
+      } catch (orErr: any) {
+        logger.warn(`[ChatGptOutreach] OpenRouter connection failed: ${orErr.message}. Attempting fallback...`);
       }
-    } catch (openAiErr: any) {
-      logger.warn(`[ChatGptOutreach] OpenAI connection failed: ${openAiErr.message}. Attempting fallback...`);
     }
 
-    // 2. Fallback 1: Groq OpenAI GPT OSS 120B (ultra-fast, active, OpenAI architecture)
+    // 2. Secondary: Groq OpenAI GPT OSS 120B
     if (!generatedBody && process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -277,7 +257,7 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
         if (groqRes.ok) {
           const groqData = await groqRes.json();
           generatedBody = groqData.choices?.[0]?.message?.content?.trim() || "";
-          usedModel = "openai/gpt-oss-120b (High-Performance Fallback)";
+          usedModel = "openai/gpt-oss-120b (Groq Fallback)";
           logger.info(`[ChatGptOutreach] Successfully generated outreach via ${usedModel}`);
         }
       } catch (groqErr: any) {
@@ -285,7 +265,37 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
       }
     }
 
-    // 3. Fallback 2: Cohere Command R Plus (enterprise multilingual)
+    // 3. Fallback 2: OpenAI ChatGPT (if configured and quota available)
+    if (!generatedBody && process.env.OPENAI_API_KEY) {
+      try {
+        const openAiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: process.env.OPENAI_MODEL || "gpt-4o",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            temperature: 0.7,
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+
+        if (openAiRes.ok) {
+          const aiData = await openAiRes.json();
+          generatedBody = aiData.choices?.[0]?.message?.content?.trim() || "";
+          usedModel = process.env.OPENAI_MODEL || "gpt-4o";
+        }
+      } catch (openAiErr: any) {
+        logger.warn(`[ChatGptOutreach] OpenAI connection failed: ${openAiErr.message}`);
+      }
+    }
+
+    // 4. Fallback 3: Cohere Command R Plus (enterprise multilingual)
     if (!generatedBody && process.env.COHERE_API_KEY) {
       try {
         const cohereRes = await fetch("https://api.cohere.com/v2/chat", {
@@ -316,7 +326,7 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
       }
     }
 
-    // 4. Fallback 3: Gemini API
+    // 5. Fallback 4: Gemini API
     if (!generatedBody && process.env.GEMINI_API_KEY) {
       try {
         const { GoogleGenAI } = await import("@google/genai");
@@ -340,8 +350,8 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
     }
 
     const subject = hasWebsite
-      ? `Digital modernizing concept for ${businessName}`
-      : `Bespoke digital presence proposal for ${businessName}`;
+      ? (isFa ? `طرح تحول و ارتقای وب‌سایت برای ${businessName}` : `Digital modernizing concept for ${businessName}`)
+      : (isFa ? `طرح پیشنهادی اختصاصی وب‌سایت برای ${businessName}` : `Bespoke digital presence proposal for ${businessName}`);
 
     // Store in OutreachDraft
     const cleanedBody = stripWebsiteUrls(generatedBody);
@@ -353,8 +363,8 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
         subject,
         body: cleanedBody,
         status: "DRAFT",
-        generatedBy: "CHATGPT_4O",
-        responseNotes: `Generated by ChatGPT (gpt-4o) in ${langObj.name} grounded in Gemini analysis. Target: ${recipientContact || "Pending confirmation"}`,
+        generatedBy: usedModel || "OPENROUTER_LLAMA3",
+        responseNotes: `Generated via ${usedModel} in ${langObj.name} grounded in business discovery. Target: ${recipientContact || "Pending confirmation"}`,
       },
     });
 
@@ -362,10 +372,10 @@ MANDATORY: Speak specifically about their real products/services (${nicheInfo.pr
       data: {
         opportunityId: opp.id,
         type: "OUTREACH_DRAFT_CREATED",
-        description: `پیام هوشمند چت‌جی‌پی‌تی به زبان ${langObj.name} آماده شد.`,
+        description: `پیام هوشمند به زبان ${langObj.name} آماده شد.`,
         metadata: {
           draftId: draft.id,
-          model: process.env.OPENAI_MODEL || "gpt-4o",
+          model: usedModel,
           language: langObj.code,
           recipientContact,
         },
