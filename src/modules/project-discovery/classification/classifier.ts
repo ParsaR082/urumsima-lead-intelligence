@@ -423,6 +423,30 @@ Respond with STRICT JSON adhering to this schema:
       };
     }
 
+    // 4.5 General Community Discussion / Q&A Check
+    const isGeneralDiscussion =
+      /\b(how\s*do\s*you\s*(handle|find|charge|manage|deal|do)\b|what\s*is\s*the\s*(best\s*way|difference|cost)\b|why\s*(do|is|are|does)\b|any\s*advice\s*on\b|thoughts\s*on\b|anyone\s*know\s*how\s*to\b)/i.test(title);
+
+    if (isGeneralDiscussion && !/\b(need\s*a\s*developer|hiring|build\s*me|looking\s*for)\b/i.test(text)) {
+      return {
+        intent: "GENERAL_DISCUSSION",
+        isQualifiedProject: false,
+        isPermanentEmployment: false,
+        serviceCategories: [],
+        technologies: [],
+        titleFa: raw.originalTitle,
+        summaryFa: "این ورودی یک گفت‌وگو، پرسش و پاسخ یا تبادل نظر عمومی است و پروژه تجاری محسوب نمی‌شود.",
+        urgency: "LOW",
+        confidenceScore: 0.95,
+        intentScore: 10,
+        reasoning: "Rule [v2.1-discussion-suppression]: Identified as forum discussion, opinion poll, or Q&A without client purchasing scope.",
+        relevance: "IRRELEVANT",
+        clientIntent: "UNKNOWN",
+        commercialActionability: "INDIVIDUAL_ONLY",
+        ruleVersion: "v2.1-discussion-suppression",
+      };
+    }
+
     // 5. Developer / Web Designer Self-Promotion Check (Strict Candidate vs Buyer Filter)
     const selfPromotionPatterns = [
       // English explicit self-promotions
@@ -450,6 +474,14 @@ Respond with STRICT JSON adhering to this schema:
       /\bnew\s*developer\s*here\b/i,
       /\bweb\s*design\s*and\s*development\s*in\s+[a-zA-Z\s]+-\s*(gumtree|kijiji|subito|leboncoin|bark)\b/i,
       /\b\d+\s*posts?,\s*\d+\s*following,\s*\d+\s*followers\b/i,
+      /\b(location\s*:\s*[a-zA-Z\s,]+remote\s*:)/i,
+      /\bwilling\s*to\s*relocate\s*:\s*(no|yes)/i,
+      /\br[eé]sum[eé]\/cv\s*:\s*https?:\/\//i,
+      /\bfreelance\s*\/\s*project-based\s*only\b/i,
+      /\b(fiverr\.com|freelancer\.com)\/[a-zA-Z0-9_-]+\b/i,
+      /\bi\s*design\s*and\s*build\b/i,
+      /\blooking\s*to\s*offer\s*free\b/i,
+      /\b(bella\s*apps|studio|freelance\s*developer)\s*location\s*:/i,
 
       // Persian explicit self-promotions
       /(طراحی\s*سایت\s*(می‌?پذیرم|پذیرفته\s*می‌?شود|انجام\s*می‌?دهم))/i,

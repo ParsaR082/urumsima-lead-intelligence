@@ -35,13 +35,24 @@ export class NotificationService {
   /**
    * Evaluates an opportunity and immediately dispatches alerts across enabled channels if qualified
    */
-  async notifyIfQualified(opportunityId: string): Promise<{ notified: boolean; channelsNotified: string[] }> {
+  async notifyIfQualified(
+    opportunityId: string,
+    extraOptions?: {
+      aiProposalText?: string;
+      aiProposalSubject?: string;
+      outreachChannel?: string;
+    }
+  ): Promise<{ notified: boolean; channelsNotified: string[] }> {
     const opp = await prisma.opportunity.findUnique({
       where: { id: opportunityId },
       include: {
         projectListing: true,
         sources: true,
         contacts: true,
+        outreachDrafts: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
       },
     });
 
@@ -114,6 +125,11 @@ export class NotificationService {
       ? `${opp.projectListing.budgetMin || ""} تا ${opp.projectListing.budgetMax || ""} ${opp.projectListing.currency || "EUR"}`.trim()
       : "نامشخص";
 
+    const latestDraft = opp.outreachDrafts?.[0];
+    const aiProposalText = extraOptions?.aiProposalText || latestDraft?.body;
+    const aiProposalSubject = extraOptions?.aiProposalSubject || latestDraft?.subject;
+    const outreachChannel = extraOptions?.outreachChannel || latestDraft?.channel;
+
     const msg: NotificationMessage = {
       opportunityId: opp.id,
       titleFa: opp.titleFa || opp.title,
@@ -133,6 +149,9 @@ export class NotificationService {
       primaryContactValue: resolvedContactValue || undefined,
       primaryContactUrl: opp.primaryContactUrl || undefined,
       primaryContactVerificationStatus: opp.primaryContactVerificationStatus || undefined,
+      aiProposalText,
+      aiProposalSubject,
+      outreachChannel,
     };
 
     const channelsNotified: string[] = [];

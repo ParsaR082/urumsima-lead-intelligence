@@ -121,6 +121,11 @@ export class WhatsAppNotificationAdapter implements NotificationChannelAdapter {
       ? "🎯 *فرصت طلایی با ارتباط مستقیم کارفرما (موتور B)*"
       : "🚀 *فرصت پروژه جدید کشف شد (موتور B)*";
 
+    let aiProposalSection = "";
+    if (message.aiProposalText) {
+      aiProposalSection = `\n\n━━━━━━━━━━━━━━━━━━━━\n🤖 *پیشنهاد و پیام اختصاصی هوش مصنوعی (UrumSima AI):*\n${message.aiProposalSubject ? `📌 *موضوع:* ${message.aiProposalSubject}\n\n` : ""}📝 *متن پیام تنظیم‌شده جهت ارسال به کارفرما:*\n${message.aiProposalText}`;
+    }
+
     return `${headerTitle}
 ━━━━━━━━━━━━━━━━━━━━
 📌 *عنوان فارسی:* ${message.titleFa}
@@ -139,7 +144,7 @@ ${skills}
 ${message.summaryFa}
 
 🔗 *لینک مشاهده و اقدام:*
-${message.originalUrl}`;
+${message.originalUrl}${aiProposalSection}`;
   }
 
   /**

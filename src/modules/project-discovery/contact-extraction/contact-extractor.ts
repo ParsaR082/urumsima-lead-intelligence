@@ -49,6 +49,13 @@ const PLATFORM_INTERNAL_EMAIL_DOMAINS = [
   "domain.com",
   "yourdomain.com",
   "test.com",
+  "theirbusiness.com",
+  "yourbusiness.com",
+  "companyname.com",
+  "clientdomain.com",
+  "mybusiness.com",
+  "example.org",
+  "example.net",
   "subito.it",
   "bark.com",
   "gumtree.com",
@@ -388,8 +395,13 @@ export class ContactExtractor {
           continue;
         }
 
-        // Must be an explicit contact/hire/quote/rfp path or form page
-        const isContactForm = /(contact|get-in-touch|quote|hire|consultation|apply|careers|rfp|inquiry|touch)/i.test(urlObj.pathname);
+        // Exclude employment careers/vacancies/job openings
+        if (/(careers|jobs|internships|openings|vacancies|job-board|apply)/i.test(urlObj.pathname)) {
+          continue;
+        }
+
+        // Must be an explicit client contact/hire/quote/rfp path or form page
+        const isContactForm = /(contact|get-in-touch|quote|hire|consultation|rfp|inquiry|touch)/i.test(urlObj.pathname);
         if (!isContactForm) {
           // Exclude root homepages or arbitrary non-contact pages
           continue;

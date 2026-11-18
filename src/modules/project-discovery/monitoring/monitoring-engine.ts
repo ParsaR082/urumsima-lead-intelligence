@@ -4,6 +4,7 @@ import { projectIngestionService } from "../ingestion/ingestion-service";
 import { projectIntelligenceClassifier } from "../classification/classifier";
 import { projectScoringEngine } from "../scoring/scoring-engine";
 import { notificationService } from "../notifications/notification-service";
+import { projectProposalEngine } from "../outreach/project-proposal-engine";
 import { dailyReportService } from "../reports/daily-report-service";
 import { calculateTehranReportWindow } from "../reports/report-window";
 import logger from "@/lib/logger";
@@ -173,8 +174,23 @@ export class GlobalOpportunityMonitoringEngine {
                 },
               });
 
-              // Dispatch immediate provisional alert if qualified
-              await notificationService.notifyIfQualified(ingestRes.opportunityId);
+              // If qualified opportunity (especially with direct contact or high score), formulate winning tailored AI proposal
+              let aiProposal: any = null;
+              if (score.status !== "ARCHIVED" && classification.isQualifiedProject && (score.hasDirectContact || score.overallScore >= 60)) {
+                try {
+                  aiProposal = await projectProposalEngine.generateProposal(ingestRes.opportunityId);
+                  logger.info(`[MonitoringEngine] AI proposal formulated for ${ingestRes.opportunityId} [Channel: ${aiProposal.channel}]`);
+                } catch (propErr: any) {
+                  logger.warn(`[MonitoringEngine] AI proposal generation deferred: ${propErr.message}`);
+                }
+              }
+
+              // Dispatch immediate alert if qualified (accompanied by the full AI proposal)
+              await notificationService.notifyIfQualified(ingestRes.opportunityId, {
+                aiProposalText: aiProposal?.body,
+                aiProposalSubject: aiProposal?.subject,
+                outreachChannel: aiProposal?.channel,
+              });
             } catch (classErr: any) {
               logger.warn(`[MonitoringEngine] AI classification deferred for ${ingestRes.opportunityId}: ${classErr.message}`);
             }

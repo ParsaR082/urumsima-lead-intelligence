@@ -17,6 +17,10 @@ export interface NotificationMessage {
   primaryContactValue?: string;
   primaryContactUrl?: string;
   primaryContactVerificationStatus?: string;
+  aiProposalText?: string;
+  aiProposalSubject?: string;
+  outreachChannel?: string;
+  outreachStatus?: string;
 }
 
 export interface NotificationSendResult {
