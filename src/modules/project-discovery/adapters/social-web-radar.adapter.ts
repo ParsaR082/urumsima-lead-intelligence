@@ -196,17 +196,34 @@ export class SocialWebRadarAdapter extends BaseProjectAdapter {
     }
   }
 
+  private sanitizeQueryForSerper(query: string): string {
+    let clean = query;
+    if (clean.includes(" OR ")) {
+      const siteMatch = clean.match(/site:[^\s]+/i);
+      const sitePart = siteMatch ? `${siteMatch[0]} ` : "";
+
+      const quoteMatch = clean.match(/"([^"]+)"/);
+      if (quoteMatch) {
+        clean = `${sitePart}"${quoteMatch[1]}"`;
+      } else {
+        clean = clean.replace(/[\(\)]/g, "").split(" OR ")[0].trim();
+      }
+    }
+    return clean;
+  }
+
   private async searchWithSerper(query: string): Promise<RawDiscoveredListing[]> {
     const apiKey = process.env.SERPER_API_KEY;
     if (!apiKey) return [];
 
+    const safeQuery = this.sanitizeQueryForSerper(query);
     const res = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers: {
         "X-API-KEY": apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ q: query, num: 20 }),
+      body: JSON.stringify({ q: safeQuery, num: 10 }),
       signal: AbortSignal.timeout(8000),
     });
 
