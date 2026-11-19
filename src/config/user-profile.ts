@@ -42,22 +42,22 @@ export interface UserProfileConfig {
  * Update this with your real portfolio links, brand name, and credentials.
  */
 export const USER_PROFILE: UserProfileConfig = {
-  fullName: "Parsa Rahmani",
-  nameFa: "پارسا رحمانی",
-  nameEn: "Parsa Rahmani",
+  fullName: "تیم اروم‌سیما",
+  nameFa: "تیم اروم‌سیما",
+  nameEn: "UrumSima Team",
   brandOrStudioName: process.env.USER_BRAND_NAME || "UrumSima",
   companyNameFa: "شرکت اروم‌سیما",
   companyNameEn: "UrumSima Technologies",
-  title: "Technical Lead & Senior Software Engineer",
-  titleFa: "مدیر فنی و مهندس ارشد نرم‌افزار",
+  title: "Engineering & Development Team",
+  titleFa: "تیم مهندسی و توسعه اروم‌سیما",
   email: process.env.USER_EMAIL || "urum.sima.team@gmail.com",
   phone: process.env.USER_PHONE || "+989001406844",
   whatsapp: "+989001406844",
-  telegram: process.env.USER_TELEGRAM || "@prahmani082",
+  telegram: process.env.USER_TELEGRAM || "",
   githubUrl: process.env.USER_GITHUB_URL || "https://github.com",
   linkedinUrl: process.env.USER_LINKEDIN_URL || "https://linkedin.com",
   websiteUrl: process.env.USER_WEBSITE_URL || "https://urumsima.com",
-  portfolioUrl: "https://prahmani.dev",
+  portfolioUrl: "https://urumsima.com",
   getName(langCode = "en"): string {
     return langCode === "fa" ? this.nameFa : this.nameEn;
   },
@@ -80,7 +80,7 @@ export const USER_PROFILE: UserProfileConfig = {
     "REST/GraphQL APIs",
     "UI/UX Design (Figma)",
   ],
-  bio: "شرکت فناوری و توسعه نرم‌افزار اروم‌سیما با رهبری فنی پارسا رحمانی، مجری تخصصی وب‌سایت‌های مدرن، سیستم‌های ابری، فروشگاه‌های آنلاین و سامانه‌های سازمانی با بالاترین استانداردهای معماری نرم‌افزار.",
+  bio: "تیم فناوری و توسعه نرم‌افزار اروم‌سیما، مجری تخصصی وب‌سایت‌های مدرن، سیستم‌های ابری، فروشگاه‌های آنلاین و سامانه‌های سازمانی با بالاترین استانداردهای معماری نرم‌افزار.",
   portfolioItems: [
     {
       category: "NEXTJS_FULLSTACK",

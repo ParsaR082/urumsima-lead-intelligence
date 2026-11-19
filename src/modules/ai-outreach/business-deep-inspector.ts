@@ -435,3 +435,4 @@ Diagnose their business, list concrete observed products, identify exact digital
 
 export const businessDeepInspector = new BusinessDeepInspector();
 export default businessDeepInspector;
+

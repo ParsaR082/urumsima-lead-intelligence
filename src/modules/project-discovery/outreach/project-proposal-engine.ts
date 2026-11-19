@@ -4,6 +4,7 @@ import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
 import { emailClient } from "@/lib/email/email-client";
+import { whatsappClient } from "../notifications/whatsapp-client";
 import { stripWebsiteUrls, businessOutreachEngine } from "@/modules/ai-outreach/business-outreach-engine";
 
 export interface GeneratedProjectProposal {
@@ -18,41 +19,40 @@ export interface GeneratedProjectProposal {
   outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY";
 }
 
+const PLATFORM_INTERNAL_DOMAINS = [
+  "freelancer.com",
+  "upwork.com",
+  "fiverr.com",
+  "karlancer.com",
+  "ponisha.ir",
+  "ponisha.com",
+  "parscoders.com",
+  "weworkremotely.com",
+  "reddit.com",
+  "craigslist.org",
+  "arbeitnow.com",
+  "remotive.com",
+  "workingnomads.com",
+  "divar.ir",
+  "sheypoor.com",
+  "sentry.io",
+  "example.com",
+  "google.com",
+  "cloudflare.com",
+  "github.com",
+];
+
 export class ProjectProposalEngine {
   /**
    * Resolve target language and human-readable name based on listing language or country
    */
   resolveTargetLanguage(opp: any): { code: string; name: string } {
-    const text = `${opp.title || ""} ${opp.summary || ""} ${opp.description || ""}`;
+    const text = `${opp.title || ""} ${opp.summary || ""} ${opp.projectListing?.fullDescription || ""}`;
     const res = businessOutreachEngine.resolveTargetLanguage(opp.countryCode, {
       text,
       phone: opp.primaryContactValue,
     });
     return { code: res.code, name: res.name };
-  }
-
-  /**
-   * Determine the best outreach channel depending on extracted contacts and platform source
-   */
-  resolveOutreachChannel(opp: any): "EMAIL" | "WHATSAPP" | "TELEGRAM" | "CONTACT_FORM" | "REDDIT_DM" | "PROPOSAL" {
-    const primaryMethod = opp.primaryContactMethod;
-    const contactVal = opp.primaryContactValue || "";
-    const source = (opp.projectListing?.sourcePlatform || "").toLowerCase();
-
-    // Strict rule: If phone / WhatsApp number is detected, ALWAYS prioritize WHATSAPP!
-    if (primaryMethod === "WHATSAPP" || primaryMethod === "PHONE" || /(?:\+?98|09|\+?90|\+?964|\+?971|\+?1|\+?44)\d{7,14}/.test(contactVal)) {
-      return "WHATSAPP";
-    }
-
-    if (primaryMethod === "EMAIL") return "EMAIL";
-    if (primaryMethod === "TELEGRAM") return "TELEGRAM";
-    if (primaryMethod === "WEBSITE_FORM") return "CONTACT_FORM";
-
-    if (source.includes("reddit")) return "REDDIT_DM";
-    if (source.includes("telegram") || source.includes("ponisha")) return "TELEGRAM";
-    if (source.includes("ted") || source.includes("contracts")) return "PROPOSAL";
-
-    return "EMAIL";
   }
 
   /**
@@ -91,7 +91,71 @@ export class ProjectProposalEngine {
   }
 
   /**
-   * Generates a tailored, winning proposal for a qualified project
+   * Extract target phone/WhatsApp and target email from opportunity and its descriptions
+   */
+  extractContacts(opp: any): { phone: string | null; email: string | null } {
+    let phone: string | null = null;
+    let email: string | null = null;
+
+    const prj = opp.projectListing;
+    const combinedText = `${opp.title || ""} ${opp.summary || ""} ${prj?.fullDescription || ""} ${JSON.stringify(opp.contacts || [])} ${JSON.stringify(prj?.rawMetadata || {})}`;
+
+    // 1. Direct fields from DB
+    if (opp.primaryContactMethod === "WHATSAPP" || opp.primaryContactMethod === "PHONE") {
+      phone = opp.primaryContactValue;
+    } else if (opp.primaryContactMethod === "EMAIL") {
+      email = opp.primaryContactValue;
+    }
+
+    // 2. Check contacts array
+    if (Array.isArray(opp.contacts)) {
+      for (const c of opp.contacts) {
+        if (!phone && (c.type === "WHATSAPP" || c.type === "PHONE")) {
+          phone = c.value;
+        }
+        if (!email && c.type === "EMAIL") {
+          email = c.value;
+        }
+      }
+    }
+
+    // 3. Fallback regex for phone/whatsapp in text
+    if (!phone) {
+      const waLinkMatch = combinedText.match(/(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)(\d{8,16})/i);
+      if (waLinkMatch) {
+        phone = waLinkMatch[1];
+      } else {
+        const iranMobileMatch = combinedText.match(/\b(?:09|\+989|00989)\d{9}\b/);
+        if (iranMobileMatch) {
+          phone = iranMobileMatch[0];
+        } else {
+          const intlPhoneMatch = combinedText.match(/\b(?:\+90|\+964|\+971|\+966|\+1|\+44|\+49|\+33)\d{8,13}\b/);
+          if (intlPhoneMatch) {
+            phone = intlPhoneMatch[0];
+          }
+        }
+      }
+    }
+
+    // 4. Fallback regex for email in text
+    if (!email) {
+      const emailMatches = combinedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
+      if (emailMatches) {
+        const validEmail = emailMatches.find((e) => {
+          const lower = e.toLowerCase();
+          return !PLATFORM_INTERNAL_DOMAINS.some((d) => lower.includes(d));
+        });
+        if (validEmail) email = validEmail;
+      }
+    }
+
+    return { phone, email };
+  }
+
+  /**
+   * Generates a tailored, friendly proposal from UrumSima Team and automatically dispatches:
+   * 1. FIRST via WhatsApp (if phone number is available)
+   * 2. SECOND via Email (if no phone or WhatsApp fails)
    */
   async generateProposal(opportunityId: string): Promise<GeneratedProjectProposal> {
     const opp = await prisma.opportunity.findUnique({
@@ -108,135 +172,67 @@ export class ProjectProposalEngine {
 
     const prj = opp.projectListing;
     const lang = this.resolveTargetLanguage(opp);
-    const channel = this.resolveOutreachChannel(opp);
     const skills: string[] = (prj?.requiredSkills as string[]) || [];
     const portfolioMatches = this.matchRelevantPortfolio(skills);
 
-    const recipientContact = opp.primaryContactValue || opp.contacts?.[0]?.value || null;
+    const { phone: targetPhone, email: targetEmail } = this.extractContacts(opp);
 
-    const senderName = USER_PROFILE.getName(lang.code);
-    const companyName = USER_PROFILE.getCompanyName(lang.code);
-    const professionalTitle = USER_PROFILE.getTitle(lang.code);
-    const websiteUrl = USER_PROFILE.websiteUrl; // https://urumsima.com
+    // Initial preference: WhatsApp if phone exists, otherwise Email
+    const preferredChannel = targetPhone ? "WHATSAPP" : (targetEmail ? "EMAIL" : "PROPOSAL");
 
-    // Platform-specific formatting guidelines
-    let platformGuidelines = "";
-    switch (channel) {
-      case "WHATSAPP":
-      case "TELEGRAM":
-        platformGuidelines = `
-- Platform: Direct Messenger (${channel}).
-- Language: 100% strictly in ${lang.name}. Zero foreign or mixed words.
-- Tone: Friendly, highly professional, direct, and concise (100 - 150 words).
-- Flow Sequence:
-  1. Warm greeting and full introduction: "${senderName}" representing the software & tech company "${companyName}".
-  2. Clear acceptance: State that you reviewed their project '${opp.title}' and on behalf of ${companyName}, accept the proposal with full readiness to deliver with top quality.
-  3. Offer live samples: State that if they are interested, we will gladly send over relevant live portfolio samples and case studies, or have a quick chat.
-  4. Real signature (strictly in ${lang.name}):
-     ${senderName} | ${companyName}
-     WhatsApp: ${USER_PROFILE.whatsapp}
-     Email: ${USER_PROFILE.email}`.trim();
-        break;
+    const companyName = lang.code === "fa" ? "شرکت اروم‌سیما" : "UrumSima Technologies";
+    const teamTitle = lang.code === "fa" ? "تیم اروم‌سیما" : "UrumSima Team";
 
-      case "REDDIT_DM":
-        platformGuidelines = `
-- Platform: Reddit Direct Message / Forum message.
-- Language: 100% strictly in ${lang.name}. Zero foreign or mixed words.
-- Tone: Friendly developer-to-client, zero corporate fluff or sales buzzwords.
-- Flow Sequence:
-  1. Opening & introduction: "Hi! I am ${senderName} from ${companyName}."
-  2. Acceptance: "Saw your post about '${opp.title}'. We reviewed your requirements and accept the proposal with full readiness to deliver this cleanly."
-  3. Portfolio offer: "If you're interested, I can share live portfolio demos and previous work directly related to your tech stack (${skills.join(", ") || "software development"})."
-  4. Close: "Feel free to reply here, or on WhatsApp (${USER_PROFILE.whatsapp}) / Email (${USER_PROFILE.email})."`.trim();
-        break;
+    // Build friendly, conversational system prompt strictly adhering to user directives
+    const systemPrompt = `You are writing a project response and proposal on behalf of the software engineering and web development team at "${companyName}".
 
-      case "CONTACT_FORM":
-        platformGuidelines = `
-- Platform: Client Website Contact Form / RFP Ingestion Portal.
-- Language: 100% strictly in ${lang.name}. Zero foreign or mixed words.
-- Tone: Professional, structured, consultative (150 - 220 words).
-- Flow Sequence:
-  1. Formal greeting and full introduction of ${senderName} representing ${companyName}.
-  2. Clear statement accepting the project '${opp.title}' and confirming full readiness for technical execution.
-  3. Offer to provide tailored live portfolio links, technical specs, or a quick consultation upon interest.
-  4. Real contact signature (strictly in ${lang.name}): ${senderName}, ${companyName}, Email: ${USER_PROFILE.email}, Phone: ${USER_PROFILE.phone}`.trim();
-        break;
+CRITICAL USER DIRECTIVES:
+1. STRICTLY NO INDIVIDUAL NAMES: Never mention "پارسا رحمانی" or "Parsa Rahmani" or "به مدیریت...". You represent the collective TEAM only.
+2. STRICTLY NO "من" (I / me): Write strictly using "ما" (we) / "تیم ما" (our team) / "تیم اروم‌سیما" (UrumSima Team). Under NO circumstance use individual singular pronouns.
+3. TONE MUST BE FRIENDLY & CONVERSATIONAL ("یک‌ذره خودمونی‌تر و روان"):
+   - Be warm, human, polite, and approachable.
+   - Avoid stiff, robotic, or bureaucratic corporate phrasing (e.g. avoid "در نهایت احترام بدین‌وسیله...", avoid "اینجانب", avoid marketing buzzwords).
+   - Write like a friendly, skilled engineering team reaching out directly to help build their project.
+4. STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT):
+   - Target Language: 100% strictly in ${lang.name} (language code: ${lang.code}).
+   - If Persian: 100% fluent Persian without English sentences.
+   - If English: 100% natural, fluent English without any Persian or Arabic characters.
+   - If German, Turkish, Arabic, French, Spanish, Russian: 100% in that native language.
+5. NO WEBSITE URLS:
+   - Do NOT include any website link, domain name, or URL anywhere in the message or signature (no urumsima.com).
+   - Communication channels are WhatsApp (${USER_PROFILE.whatsapp}) and Email (${USER_PROFILE.email}).
 
-      case "EMAIL":
-      case "PROPOSAL":
-      default:
-        platformGuidelines = `
-- Platform: Direct Client Email / Formal Technical Proposal.
-- Language: 100% strictly in ${lang.name}. Zero foreign or mixed words.
-- Tone: High-caliber, polished, respectful, and persuasive (160 - 240 words).
-- Flow Sequence:
-  1. Compelling subject line strictly in ${lang.name}: (e.g. In English: "Project Acceptance & Technical Proposal: [Project Title] - UrumSima", In Persian: "پیشنهاد همکاری و پذیرش پروژه: [عنوان پروژه] - شرکت اروم‌سیما").
-  2. Full introduction: Introduce ${senderName}, ${professionalTitle} representing ${companyName}.
-  3. Acceptance & Readiness: Explicitly state that on behalf of ${companyName}, you reviewed the requirements for "${opp.title}", accept the project offer, and are fully ready to deliver it with highest software engineering quality, clean architecture, within timeline and budget.
-  4. Portfolio offer: Explicitly state that if they are interested, we will gladly provide relevant live demos, case studies, or arrange a brief introductory call.
-  5. Professional signature with REAL contact details (strictly in ${lang.name}):
-     Best regards,
-     ${senderName}
-     ${professionalTitle} - ${companyName}
-     Email: ${USER_PROFILE.email}
-     WhatsApp / Phone: ${USER_PROFILE.whatsapp}
-     Telegram: ${USER_PROFILE.telegram || ""}`.trim();
-        break;
-    }
+MESSAGE STRUCTURE (Natural & Friendly):
+1. Friendly greeting ("سلام و درود" / "Hi there!").
+2. State that we saw their project/request regarding "${opp.title}" and reviewed their requirements.
+3. Express full readiness: We in the UrumSima team would love to help build and deliver this project with high engineering quality, clean code, on schedule, and at a fair budget.
+4. Friendly offer: If they'd like, we can gladly share a few relevant live demos / past projects (${skills.join(", ") || "modern web development"}), or have a brief chat to talk through the details.
+5. Sign-off strictly as:
+   In Persian:
+   با احترام و آرزوی موفقیت،
+   از طرف تیم اروم‌سیما
+   💬 واتساپ: ${USER_PROFILE.whatsapp}
+   📧 ایمیل: ${USER_PROFILE.email}
 
-    const systemPrompt = `You are ${senderName}, ${professionalTitle} representing "${companyName}".
-Your task is to write a winning, highly tailored, human-like proposal for this specific client request.
-
-CRITICAL IDENTITY RULES:
-- You represent the company "${companyName}".
-- The lead engineer/representative is ${senderName}.
-- Never use fake or generic placeholder names.
-- Contact details: Email: ${USER_PROFILE.email}, WhatsApp: ${USER_PROFILE.whatsapp}.
-- Relevant skills: ${skills.join(", ") || "Modern Web Development, Enterprise APIs & Software Architecture"}.
-
-CRITICAL MANDATE - NO WEBSITE URLS:
-- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
-- Contact channels must strictly be limited to Email and WhatsApp.
-
-STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT OR WORDS):
-- The listing language is ${lang.name} (code: ${lang.code}).
-- You MUST write 100% EXCLUSIVELY in ${lang.name}.
-- Under NO circumstance may you mix scripts or languages!
-- If writing in English: Use STRICTLY English alphabet and English phrasing. NEVER include Persian (Farsi), Arabic, or any non-English script anywhere in the text or signature. The sender name is "${USER_PROFILE.nameEn}" and company is "${USER_PROFILE.companyNameEn}".
-- If writing in Persian: Use STRICTLY Persian script. Never include English sentences in the body. The sender name is "${USER_PROFILE.nameFa}" and company is "${USER_PROFILE.companyNameFa} (UrumSima)".
-- If writing in German: Use STRICTLY German.
-- If writing in French: Use STRICTLY French.
-- Every single character, greeting, explanation, call to action, and signature must be in ${lang.name}!
-
-MANDATORY 3-STEP MESSAGE STRUCTURE (STRICTLY REQUIRED):
-1. COMPLETE INTRODUCTION: Introduce ${companyName} and yourself (${senderName}, ${professionalTitle}).
-2. ACCEPTANCE OF OFFER & READINESS: Explicitly state that on behalf of ${companyName}, you thoroughly reviewed their project requirements for "${opp.title}", accept the offer/proposal, and are fully ready to execute and deliver it with the highest quality, clean architecture, and on time within budget.
-3. PORTFOLIO & NEXT STEPS OFFER: Explicitly state that if they are interested, you will gladly send over relevant live portfolio samples, past case studies, and demos, or schedule a quick chat to align on details.
-
-GOAL: Win the project by convincing the client that ${companyName} is their best, most reliable, and highest-quality partner.
-LANGUAGE: Write 100% fluently and natively in ${lang.name} (language code: ${lang.code}).
-
-CRITICAL CONVERSION PRINCIPLES:
-1. Tailor strictly to their specific project requirements: Mention their project details explicitly.
-2. Value & Insight First: Show immediate technical grasp of their requirements (${skills.join(", ") || "modern web technologies"}).
-3. Zero Clichés: Do not use robotic buzzwords ("cutting-edge", "game-changer", "delighted to bid"). Sound like an experienced, helpful senior engineering director.
-4. Follow the Channel Guidelines below strictly:
-${platformGuidelines}
+   In English / Other Languages:
+   Best regards,
+   From the UrumSima Team
+   💬 WhatsApp: ${USER_PROFILE.whatsapp}
+   📧 Email: ${USER_PROFILE.email}
 
 OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
 {
-  "subject": "Concise, compelling subject line strictly in ${lang.name}",
-  "body": "The complete, formatted proposal message ready to deliver to the client"
+  "subject": "Natural, compelling subject line strictly in ${lang.name}",
+  "body": "The complete, friendly proposal text ready to send"
 }`;
 
     const userPrompt = `Project Details:
 - Title: ${opp.title}
 - Source: ${prj?.sourcePlatform || "Public listing"}
-- Client Name/Location: ${prj?.clientDisplayName || "Client"} (${opp.city || ""} ${opp.countryName || ""})
+- Client/Location: ${prj?.clientDisplayName || "Client"} (${opp.city || ""} ${opp.countryName || ""})
 - Budget: ${prj?.budgetMin ? `${prj.budgetMin} to ${prj.budgetMax || ""} ${prj.currency}` : "Not specified"}
-- Required Technologies: ${skills.join(", ") || "Web development"}
+- Required Technologies: ${skills.join(", ") || "Web & software development"}
 - Description: ${(prj?.fullDescription || opp.summary || "").slice(0, 2000)}
-- Outreach Channel: ${channel}
 - Target Language: ${lang.name}`;
 
     let parsedResult: { subject: string; body: string } | null = null;
@@ -251,7 +247,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           contents: `${systemPrompt}\n\n${userPrompt}`,
           config: {
             responseMimeType: "application/json",
-            temperature: 0.3,
+            temperature: 0.4,
           },
         });
 
@@ -260,11 +256,11 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           parsedResult = JSON.parse(text);
         }
       } catch (err: any) {
-        logger.warn(`[ProjectProposalEngine] Gemini generation failed: ${err.message}. Trying Groq...`);
+        logger.warn(`[ProjectProposalEngine] Gemini proposal generation failed: ${err.message}. Trying Groq...`);
       }
     }
 
-    // 2. Secondary Fallback: Groq AI
+    // 2. Secondary: Groq AI
     if (!parsedResult && process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -280,7 +276,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
               { role: "user", content: userPrompt },
             ],
             response_format: { type: "json_object" },
-            temperature: 0.3,
+            temperature: 0.4,
           }),
           signal: AbortSignal.timeout(10000),
         });
@@ -291,11 +287,11 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           if (content) parsedResult = JSON.parse(content);
         }
       } catch (err: any) {
-        logger.warn(`[ProjectProposalEngine] Groq generation failed: ${err.message}. Trying OpenAI...`);
+        logger.warn(`[ProjectProposalEngine] Groq proposal generation failed: ${err.message}. Trying OpenAI...`);
       }
     }
 
-    // 3. Tertiary Fallback: OpenAI ChatGPT
+    // 3. Tertiary: OpenAI ChatGPT
     if (!parsedResult && process.env.OPENAI_API_KEY) {
       try {
         const openAiRes = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -311,7 +307,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
               { role: "user", content: userPrompt },
             ],
             response_format: { type: "json_object" },
-            temperature: 0.3,
+            temperature: 0.4,
           }),
           signal: AbortSignal.timeout(12000),
         });
@@ -322,43 +318,74 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           if (content) parsedResult = JSON.parse(content);
         }
       } catch (err: any) {
-        logger.warn(`[ProjectProposalEngine] OpenAI generation failed: ${err.message}`);
+        logger.warn(`[ProjectProposalEngine] OpenAI proposal generation failed: ${err.message}`);
       }
     }
 
     // 4. Deterministic Fail-Safe Fallback
     if (!parsedResult || !parsedResult.body) {
-      parsedResult = this.generateDeterministicProposal(opp, lang.code, channel, skills, portfolioMatches);
+      parsedResult = this.generateDeterministicProposal(opp, lang.code, skills, portfolioMatches);
     }
 
-    const subject = parsedResult.subject || `Proposal: ${opp.title}`;
-    const body = stripWebsiteUrls(parsedResult.body);
+    const subject = parsedResult.subject || `Project Collaboration: ${opp.title}`;
+    const rawBody = parsedResult.body || "";
+    // Clean any unwanted URLs and ensure clean formatting
+    const body = stripWebsiteUrls(rawBody);
 
-    // Check if auto-send via Email is enabled and recipient is an email address
+    // =========================================================================
+    // DISPATCH LOGIC (FIRST WHATSAPP, THEN EMAIL)
+    // "قراره موتور بگرده و هرکسی هر کجای دنیا یک آگهی گذاشت اول واتساپ و بعدش ایمیل ارسال میکنه"
+    // =========================================================================
     let outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY" = "DRAFT_READY";
-    const autoSendEmail = process.env.AUTO_SEND_OUTREACH_EMAILS === "true";
+    let finalChannel: "EMAIL" | "WHATSAPP" | "TELEGRAM" | "CONTACT_FORM" | "REDDIT_DM" | "PROPOSAL" = preferredChannel;
+    let finalRecipientContact: string | null = null;
 
-    if (autoSendEmail && channel === "EMAIL" && recipientContact && recipientContact.includes("@") && emailClient.isConfigured()) {
+    // STEP 1: Attempt WhatsApp Dispatch First
+    if (targetPhone && process.env.WHATSAPP_ENABLED === "true") {
       try {
-        logger.info(`[ProjectProposalEngine] Auto-sending email proposal to client: ${recipientContact}...`);
-        const sendResult = await emailClient.sendEmail({
-          to: recipientContact,
+        logger.info(`[ProjectProposalEngine] 💬 Dispatching proposal via WhatsApp to ${targetPhone} for "${opp.title}"...`);
+        const waResult = await whatsappClient.sendTextMessage(targetPhone, body);
+        if (waResult.success) {
+          outreachStatus = "SENT_AUTOMATICALLY";
+          finalChannel = "WHATSAPP";
+          finalRecipientContact = targetPhone;
+          logger.info(`[ProjectProposalEngine] ✔ Proposal successfully sent via WhatsApp to ${targetPhone} (MsgId: ${waResult.messageId})`);
+        } else {
+          logger.warn(`[ProjectProposalEngine] WhatsApp dispatch failed: ${waResult.error}. Cascading to Email...`);
+        }
+      } catch (waErr: any) {
+        logger.warn(`[ProjectProposalEngine] WhatsApp dispatch error: ${waErr.message}. Cascading to Email...`);
+      }
+    }
+
+    // STEP 2: Attempt Email Dispatch Second (if WhatsApp not sent or not available)
+    if (outreachStatus !== "SENT_AUTOMATICALLY" && targetEmail && emailClient.isConfigured()) {
+      try {
+        logger.info(`[ProjectProposalEngine] 📧 Dispatching proposal via Email to ${targetEmail} for "${opp.title}"...`);
+        const emailResult = await emailClient.sendEmail({
+          to: targetEmail,
           subject,
           text: body,
         });
 
-        if (sendResult.success) {
+        if (emailResult.success) {
           outreachStatus = "SENT_AUTOMATICALLY";
-          logger.info(`[ProjectProposalEngine] Successfully sent email to client: ${recipientContact} (MessageId: ${sendResult.messageId})`);
+          finalChannel = "EMAIL";
+          finalRecipientContact = targetEmail;
+          logger.info(`[ProjectProposalEngine] ✔ Proposal successfully sent via Email to ${targetEmail} (MsgId: ${emailResult.messageId})`);
         } else {
-          logger.warn(`[ProjectProposalEngine] Failed to auto-send email to ${recipientContact}: ${sendResult.error}`);
+          logger.warn(`[ProjectProposalEngine] Email dispatch failed: ${emailResult.error}`);
         }
-      } catch (sendErr: any) {
-        logger.error(`[ProjectProposalEngine] Exception auto-sending email: ${sendErr.message}`);
+      } catch (mailErr: any) {
+        logger.error(`[ProjectProposalEngine] Email dispatch exception: ${mailErr.message}`);
       }
     }
 
-    // 5. Persist to database in prisma.outreachDraft
+    if (!finalRecipientContact) {
+      finalRecipientContact = targetPhone || targetEmail || null;
+    }
+
+    // Persist to database in prisma.outreachDraft
     const existingDraft = await prisma.outreachDraft.findFirst({
       where: { opportunityId: opp.id },
       orderBy: { createdAt: "desc" },
@@ -371,7 +398,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
       const updated = await prisma.outreachDraft.update({
         where: { id: existingDraft.id },
         data: {
-          channel,
+          channel: finalChannel,
           language: lang.code,
           subject,
           body,
@@ -384,7 +411,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
       const created = await prisma.outreachDraft.create({
         data: {
           opportunity: { connect: { id: opp.id } },
-          channel,
+          channel: finalChannel,
           language: lang.code,
           subject,
           body,
@@ -406,15 +433,15 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
       });
     }
 
-    logger.info(`[ProjectProposalEngine] Generated proposal for "${opp.title}" in ${lang.name} [Channel: ${channel}, Status: ${outreachStatus}, DraftId: ${draftId}]`);
+    logger.info(`[ProjectProposalEngine] Proposal processed for "${opp.title}" in ${lang.name} [Channel: ${finalChannel}, Status: ${outreachStatus}, Recipient: ${finalRecipientContact || "none"}]`);
 
     return {
       draftId,
       opportunityId: opp.id,
-      channel,
+      channel: finalChannel,
       targetLanguage: lang.code,
       targetLanguageName: lang.name,
-      recipientContact,
+      recipientContact: finalRecipientContact,
       subject,
       body,
       outreachStatus,
@@ -422,73 +449,97 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
   }
 
   /**
-   * Deterministic high-quality fallback proposal when AI APIs are unreachable
+   * Deterministic conversational fallback proposal (strictly "ما / تیم ما" and "از طرف تیم اروم‌سیما")
    */
   private generateDeterministicProposal(
     opp: any,
     langCode: string,
-    channel: string,
     skills: string[],
     portfolio: UserPortfolioItem[]
   ): { subject: string; body: string } {
     const tech = skills.join(", ") || "توسعه مدرن وب، فرانت‌اند و بک‌اند";
 
     if (langCode === "fa") {
-      const subject = `پیشنهاد همکاری و پذیرش پروژه: ${opp.title} - شرکت اروم‌سیما`;
-      const body = `با سلام و احترام،
+      const subject = `پیشنهاد همکاری: ${opp.title} - تیم اروم‌سیما`;
+      const body = `سلام و درود،
 
-اینجانب پارسا رحمانی، مدیر فنی و مهندس ارشد نرم‌افزار شرکت فناوری و توسعه اروم‌سیما (UrumSima) هستم.
+ما آگهی و نیازمندی‌های پروژه شما درباره «${opp.title}» رو دیدیم و بررسی کردیم.
+ما توی تیم اروم‌سیما آمادگی کامل داریم که این پروژه رو با بالاترین کیفیت مهندسی نرم‌افزار، زمان‌بندی دقیق و هزینه مناسب براتون انجام بدیم.
 
-مشخصات و نیازمندی‌های پروژه «${opp.title}» را با دقت و به‌طور کامل بررسی کردم. بدین‌وسیله شرکت اروم‌سیما آمادگی کامل خود را برای پذیرش این پیشنهاد و اجرای صفر تا صد پروژه با بالاترین استانداردهای مهندسی نرم‌افزار، معماری پایدار و در چارچوب زمان‌بندی و بودجه مدنظر شما اعلام می‌نماید.
+اگر مایل باشید، خیلی خوشحال می‌شیم چند نمونه‌کار زنده و دموهای فنی مرتبط (${tech}) رو خدمتتون ارسال کنیم یا در قالب یک گفتگوی کوتاه، درباره مراحل کار با هم صحبت کنیم.
 
-در صورتی که تمایل داشته باشید، با کمال میل نمونه‌کارهای آنلاین، پروژه‌های زنده و دموهای فنی متناسب با این پروژه (${tech}) را خدمتتان ارسال می‌کنیم یا در قالب یک گفتگوی کوتاه، جزئیات مراحل کار را نهایی خواهیم کرد.
-
-با احترام،
-پارسا رحمانی
-مدیر فنی - شرکت اروم‌سیما (UrumSima)
-📧 ایمیل: ${USER_PROFILE.email}
+با احترام و آرزوی موفقیت،
+از طرف تیم اروم‌سیما
 💬 واتساپ: ${USER_PROFILE.whatsapp}
-✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
+📧 ایمیل: ${USER_PROFILE.email}`;
+      return { subject, body };
+    }
+
+    if (langCode === "tr") {
+      const techTr = skills.join(", ") || "Modern Web Geliştirme ve Yazılım Mimarisi";
+      const subject = `İş Birliği Teklifi: ${opp.title} - UrumSima Ekibi`;
+      const body = `Merhabalar,
+
+"${opp.title}" başlıklı projenizi inceledik.
+UrumSima ekibi olarak bu projeyi yüksek kalite standartları, temiz kod mimarisi ve bütçenize uygun olarak zamanında hayata geçirmekten memnuniyet duyarız.
+
+İlgilenirseniz, projenizle ilgili referanslarımızı (${techTr}) ve canlı demolarımızı paylaşabilir veya kısa bir görüşme planlayabiliriz.
+
+Saygılarımızla,
+UrumSima Ekibi Adına
+💬 WhatsApp: ${USER_PROFILE.whatsapp}
+📧 E-posta: ${USER_PROFILE.email}`;
+      return { subject, body };
+    }
+
+    if (langCode === "ar") {
+      const techAr = skills.join(", ") || "تطوير الويب الحديث والبرمجيات المتكاملة";
+      const subject = `عرض تعاون لتنفيذ مشروع: ${opp.title} - فريق أوروم سيما`;
+      const body = `مرحباً بك،
+
+لقد اطلعنا على تفاصيل مشروعكم "${opp.title}" وقمنا بدراسة متطلباته بعناية.
+نحن في فريق أوروم سيما (UrumSima) على أتم الاستعداد لتنفيذ المشروع بأعلى معايير الجودة البرمجية، وفي الوقت المحدد ووفق الميزانية المناسبة لكم.
+
+إذا كنتم ترغبون، يسعدنا جداً مشاركة نماذج أعمال حية ومشاريع سابقة مشابهة (${techAr})، أو إجراء محادثة سريعة لمناقشة التفاصيل.
+
+مع خالص التحية والتقدير،
+من طرف فريق أوروم سيما
+💬 واتساب: ${USER_PROFILE.whatsapp}
+📧 بريد إلكتروني: ${USER_PROFILE.email}`;
       return { subject, body };
     }
 
     if (langCode === "de") {
-      const techDe = skills.join(", ") || "Moderne Full-Stack Web- und Software-Architektur";
-      const subject = `Projektannahme & Kooperationsangebot: ${opp.title} - UrumSima`;
-      const body = `Sehr geehrte Damen und Herren,
+      const techDe = skills.join(", ") || "Moderne Webentwicklung und Software-Architektur";
+      const subject = `Projektzusammenarbeit: ${opp.title} - UrumSima Team`;
+      const body = `Hallo,
 
-mein Name ist Parsa Rahmani, technischer Leiter und Senior Software-Ingenieur bei UrumSima Technologies.
+wir haben Ihre Projektausschreibung für "${opp.title}" gesehen und die Anforderungen geprüft.
+Unser Team bei UrumSima unterstützt Sie sehr gerne dabei, dieses Vorhaben mit hoher architektonischer Qualität, sauberem Code und termingerecht innerhalb Ihres Budgets umzusetzen.
 
-Ich habe Ihre Anforderungen für das Projekt "${opp.title}" eingehend analysiert. Im Namen von UrumSima nehmen wir das Projektangebot sehr gerne an und bestätigen unsere uneingeschränkte Bereitschaft, das Vorhaben von Anfang bis Ende mit höchster architektonischer Qualität, sauberem Code und termingerecht innerhalb Ihres Budgets umzusetzen.
+Falls Sie interessiert sind, senden wir Ihnen gerne passende Live-Demos und Referenzen (${techDe}) zu oder stimmen die Details kurz gemeinsam ab.
 
-Falls Sie interessiert sind, senden wir Ihnen sehr gerne gezielte Live-Referenzprojekte, Codebeispiele und Demos zu, die genau zu Ihren Anforderungen (${techDe}) passen. Gerne können wir die Details auch in einem kurzen Gespräch abstimmen.
-
-Mit freundlichen Grüßen,
-Parsa Rahmani
-Technischer Leiter - UrumSima Technologies
-📧 E-Mail: ${USER_PROFILE.email}
+Beste Grüße,
+Ihr UrumSima-Team
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
-✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+📧 E-Mail: ${USER_PROFILE.email}`;
       return { subject, body };
     }
 
-    // English Default - 100% PURE ENGLISH (Zero Persian text)
+    // English Default
     const techEn = skills.join(", ") || "Modern Full-Stack Web & Software Architecture";
-    const subject = `Project Acceptance & Technical Proposal: ${opp.title} - UrumSima`;
-    const body = `Hello,
+    const subject = `Project Collaboration: ${opp.title} - UrumSima Team`;
+    const body = `Hi there,
 
-My name is Parsa Rahmani, Technical Lead and Senior Software Engineer at UrumSima Technologies.
+We came across your project regarding "${opp.title}" and reviewed what you need.
+Our team at UrumSima would love to help you build and deliver this end-to-end with high quality, clean code, and right on schedule within your budget.
 
-I have thoroughly analyzed your project requirements for "${opp.title}". On behalf of UrumSima, I would like to formally accept your project offer and confirm our full readiness to execute and deliver this project end-to-end with the highest software engineering standards, clean architecture, and on schedule within your budget.
-
-If you are interested, we would be delighted to send over relevant live portfolio samples, working demos, and case studies specifically matching your tech requirements (${techEn}), or schedule a brief 5-minute call to discuss the delivery roadmap.
+If you're interested, we'd be happy to share a few relevant live demos and past projects (${techEn}), or have a brief chat to go over the details.
 
 Best regards,
-Parsa Rahmani
-Technical Lead - UrumSima Technologies
-✉️ Email: ${USER_PROFILE.email}
-💬 WhatsApp / Phone: ${USER_PROFILE.whatsapp}
-✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
+From the UrumSima Team
+💬 WhatsApp: ${USER_PROFILE.whatsapp}
+✉️ Email: ${USER_PROFILE.email}`;
     return { subject, body };
   }
 }

@@ -216,7 +216,7 @@ export class GlobalOpportunityMonitoringEngine {
 
               const shouldGenerateProposal =
                 !isSelfPromotion &&
-                (hasDirectContact || (score.status !== "ARCHIVED" && classification.isQualifiedProject && score.overallScore >= 60));
+                (hasDirectContact || score.status !== "ARCHIVED" || classification.isQualifiedProject);
 
               if (shouldGenerateProposal) {
                 try {

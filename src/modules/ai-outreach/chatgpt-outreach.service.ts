@@ -133,11 +133,9 @@ export class ChatGptOutreachService {
 
     const isFa = langObj.code === "fa";
     const companyName = langObj.company || (isFa ? "شرکت مهندسی نرم‌افزار اروم‌سیما (UrumSima)" : "UrumSima Technologies");
-    const teamName = langObj.team || (isFa ? "تیم توسعه و مهندسی نرم‌افزار شرکت اروم‌سیما" : "The Engineering Team at UrumSima Technologies");
-    const leadName = langObj.lead || (isFa ? "پارسا رحمانی" : "Parsa Rahmani");
-    const leadTitle = langObj.leadTitle || (isFa ? "مدیر فنی" : "Technical Lead");
+    const teamName = langObj.team || (isFa ? "تیم اروم‌سیما" : "The Engineering Team at UrumSima Technologies");
 
-    const systemPrompt = `You are writing on behalf of ${teamName} (${companyName}), led by ${leadName} (${leadTitle}).
+    const systemPrompt = `You are writing on behalf of ${teamName} (${companyName}).
 You are writing a direct, warm, professional first outreach message to a real business at "${businessName}" located in ${location}.
 The message MUST be written 100% fluently and exclusively in the target language: ${langObj.name} (language code: ${langObj.code}).
 
@@ -187,8 +185,7 @@ CRITICAL MANDATE - NO WEBSITE URLS:
 - DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
 
 Professional Signature:
-${teamName}
-${isFa ? `به مدیریت ${leadName} - ${leadTitle}` : `Led by ${leadName} - ${leadTitle}`}
+${isFa ? "با احترام و آرزوی موفقیت،\nاز طرف تیم اروم‌سیما" : "Best regards,\nFrom UrumSima Team"}
 ${isFa ? "📧 ایمیل:" : "Email:"} ${USER_PROFILE.email}
 ${isFa ? "💬 واتساپ:" : "WhatsApp:"} ${USER_PROFILE.whatsapp}
 ${options?.customInstructions ? `Additional user instructions: ${options.customInstructions}` : ""}`;

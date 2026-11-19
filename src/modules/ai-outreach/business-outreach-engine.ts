@@ -187,7 +187,7 @@ export class BusinessOutreachEngine {
         name: "Deutsch (German)",
         company: "UrumSima Technologies",
         team: "Das Software-Entwicklungsteam von UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Technischer Leiter",
         sender: "Das Entwicklungsteam von UrumSima Technologies",
         title: "Software Engineering Team",
@@ -200,7 +200,7 @@ export class BusinessOutreachEngine {
         name: "Español (Spanish)",
         company: "UrumSima Technologies",
         team: "El equipo de ingeniería de software de UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Director Técnico",
         sender: "El equipo de UrumSima Technologies",
         title: "Equipo de Ingeniería de Software",
@@ -213,7 +213,7 @@ export class BusinessOutreachEngine {
         name: "Français (French)",
         company: "UrumSima Technologies",
         team: "L'équipe d'ingénierie logicielle d'UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Directeur Technique",
         sender: "L'équipe d'UrumSima Technologies",
         title: "Équipe d'ingénierie",
@@ -226,7 +226,7 @@ export class BusinessOutreachEngine {
         name: "Português (Portuguese)",
         company: "UrumSima Technologies",
         team: "A equipe de engenharia da UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Diretor Técnico",
         sender: "A equipe da UrumSima Technologies",
         title: "Equipe de Engenharia",
@@ -239,7 +239,7 @@ export class BusinessOutreachEngine {
         name: "Italiano (Italian)",
         company: "UrumSima Technologies",
         team: "Il team di sviluppo di UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Direttore Tecnico",
         sender: "Il team di UrumSima Technologies",
         title: "Team di Sviluppo",
@@ -252,7 +252,7 @@ export class BusinessOutreachEngine {
         name: "Nederlands (Dutch)",
         company: "UrumSima Technologies",
         team: "Het engineeringteam van UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Technisch Directeur",
         sender: "Het team van UrumSima Technologies",
         title: "Engineering Team",
@@ -265,7 +265,7 @@ export class BusinessOutreachEngine {
         name: "العربية (Arabic)",
         company: "شركة أوروم سيما (UrumSima Technologies)",
         team: "فريق التطوير الهندسي في شركة أوروم سيما (UrumSima Technologies)",
-        lead: "پارسا رحماني (Parsa Rahmani)",
+        lead: "فريق أوروم سيما (UrumSima Team)",
         leadTitle: "المدير التقني",
         sender: "فريق شركة أوروم سيما",
         title: "فريق التطوير الهندسي",
@@ -278,7 +278,7 @@ export class BusinessOutreachEngine {
         name: "Русский (Russian)",
         company: "UrumSima Technologies",
         team: "Команда инженеров-разработчиков UrumSima Technologies",
-        lead: "Парса Рахмани (Parsa Rahmani)",
+        lead: "Команда UrumSima",
         leadTitle: "Технический директор",
         sender: "Команда UrumSima Technologies",
         title: "Инженерная команда",
@@ -291,7 +291,7 @@ export class BusinessOutreachEngine {
         name: "Türkçe (Turkish)",
         company: "UrumSima Technologies",
         team: "UrumSima Technologies Yazılım Mühendisliği Ekibi",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Teknik Lider",
         sender: "UrumSima Technologies Ekibi",
         title: "Yazılım Mühendisliği Ekibi",
@@ -304,7 +304,7 @@ export class BusinessOutreachEngine {
         name: "Română (Romanian)",
         company: "UrumSima Technologies",
         team: "Echipa de inginerie software UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Director Tehnic",
         sender: "Echipa UrumSima Technologies",
         title: "Echipa de Dezvoltare",
@@ -317,7 +317,7 @@ export class BusinessOutreachEngine {
         name: "Ελληνικά (Greek)",
         company: "UrumSima Technologies",
         team: "Η ομάδα μηχανικών λογισμικού της UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Τεχνικός Διευθυντής",
         sender: "Η ομάδα της UrumSima Technologies",
         title: "Ομάδα Μηχανικών",
@@ -330,7 +330,7 @@ export class BusinessOutreachEngine {
         name: "Magyar (Hungarian)",
         company: "UrumSima Technologies",
         team: "Az UrumSima Technologies szoftverfejlesztő csapata",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Műszaki vezető",
         sender: "Az UrumSima Technologies csapata",
         title: "Mérnökcsapat",
@@ -343,7 +343,7 @@ export class BusinessOutreachEngine {
         name: "Čeština (Czech)",
         company: "UrumSima Technologies",
         team: "Vývojový tým UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Technický ředitel",
         sender: "Tým UrumSima Technologies",
         title: "Vývojový tým",
@@ -356,7 +356,7 @@ export class BusinessOutreachEngine {
         name: "Slovenčina (Slovak)",
         company: "UrumSima Technologies",
         team: "Vývojový tím UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Technický riaditeľ",
         sender: "Tím UrumSima Technologies",
         title: "Vývojový tím",
@@ -369,7 +369,7 @@ export class BusinessOutreachEngine {
         name: "Polski (Polish)",
         company: "UrumSima Technologies",
         team: "Zespół inżynierów oprogramowania UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Dyrektor Techniczny",
         sender: "Zespół UrumSima Technologies",
         title: "Zespół Inżynierów",
@@ -382,7 +382,7 @@ export class BusinessOutreachEngine {
         name: "Български (Bulgarian)",
         company: "UrumSima Technologies",
         team: "Инженерният софтуерен екип на UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Технически ръководител",
         sender: "Екипът на UrumSima Technologies",
         title: "Инженерен екип",
@@ -395,7 +395,7 @@ export class BusinessOutreachEngine {
         name: "Українська (Ukrainian)",
         company: "UrumSima Technologies",
         team: "Команда розробників UrumSima Technologies",
-        lead: "Парса Рахмані (Parsa Rahmani)",
+        lead: "Команда UrumSima",
         leadTitle: "Технічний директор",
         sender: "Команда UrumSima Technologies",
         title: "Команда розробників",
@@ -408,7 +408,7 @@ export class BusinessOutreachEngine {
         name: "Svenska (Swedish)",
         company: "UrumSima Technologies",
         team: "Utvecklingsteamet på UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Teknisk chef",
         sender: "Teamet på UrumSima Technologies",
         title: "Utvecklingsteam",
@@ -421,7 +421,7 @@ export class BusinessOutreachEngine {
         name: "Dansk (Danish)",
         company: "UrumSima Technologies",
         team: "Udviklingsteamet hos UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Teknisk direktør",
         sender: "Teamet hos UrumSima Technologies",
         title: "Udviklingsteam",
@@ -434,7 +434,7 @@ export class BusinessOutreachEngine {
         name: "Norsk (Norwegian)",
         company: "UrumSima Technologies",
         team: "Utviklingsteamet hos UrumSima Technologies",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Teknisk leder",
         sender: "Teamet hos UrumSima Technologies",
         title: "Utviklingsteam",
@@ -447,7 +447,7 @@ export class BusinessOutreachEngine {
         name: "Suomi (Finnish)",
         company: "UrumSima Technologies",
         team: "UrumSima Technologies -ohjelmistokehitystiimi",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "Tekninen johtaja",
         sender: "UrumSima Technologies -tiimi",
         title: "Kehitystiimi",
@@ -460,7 +460,7 @@ export class BusinessOutreachEngine {
         name: "日本語 (Japanese)",
         company: "UrumSima Technologies",
         team: "UrumSima Technologies エンジニアリングチーム",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "テクニカルリード",
         sender: "UrumSima Technologies チーム",
         title: "開発チーム",
@@ -473,7 +473,7 @@ export class BusinessOutreachEngine {
         name: "한국어 (Korean)",
         company: "UrumSima Technologies",
         team: "UrumSima Technologies 엔지니어링 팀",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "기술 총괄",
         sender: "UrumSima Technologies 팀",
         title: "엔지니어링 팀",
@@ -486,7 +486,7 @@ export class BusinessOutreachEngine {
         name: "中文 (Chinese)",
         company: "UrumSima Technologies",
         team: "UrumSima Technologies 软件研发团队",
-        lead: "Parsa Rahmani",
+        lead: "UrumSima Team",
         leadTitle: "技术总监",
         sender: "UrumSima Technologies 团队",
         title: "研发团队",
@@ -499,7 +499,7 @@ export class BusinessOutreachEngine {
       name: "English",
       company: "UrumSima Technologies",
       team: "The Engineering Team at UrumSima Technologies",
-      lead: "Parsa Rahmani",
+      lead: "UrumSima Team",
       leadTitle: "Technical Lead",
       sender: "The Engineering Team at UrumSima Technologies",
       title: "Software Engineering Team",
@@ -1026,9 +1026,8 @@ ${
 
 آیا مایل هستید تیم ما یک نمونه اولیه رایگان و اختصاصی برای مجموعه شما آماده کند؟
 
-با احترام فراوان،
-تیم مهندسی و توسعه شرکت اروم‌سیما (UrumSima)
-به مدیریت پارسا رحمانی - مدیر فنی
+با احترام و آرزوی موفقیت،
+از طرف تیم اروم‌سیما
 📧 ایمیل: ${USER_PROFILE.email}
 💬 واتساپ: ${USER_PROFILE.whatsapp}
 ✈️ تلگرام: ${USER_PROFILE.telegram || ""}`;
@@ -1057,8 +1056,7 @@ Unser Team erstellt für ${opp.title} unverbindlich und vollkommen kostenfrei ${
 Hätten Sie Interesse daran, dass unser Team einen unverbindlichen, kostenfreien Prototyp für Ihr Unternehmen vorbereitet?
 
 Mit freundlichen Grüßen,
-Das Entwicklungsteam von UrumSima Technologies
-Leitung: Parsa Rahmani (Technischer Leiter)
+Ihr UrumSima-Team
 📧 E-Mail: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1087,8 +1085,7 @@ Nuestro equipo puede diseñar ${getPrototype("es")} de manera totalmente GRATUIT
 ¿Le gustaría que nuestro equipo prepare una demostración inicial gratuita para su empresa?
 
 Atentamente,
-El equipo de ingeniería de UrumSima Technologies
-Dirigido por Parsa Rahmani, Director Técnico
+El equipo de UrumSima
 ✉️ Correo: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1117,8 +1114,7 @@ Notre équipe peut concevoir ${getPrototype("fr")} pour ${opp.title} tout à fai
 Seriez-vous intéressé par un premier aperçu gratuit conçu par notre équipe pour votre établissement ?
 
 Bien cordialement,
-L'équipe d'ingénierie d'UrumSima Technologies
-Supervisée par Parsa Rahmani, Directeur Technique
+L'équipe UrumSima
 ✉️ Email : ${USER_PROFILE.email}
 💬 WhatsApp / Tél : ${USER_PROFILE.whatsapp}
 ✈️ Telegram : ${USER_PROFILE.telegram || ""}`;
@@ -1147,8 +1143,7 @@ Nossa equipe pode desenvolver ${getPrototype("pt")} para a ${opp.title} de forma
 Gostariam que nossa equipe preparasse essa demonstração inicial gratuita para a ${opp.title}?
 
 Atenciosamente,
-A equipe de engenharia da UrumSima Technologies
-Coordenação: Parsa Rahmani, Diretor Técnico
+A equipe UrumSima
 ✉️ E-mail: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1177,8 +1172,7 @@ Echipa noastră poate concepe gratuit și fără nicio obligație un prim protot
 Ați fi deschiși ca echipa noastră să pregătească o primă demonstrație gratuită pentru afacerea dumneavoastră?
 
 Cu stimă,
-Echipa de dezvoltare UrumSima Technologies
-Coordonator tehnic: Parsa Rahmani
+Echipa UrumSima
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1207,8 +1201,7 @@ ${
 Θα σας ενδιέφερε να ετοιμάσει η ομάδα μας ένα δωρεάν δοκιμαστικό πρωτότυπο για την επιχείρησή σας;
 
 Με εκτίμηση,
-Η ομάδα μηχανικών της UrumSima Technologies
-Υπεύθυνος: Parsa Rahmani (Τεχνικός Διευθυντής)
+Η ομάδα UrumSima
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Τηλ: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1297,8 +1290,7 @@ Ekibimiz ${opp.title} için tamamen ÜCRETSİZ ve bağlayıcılığı olmayan ${
 Ekibimizin işletmeniz için ücretsiz bir demo prototipi hazırlamasını ister misiniz?
 
 Saygılarımızla,
-UrumSima Technologies Yazılım Ekibi
-Teknik Lider: Parsa Rahmani
+UrumSima Ekibi
 ✉️ E-posta: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1327,8 +1319,7 @@ Il nostro team può sviluppare ${getPrototype("it")} per ${opp.title} in modo co
 Gradireste che il nostro team preparasse una prima dimostrazione gratuita su misura per la vostra attività?
 
 Cordiali saluti,
-Il team di ingegneria di UrumSima Technologies
-Coordinamento: Parsa Rahmani, Direttore Tecnico
+Il team UrumSima
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;
@@ -1356,8 +1347,7 @@ Our team can design and develop ${getPrototype("en")} completely FREE of charge,
 Would you be open to our team preparing a free initial concept preview designed specifically for ${opp.title}?
 
 Best regards,
-The Engineering Team at UrumSima Technologies
-Led by Parsa Rahmani, Technical Lead
+From the UrumSima Team
 ✉️ Email: ${USER_PROFILE.email}
 💬 WhatsApp / Phone: ${USER_PROFILE.whatsapp}
 ✈️ Telegram: ${USER_PROFILE.telegram || ""}`;

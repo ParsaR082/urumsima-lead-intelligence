@@ -337,8 +337,10 @@ globalOpportunityMonitoringEngine.initialize().then(() => {
   // Start IMAP incoming client reply listener (monitors replies & alerts via email + whatsapp)
   imapReplyListener.start(45);
 
-  // Start continuous Business Leads Outreach loop (processes pending businesses with no/weak website)
-  runBusinessOutreachLoop();
+  // Motor A Business Outreach is STOPPED per user directive:
+  // "خیلی خب پیام هارو قطع کن و فقط و فقط روی موتور B کار کن"
+  // runBusinessOutreachLoop();
+  logger.info("[Worker] Motor A business leads outreach is STOPPED. Active execution is 100% dedicated to Motor B (Project Discovery & Tender Engine).");
 }).catch((err) => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
 });
