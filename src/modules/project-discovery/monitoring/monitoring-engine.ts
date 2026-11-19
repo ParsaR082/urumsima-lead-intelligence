@@ -60,14 +60,24 @@ export class GlobalOpportunityMonitoringEngine {
     });
 
     // User Priority Mandate:
-    // 1. Iran FIRST (Divar, Ponisha, Karlancer)
+    // 1. Iran FIRST (Divar, Ponisha, Karlancer, Iranian portals)
     // 2. Turkey & Sahibinden (https://secure.sahibinden.com/)
-    // 3. Middle East / UAE / Iraq / Saudi / Qatar (Radar)
-    // 4. Rest of the world (Global / European portals)
+    // 3. Middle East / UAE / Dubai / Iraq / Saudi / Qatar (Arab countries)
+    // 4. Rest of the world (Global / European / American / Asian portals)
     const getSourcePriority = (key: string): number => {
+      // 1. Iran FIRST
       if (["divar-projects", "ponisha-telegram", "karlancer-telegram"].includes(key)) return 1;
-      if (key === "sahibinden-turkey") return 2;
+      if (key.includes("iran") || key.includes("divar") || key.includes("ponisha") || key.includes("karlancer")) return 1;
+      
+      // 2. Turkey & Sahibinden
+      if (key === "sahibinden-turkey" || key.includes("sahibinden")) return 2;
+      if (key.includes("turkey") || key.includes("turk")) return 2;
+
+      // 3. Middle East / UAE / Dubai / Iraq / Saudi / Qatar (Category 13 Arab countries)
+      if (key.startsWith("b-13-") || key.includes("dubai") || key.includes("uae") || key.includes("saudi") || key.includes("iraq") || key.includes("qatar")) return 3;
       if (key === "social-web-radar") return 3;
+
+      // 4. Global / European portals / rest of the world
       return 4;
     };
 
@@ -76,8 +86,13 @@ export class GlobalOpportunityMonitoringEngine {
     );
 
     const summaries: SourceCheckSummary[] = [];
+    const MAX_CHECKS_PER_CYCLE = 15; // Smooth rotation to avoid starving background outreach tasks
 
     for (const config of sortedConfigs) {
+      if (summaries.length >= MAX_CHECKS_PER_CYCLE) {
+        break;
+      }
+
       // Check if pollIntervalSeconds has elapsed since lastCheckAt
       if (config.lastCheckAt) {
         const elapsedSec = (now.getTime() - config.lastCheckAt.getTime()) / 1000;

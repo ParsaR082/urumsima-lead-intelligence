@@ -16,6 +16,8 @@ import { SocialWebRadarAdapter } from "./social-web-radar.adapter";
 import { MastodonProjectAdapter } from "./mastodon.adapter";
 import { PonishaTelegramAdapter } from "./ponisha-telegram.adapter";
 import { SahibindenProjectAdapter } from "./sahibinden.adapter";
+import { MASTER_SOURCES_CATALOG } from "../catalog/master-sources-catalog";
+import { CatalogSourceAdapter } from "./catalog-source.adapter";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 
@@ -28,27 +30,38 @@ class ProjectSourceRegistry {
 
   private registerDefaults() {
     // 1. Priority 1: Iranian project & freelance sources (Divar, Ponisha, Karlancer)
-    this.register(new DivarProjectAdapter());
-    this.register(new PonishaTelegramAdapter());
-    this.register(new KarlancerTelegramAdapter());
+    this.registerSilent(new DivarProjectAdapter());
+    this.registerSilent(new PonishaTelegramAdapter());
+    this.registerSilent(new KarlancerTelegramAdapter());
 
     // 2. Priority 2: Turkey & Sahibinden (https://secure.sahibinden.com/)
-    this.register(new SahibindenProjectAdapter());
+    this.registerSilent(new SahibindenProjectAdapter());
 
     // 3. Priority 3 & 4: Multi-Engine Radar, Regional & International Sources
-    this.register(new SocialWebRadarAdapter());
-    this.register(new RemoteOKProjectAdapter());
-    this.register(new FreelancerProjectAdapter());
-    this.register(new UpworkRssAdapter());
-    this.register(new CraigslistGigAdapter());
-    this.register(new RedditOpportunityAdapter());
-    this.register(new HackerNewsWhoIsHiringAdapter());
-    this.register(new TedProcurementAdapter());
-    this.register(new WorkingNomadsProjectAdapter());
-    this.register(new WeWorkRemotelyProjectAdapter());
-    this.register(new RemotiveProjectAdapter());
-    this.register(new ArbeitnowProjectAdapter());
-    this.register(new MastodonProjectAdapter());
+    this.registerSilent(new SocialWebRadarAdapter());
+    this.registerSilent(new RemoteOKProjectAdapter());
+    this.registerSilent(new FreelancerProjectAdapter());
+    this.registerSilent(new UpworkRssAdapter());
+    this.registerSilent(new CraigslistGigAdapter());
+    this.registerSilent(new RedditOpportunityAdapter());
+    this.registerSilent(new HackerNewsWhoIsHiringAdapter());
+    this.registerSilent(new TedProcurementAdapter());
+    this.registerSilent(new WorkingNomadsProjectAdapter());
+    this.registerSilent(new WeWorkRemotelyProjectAdapter());
+    this.registerSilent(new RemotiveProjectAdapter());
+    this.registerSilent(new ArbeitnowProjectAdapter());
+    this.registerSilent(new MastodonProjectAdapter());
+
+    // 4. Register all 426 master catalog platforms and communities across 23 categories
+    for (const def of MASTER_SOURCES_CATALOG) {
+      this.registerSilent(new CatalogSourceAdapter(def));
+    }
+
+    logger.info(`[ProjectSourceRegistry] Registered ${this.adapters.size} total adapters (including ${MASTER_SOURCES_CATALOG.length} master catalog platforms across 23 categories).`);
+  }
+
+  private registerSilent(adapter: ProjectSourceAdapter) {
+    this.adapters.set(adapter.sourceKey, adapter);
   }
 
   register(adapter: ProjectSourceAdapter) {
@@ -75,15 +88,31 @@ class ProjectSourceRegistry {
 
   /**
    * Synchronize all registered adapters with the database SourceMonitoringConfig table.
-   * This guarantees persistence of intervals, cursors, and backoffs without hardcoded DB rows.
+   * Uses high-efficiency bulk creation for new sources and preserves existing config states.
    */
   async syncDatabaseConfigs(): Promise<number> {
     let synced = 0;
-    for (const adapter of this.adapters.values()) {
-      try {
-        await prisma.sourceMonitoringConfig.upsert({
-          where: { sourceKey: adapter.sourceKey },
-          create: {
+    try {
+      const existing = await prisma.sourceMonitoringConfig.findMany({
+        select: { sourceKey: true },
+      });
+      const existingSet = new Set(existing.map((e) => e.sourceKey));
+
+      const toCreate: any[] = [];
+      for (const adapter of this.adapters.values()) {
+        if (!existingSet.has(adapter.sourceKey)) {
+          const isCatalog = adapter instanceof CatalogSourceAdapter;
+          const payload = isCatalog
+            ? {
+                canonicalUrl: (adapter as CatalogSourceAdapter).definition.canonicalUrl,
+                domain: (adapter as CatalogSourceAdapter).definition.domain,
+                categoryNumber: (adapter as CatalogSourceAdapter).definition.categoryNumber,
+                categoryName: (adapter as CatalogSourceAdapter).definition.categoryName,
+                searchQuery: (adapter as CatalogSourceAdapter).definition.searchQuery,
+              }
+            : {};
+
+          toCreate.push({
             sourceKey: adapter.sourceKey,
             sourceName: adapter.sourceName,
             category: adapter.category,
@@ -92,21 +121,24 @@ class ProjectSourceRegistry {
             accessMethod: adapter.capabilities.accessMethod,
             pollIntervalSeconds: adapter.capabilities.recommendedPollIntervalSeconds,
             rateLimitRpm: adapter.capabilities.rateLimitRpm,
-            enabled: adapter.sourceKey !== "mock-project-source" && adapter.sourceKey !== "arbeitnow-projects", // mock and corporate job boards disabled in project discovery
+            enabled: adapter.sourceKey !== "mock-project-source" && adapter.sourceKey !== "arbeitnow-projects",
             healthStatus: "HEALTHY",
-          },
-          update: {
-            sourceName: adapter.sourceName,
-            category: adapter.category,
-            countryCoverage: adapter.capabilities.countryCoverage,
-            languageCoverage: adapter.capabilities.supportedLanguages,
-            accessMethod: adapter.capabilities.accessMethod,
-          },
-        });
-        synced++;
-      } catch (err: any) {
-        logger.error(`[ProjectSourceRegistry] Failed syncing DB config for ${adapter.sourceKey}: ${err.message}`);
+            configPayload: payload,
+          });
+        }
       }
+
+      if (toCreate.length > 0) {
+        await prisma.sourceMonitoringConfig.createMany({
+          data: toCreate,
+          skipDuplicates: true,
+        });
+        logger.info(`[ProjectSourceRegistry] Bulk inserted ${toCreate.length} new source configurations into database.`);
+        synced += toCreate.length;
+      }
+      synced += existingSet.size;
+    } catch (err: any) {
+      logger.error(`[ProjectSourceRegistry] Failed syncing DB configs: ${err.message}`);
     }
     return synced;
   }
@@ -114,4 +146,3 @@ class ProjectSourceRegistry {
 
 export const projectSourceRegistry = new ProjectSourceRegistry();
 export default projectSourceRegistry;
-
