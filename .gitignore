@@ -23,6 +23,8 @@ dist/
 .pg_data/
 .redis_data/
 *.log
+docker/init-db/*.sql
+!docker/init-db/*.sql.gz
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

@@ -1,0 +1,22 @@
+# Dependencies and local caches
+node_modules
+.next
+.git
+
+# Local database and cache data (Windows specific)
+.pg_data
+.redis_data
+
+# SQL dump (Mounted directly to postgres container, excluded from build context for fast builds)
+docker/init-db
+
+# Persistent storage (Mounted as volume, excluded from build context)
+storage
+
+# Testing and debug logs
+test-results
+playwright-report
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

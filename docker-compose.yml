@@ -1,25 +1,34 @@
 services:
+  # -------------------------------------------------------------
+  # 1. PostgreSQL Database (Pre-loaded with all existing data)
+  # -------------------------------------------------------------
   postgres:
-    image: postgres:16-alpine
-    container_name: urumsima_postgres
+    image: postgres:17-alpine
+    container_name: urumsima-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: urumsima_leads
+      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d urumsima_leads && psql -U postgres -d urumsima_leads -c 'SELECT 1 FROM \"Opportunity\" LIMIT 1;'"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 40
+      start_period: 20s
 
+  # -------------------------------------------------------------
+  # 2. Redis Cache & Job Queue
+  # -------------------------------------------------------------
   redis:
     image: redis:7-alpine
-    container_name: urumsima_redis
+    container_name: urumsima-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -29,9 +38,63 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+
+  # -------------------------------------------------------------
+  # 3. Next.js Web Dashboard & API (Port 3000)
+  # -------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: urumsima-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/urumsima_leads
+      - REDIS_URL=redis://redis:6379
+      - APP_URL=http://localhost:3000
+      - HOSTNAME=0.0.0.0
+      - PORT=3000
+    volumes:
+      - ./storage:/app/storage
+
+  # -------------------------------------------------------------
+  # 4. Background Worker Daemon (Dual-Engine, WhatsApp & IMAP)
+  # -------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: urumsima-worker
+    command: ["npm", "run", "worker"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/urumsima_leads
+      - REDIS_URL=redis://redis:6379
+      - APP_URL=http://localhost:3000
+    volumes:
+      - ./storage:/app/storage
 
 volumes:
   postgres_data:
+    name: urumsima_postgres_data
   redis_data:
-
+    name: urumsima_redis_data
