@@ -108,15 +108,15 @@ export async function GET(request: Request) {
     // Sorting
     let orderBy: any = {};
     if (sortBy === "score") {
-      orderBy = { scoreOverall: sortOrder };
+      orderBy = [{ scoreOverall: sortOrder }, { createdAt: "desc" }];
     } else if (sortBy === "title") {
-      orderBy = { title: sortOrder };
+      orderBy = [{ title: sortOrder }, { createdAt: "desc" }];
     } else if (sortBy === "priority") {
-      orderBy = { priority: sortOrder };
+      orderBy = [{ priority: sortOrder }, { createdAt: "desc" }];
     } else if (sortBy === "lastSeenAt") {
-      orderBy = { lastSeenAt: sortOrder };
+      orderBy = [{ lastSeenAt: sortOrder }, { createdAt: "desc" }];
     } else {
-      orderBy = { createdAt: sortOrder };
+      orderBy = [{ createdAt: sortOrder }, { id: "desc" }];
     }
 
     const [total, opportunities] = await Promise.all([
@@ -172,6 +172,9 @@ export async function GET(request: Request) {
       },
     });
   } catch (err: any) {
+    if (err?.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

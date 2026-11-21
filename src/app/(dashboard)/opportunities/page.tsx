@@ -21,7 +21,45 @@ import {
   ChevronLeft,
   ArrowUpDown,
   Eye,
+  Clock,
+  Calendar,
 } from "lucide-react";
+
+function formatDiscoveryDateTime(dateStr: string | Date | undefined | null) {
+  if (!dateStr) return { date: "—", time: "", relative: "" };
+  try {
+    const d = new Date(dateStr);
+    const dateFormatted = d.toLocaleDateString("fa-IR", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+    const timeFormatted = d.toLocaleTimeString("fa-IR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const diffMs = Date.now() - d.getTime();
+    const diffMins = Math.floor(diffMs / (1000 * 60));
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    let relative = "";
+    if (diffMins < 1) relative = "لحظاتی پیش";
+    else if (diffMins < 60) relative = `${diffMins.toLocaleString("fa-IR")} دقیقه پیش`;
+    else if (diffHours < 24) relative = `${diffHours.toLocaleString("fa-IR")} ساعت پیش`;
+    else if (diffDays === 1) relative = "دیروز";
+    else if (diffDays < 7) relative = `${diffDays.toLocaleString("fa-IR")} روز پیش`;
+
+    return {
+      date: dateFormatted,
+      time: timeFormatted,
+      relative,
+    };
+  } catch {
+    return { date: String(dateStr), time: "", relative: "" };
+  }
+}
 
 export default function OpportunitiesPage() {
   const [opportunities, setOpportunities] = useState<any[]>([]);
@@ -31,6 +69,8 @@ export default function OpportunitiesPage() {
   // Filters
   const [type, setType] = useState<"ALL" | "BUSINESS" | "PROJECT">("ALL");
   const [priority, setPriority] = useState<string>("");
+  const [sortBy, setSortBy] = useState<"createdAt" | "score" | "priority" | "lastSeenAt">("createdAt");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -50,6 +90,8 @@ export default function OpportunitiesPage() {
       if (type !== "ALL") params.set("type", type);
       if (priority) params.set("priority", priority);
       if (search.trim()) params.set("search", search.trim());
+      params.set("sortBy", sortBy);
+      params.set("sortOrder", sortOrder);
       params.set("page", page.toString());
       params.set("limit", "20");
 
@@ -66,7 +108,7 @@ export default function OpportunitiesPage() {
     } finally {
       setLoading(false);
     }
-  }, [type, priority, search, page]);
+  }, [type, priority, search, sortBy, sortOrder, page]);
 
   useEffect(() => {
     fetchOpportunities();
@@ -234,6 +276,27 @@ export default function OpportunitiesPage() {
               <option value="LOW">اولویت عادی (Low)</option>
             </select>
           </div>
+
+          {/* Sort Selector */}
+          <div className="flex items-center gap-1.5 w-full md:w-auto">
+            <ArrowUpDown className="w-3.5 h-3.5 text-blue-400 hidden sm:block" />
+            <select
+              value={`${sortBy}-${sortOrder}`}
+              onChange={(e) => {
+                const [sb, so] = e.target.value.split("-");
+                setSortBy(sb as any);
+                setSortOrder(so as any);
+                setPage(1);
+              }}
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-blue-300 font-medium focus:outline-none focus:border-blue-500"
+            >
+              <option value="createdAt-desc">جدیدترین کشف‌شده (پیش‌فرض)</option>
+              <option value="createdAt-asc">قدیمی‌ترین کشف‌شده</option>
+              <option value="score-desc">بالاترین امتیاز تناسب</option>
+              <option value="priority-desc">بیشترین اولویت</option>
+              <option value="lastSeenAt-desc">آخرین مانیتورینگ / بررسی</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -266,6 +329,7 @@ export default function OpportunitiesPage() {
                   <th className="py-3 px-4">موقعیت</th>
                   <th className="py-3 px-4 text-center">امتیاز تناسب</th>
                   <th className="py-3 px-4">کانال‌های ارتباطی / پشته</th>
+                  <th className="py-3 px-4">تاریخ و ساعت کشف</th>
                   <th className="py-3 px-4">وضعیت</th>
                   <th className="py-3 px-4 text-center">عملیات</th>
                 </tr>
@@ -361,6 +425,28 @@ export default function OpportunitiesPage() {
                             ))}
                           </div>
                         )}
+                      </td>
+
+                      {/* Discovery Date & Time */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {(() => {
+                          const dt = formatDiscoveryDateTime(opp.createdAt);
+                          return (
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center gap-1.5 text-slate-200 font-medium">
+                                <Clock className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                                <span className="font-mono text-xs">{dt.time}</span>
+                                <span className="text-slate-500 text-[11px]">•</span>
+                                <span className="text-[11px] text-slate-300">{dt.date}</span>
+                              </div>
+                              {dt.relative && (
+                                <span className="text-[10px] text-blue-400 font-medium pr-5">
+                                  ({dt.relative})
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Priority / Status */}

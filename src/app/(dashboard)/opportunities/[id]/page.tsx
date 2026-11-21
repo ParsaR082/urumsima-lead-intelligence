@@ -388,6 +388,13 @@ export default function OpportunityDetailPage({
                 <MapPin className="w-3 h-3 text-slate-500" />
                 {opp.city ? `${opp.city}، ` : ""}{opp.countryName || "بین‌المللی / ریموت"}
               </span>
+
+              <span className="text-xs text-blue-400 flex items-center gap-1.5 bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800" title="تاریخ و ساعت کشف توسط موتور هوشمند">
+                <Clock className="w-3.5 h-3.5 text-blue-400" />
+                <span>
+                  کشف: {new Date(opp.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" })} - {new Date(opp.createdAt).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </span>
             </div>
 
             <h1 className="text-xl md:text-2xl font-bold text-white leading-tight">

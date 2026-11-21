@@ -295,7 +295,7 @@ export async function GET(request: Request) {
         channel,
         status,
         hasReply,
-        sentAt: (draft.manuallySentAt || draft.createdAt).toISOString(),
+        sentAt: (draft.manuallySentAt || draft.updatedAt || draft.createdAt).toISOString(),
         subject: draft.subject,
         body: draft.body,
         recipient,
@@ -307,11 +307,11 @@ export async function GET(request: Request) {
       };
     });
 
-    // Sort so that conversations with client replies appear at the very top, followed by latest sent
+    // Sort strictly so that the latest sent message is guaranteed to be at the very top
     conversations.sort((a, b) => {
-      if (a.hasReply && !b.hasReply) return -1;
-      if (!a.hasReply && b.hasReply) return 1;
-      return new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime();
+      const timeA = new Date(a.sentAt).getTime();
+      const timeB = new Date(b.sentAt).getTime();
+      return timeB - timeA;
     });
 
     return NextResponse.json({
