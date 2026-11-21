@@ -5,7 +5,7 @@ import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "../notifications/whatsapp-client";
-import { stripWebsiteUrls, businessOutreachEngine } from "@/modules/ai-outreach/business-outreach-engine";
+import { stripWebsiteUrls, businessOutreachEngine, normalizePhoneNumber } from "@/modules/ai-outreach/business-outreach-engine";
 
 export interface GeneratedProjectProposal {
   draftId: string;
@@ -340,28 +340,35 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
     let finalChannel: "EMAIL" | "WHATSAPP" | "TELEGRAM" | "CONTACT_FORM" | "REDDIT_DM" | "PROPOSAL" = preferredChannel;
     let finalRecipientContact: string | null = null;
 
-    // STEP 1: Attempt WhatsApp Dispatch First
+    // STEP 1: Attempt WhatsApp Dispatch First (Strict User Mandate: Always WhatsApp First)
+    let sentViaWhatsApp = false;
+    let sentViaEmail = false;
+
     if (targetPhone && process.env.WHATSAPP_ENABLED === "true") {
-      try {
-        logger.info(`[ProjectProposalEngine] 💬 Dispatching proposal via WhatsApp to ${targetPhone} for "${opp.title}"...`);
-        const waResult = await whatsappClient.sendTextMessage(targetPhone, body);
-        if (waResult.success) {
-          outreachStatus = "SENT_AUTOMATICALLY";
-          finalChannel = "WHATSAPP";
-          finalRecipientContact = targetPhone;
-          logger.info(`[ProjectProposalEngine] ✔ Proposal successfully sent via WhatsApp to ${targetPhone} (MsgId: ${waResult.messageId})`);
-        } else {
-          logger.warn(`[ProjectProposalEngine] WhatsApp dispatch failed: ${waResult.error}. Cascading to Email...`);
+      const cleanPhone = normalizePhoneNumber(targetPhone, opp.countryCode);
+      if (cleanPhone.length >= 8) {
+        try {
+          logger.info(`[ProjectProposalEngine] 💬 Step 1: Dispatching proposal via WhatsApp to +${cleanPhone} for "${opp.title}"...`);
+          const waResult = await whatsappClient.sendTextMessage(cleanPhone, body);
+          if (waResult.success) {
+            sentViaWhatsApp = true;
+            outreachStatus = "SENT_AUTOMATICALLY";
+            finalChannel = "WHATSAPP";
+            finalRecipientContact = `+${cleanPhone}`;
+            logger.info(`[ProjectProposalEngine] ✔ Proposal successfully sent via WhatsApp to +${cleanPhone} (MsgId: ${waResult.messageId})`);
+          } else {
+            logger.warn(`[ProjectProposalEngine] WhatsApp dispatch failed: ${waResult.error}. Moving to Email...`);
+          }
+        } catch (waErr: any) {
+          logger.warn(`[ProjectProposalEngine] WhatsApp dispatch error: ${waErr.message}. Moving to Email...`);
         }
-      } catch (waErr: any) {
-        logger.warn(`[ProjectProposalEngine] WhatsApp dispatch error: ${waErr.message}. Cascading to Email...`);
       }
     }
 
-    // STEP 2: Attempt Email Dispatch Second (if WhatsApp not sent or not available)
-    if (outreachStatus !== "SENT_AUTOMATICALLY" && targetEmail && emailClient.isConfigured()) {
+    // STEP 2: Attempt Email Dispatch Second (Strict User Mandate: then Email)
+    if (targetEmail && targetEmail.includes("@") && emailClient.isConfigured()) {
       try {
-        logger.info(`[ProjectProposalEngine] 📧 Dispatching proposal via Email to ${targetEmail} for "${opp.title}"...`);
+        logger.info(`[ProjectProposalEngine] 📧 Step 2: Dispatching proposal via Email to ${targetEmail} for "${opp.title}"...`);
         const emailResult = await emailClient.sendEmail({
           to: targetEmail,
           subject,
@@ -369,9 +376,12 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
         });
 
         if (emailResult.success) {
+          sentViaEmail = true;
           outreachStatus = "SENT_AUTOMATICALLY";
-          finalChannel = "EMAIL";
-          finalRecipientContact = targetEmail;
+          if (!sentViaWhatsApp) {
+            finalChannel = "EMAIL";
+            finalRecipientContact = targetEmail;
+          }
           logger.info(`[ProjectProposalEngine] ✔ Proposal successfully sent via Email to ${targetEmail} (MsgId: ${emailResult.messageId})`);
         } else {
           logger.warn(`[ProjectProposalEngine] Email dispatch failed: ${emailResult.error}`);
@@ -393,6 +403,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
 
     let draftId: string;
     const draftStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "SENT_MANUALLY" : "DRAFT";
+    const sentDate = outreachStatus === "SENT_AUTOMATICALLY" ? new Date() : null;
 
     if (existingDraft) {
       const updated = await prisma.outreachDraft.update({
@@ -403,6 +414,7 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           subject,
           body,
           status: draftStatus as any,
+          manuallySentAt: sentDate || existingDraft.manuallySentAt,
           generatedBy: "AI_PROPOSAL_ENGINE",
         },
       });
@@ -416,10 +428,28 @@ OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
           subject,
           body,
           status: draftStatus as any,
+          manuallySentAt: sentDate,
           generatedBy: "AI_PROPOSAL_ENGINE",
         },
       });
       draftId = created.id;
+    }
+
+    // Record Activity if sent
+    if (outreachStatus === "SENT_AUTOMATICALLY") {
+      const channelsUsed = [sentViaWhatsApp ? "واتساپ" : "", sentViaEmail ? "ایمیل" : ""].filter(Boolean).join(" و ");
+      await prisma.activity.create({
+        data: {
+          opportunityId: opp.id,
+          type: "OUTREACH_LOGGED",
+          description: `پیشنهاد پروژه تیم اروم‌سیما از طریق ${channelsUsed} به ${finalRecipientContact} ارسال شد.`,
+          metadata: {
+            channels: { whatsapp: sentViaWhatsApp, email: sentViaEmail },
+            recipient: finalRecipientContact,
+            sentAt: new Date().toISOString(),
+          },
+        },
+      }).catch(() => {});
     }
 
     // Update opportunity status
@@ -541,6 +571,68 @@ From the UrumSima Team
 💬 WhatsApp: ${USER_PROFILE.whatsapp}
 ✉️ Email: ${USER_PROFILE.email}`;
     return { subject, body };
+  }
+
+  /**
+   * Automatically dispatches proposals for any pending project listings (Motor B)
+   * that have direct contacts (phone/whatsapp or email).
+   * Follows strict user priority: Always WhatsApp first, and then Email!
+   */
+  async dispatchPendingProjectOutreach(batchSize = 10): Promise<{
+    processed: number;
+    sent: number;
+    drafted: number;
+  }> {
+    const pendingOpps = await prisma.opportunity.findMany({
+      where: {
+        isDoNotContact: false,
+        status: { in: ["NEW", "QUALIFIED", "HIGH_PRIORITY", "OUTREACH_DRAFT_READY"] as any },
+        OR: [
+          { type: "PROJECT_LISTING" },
+          { projectListing: { isNot: null } },
+        ],
+        AND: [
+          {
+            OR: [
+              { primaryContactValue: { not: null } },
+              { contacts: { some: { type: { in: ["PHONE", "WHATSAPP", "EMAIL"] as any } } } },
+            ],
+          },
+        ],
+        outreachDrafts: {
+          none: {
+            status: { in: ["SENT_MANUALLY", "REPLIED"] as any },
+          },
+        },
+      },
+      take: batchSize,
+      orderBy: [{ scoreOverall: "desc" }, { createdAt: "desc" }],
+    });
+
+    let sent = 0;
+    let drafted = 0;
+
+    for (const opp of pendingOpps) {
+      try {
+        const res = await this.generateProposal(opp.id);
+        if (res.outreachStatus === "SENT_AUTOMATICALLY") {
+          sent++;
+        } else {
+          drafted++;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      } catch (err: any) {
+        logger.warn(`[ProjectProposalEngine] Error dispatching pending project ${opp.id}: ${err.message}`);
+      }
+    }
+
+    if (pendingOpps.length > 0) {
+      logger.info(
+        `[ProjectProposalEngine] Dispatched pending project outreach: ${pendingOpps.length} processed (${sent} sent, ${drafted} drafted)`
+      );
+    }
+
+    return { processed: pendingOpps.length, sent, drafted };
   }
 }
 

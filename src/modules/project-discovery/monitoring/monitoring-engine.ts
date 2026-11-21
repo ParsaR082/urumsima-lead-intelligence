@@ -105,6 +105,13 @@ export class GlobalOpportunityMonitoringEngine {
       summaries.push(summary);
     }
 
+    // User Mandate: Always prioritize project ads (Motor B) and dispatch outreach to all newly discovered listings with direct contact
+    try {
+      await projectProposalEngine.dispatchPendingProjectOutreach(5);
+    } catch (dispErr: any) {
+      logger.warn(`[MonitoringEngine] Pending project outreach error: ${dispErr.message}`);
+    }
+
     // Check if 18:00 Asia/Tehran daily report should run
     await this.checkDailyReportSchedule();
 

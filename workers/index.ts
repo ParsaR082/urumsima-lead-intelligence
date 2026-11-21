@@ -337,37 +337,33 @@ globalOpportunityMonitoringEngine.initialize().then(() => {
   // Start IMAP incoming client reply listener (monitors replies & alerts via email + whatsapp)
   imapReplyListener.start(45);
 
-  // Motor A Business Outreach is STOPPED per user directive:
-  // "خیلی خب پیام هارو قطع کن و فقط و فقط روی موتور B کار کن"
-  // runBusinessOutreachLoop();
-  logger.info("[Worker] Motor A business leads outreach is STOPPED. Active execution is 100% dedicated to Motor B (Project Discovery & Tender Engine).");
+  // User Mandate: Always prioritize project ads (Motor B), and selectively outreach to top-tier businesses (Motor A, score >= 75)
+  logger.info("[Worker] Motor B (Project Discovery & Tender Engine) is active with top priority.");
+  runHighValueBusinessOutreachLoop();
 }).catch((err) => {
   logger.error("[Worker] Failed to start Global Opportunity Monitoring Engine", { error: err.message });
 });
 
 let businessOutreachTimer: NodeJS.Timeout | null = null;
-async function runBusinessOutreachLoop() {
-  logger.info("[Worker] Starting background business leads outreach loop (polling every 90s)...");
+async function runHighValueBusinessOutreachLoop() {
+  logger.info("[Worker] Starting background selective high-value business leads outreach loop (score >= 75, polling every 120s)...");
   
   const tick = async () => {
     try {
-      const res = await businessOutreachEngine.processBatchPendingLeads(10);
+      // Conservative batch of 5 top-scoring leads to avoid competing with Motor B priority
+      const res = await businessOutreachEngine.processBatchPendingLeads(5);
       if (res.processed > 0) {
-        logger.info(`[Worker] Business Outreach: ${res.processed} businesses processed (${res.emailed} emails sent, ${res.drafted} drafts prepared)`);
+        logger.info(`[Worker] Selective Business Outreach (Score >= 75): ${res.processed} high-value businesses processed (${res.emailed} sent, ${res.drafted} prepared)`);
       }
     } catch (err: any) {
-      logger.warn(`[Worker] Business Outreach loop error: ${err.message}`);
+      logger.warn(`[Worker] High-value Business Outreach loop error: ${err.message}`);
     }
   };
 
-  // Immediate initial run then repeat every 90 seconds
-  setTimeout(tick, 5000);
-  businessOutreachTimer = setInterval(tick, 90000);
+  // Staggered startup: wait 15 seconds after boot so Motor B has complete initial bandwidth
+  setTimeout(tick, 15000);
+  businessOutreachTimer = setInterval(tick, 120000);
 }
-
-// Motor A (Business Engine) standby - will not auto-start on boot per user directive
-// (can still be started manually on demand from the dashboard)
-logger.info("[Worker] Motor A is in standby mode. Only Motor B is running continuous search.");
 
 // Graceful shutdown
 async function shutdown() {

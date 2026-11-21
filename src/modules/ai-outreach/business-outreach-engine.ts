@@ -682,8 +682,42 @@ ${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${
 
     let parsedResult: { subject: string; body: string } | null = null;
 
-    // 1. Primary: OpenRouter AI (Llama 3.3 70B - Multilingual, Reliable, High Context)
-    if (process.env.OPENROUTER_API_KEY) {
+    // 1. Primary: Groq AI (Llama 3.3 70B Versatile - Ultra Fast, Free, High Context)
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            response_format: { type: "json_object" },
+            temperature: 0.4,
+            max_tokens: 1200,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (groqRes.ok) {
+          const data = await groqRes.json();
+          const content = data.choices?.[0]?.message?.content?.trim();
+          if (content) parsedResult = JSON.parse(content);
+        } else {
+          const errText = await groqRes.text();
+          logger.warn(`[BusinessOutreach] Groq returned ${groqRes.status}: ${errText}. Trying OpenRouter...`);
+        }
+      } catch (groqErr: any) {
+        logger.warn(`[BusinessOutreach] Groq failed: ${groqErr.message}. Trying OpenRouter...`);
+      }
+    }
+
+    // 2. Secondary: OpenRouter AI (Llama 3.3 70B)
+    if (!parsedResult && process.env.OPENROUTER_API_KEY) {
       try {
         const openRouterRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
@@ -699,6 +733,7 @@ ${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${
             ],
             response_format: { type: "json_object" },
             temperature: 0.45,
+            max_tokens: 1200,
           }),
           signal: AbortSignal.timeout(15000),
         });
@@ -711,37 +746,7 @@ ${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${
           logger.warn(`[BusinessOutreach] OpenRouter returned ${openRouterRes.status}: ${errText}`);
         }
       } catch (orErr: any) {
-        logger.warn(`[BusinessOutreach] OpenRouter failed: ${orErr.message}. Trying Groq...`);
-      }
-    }
-
-    // 2. Secondary: Groq AI (OpenAI GPT-OSS 120B)
-    if (!parsedResult && process.env.GROQ_API_KEY) {
-      try {
-        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "openai/gpt-oss-120b",
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: userPrompt },
-            ],
-            response_format: { type: "json_object" },
-            temperature: 0.4,
-          }),
-          signal: AbortSignal.timeout(12000),
-        });
-        if (groqRes.ok) {
-          const data = await groqRes.json();
-          const content = data.choices?.[0]?.message?.content?.trim();
-          if (content) parsedResult = JSON.parse(content);
-        }
-      } catch (groqErr: any) {
-        logger.warn(`[BusinessOutreach] Groq fallback failed: ${groqErr.message}. Trying Gemini...`);
+        logger.warn(`[BusinessOutreach] OpenRouter failed: ${orErr.message}. Trying Gemini...`);
       }
     }
 
@@ -833,90 +838,69 @@ ${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${
     const subject = parsedResult.subject || `Idea for ${opp.title} - UrumSima`;
     const body = stripWebsiteUrls(parsedResult.body);
 
-    // Check if auto-send via Email is enabled and recipient is an email address
+    // Dispatch Proposal / Pitch: Strictly WhatsApp FIRST, and then Email
     let outreachStatus: "SENT_AUTOMATICALLY" | "DRAFT_READY" = "DRAFT_READY";
-    const autoSendEmail = process.env.AUTO_SEND_OUTREACH_EMAILS === "true";
+    let sentViaWhatsApp = false;
+    let sentViaEmail = false;
+    let finalChannel: "EMAIL" | "WHATSAPP" = channel;
+    let finalRecipientContact: string | null = recipientContact;
 
-    if (autoSendEmail && channel === "EMAIL" && targetEmail && targetEmail.includes("@") && emailClient.isConfigured()) {
+    // STEP 1: Attempt WhatsApp Dispatch First (Strict User Mandate: Always WhatsApp First)
+    if (targetPhone && process.env.WHATSAPP_ENABLED === "true") {
+      const cleanPhone = normalizePhoneNumber(targetPhone, opp.countryCode);
+      if (cleanPhone.length >= 8) {
+        try {
+          logger.info(`[BusinessOutreach] 💬 Step 1: Dispatching proposal via WhatsApp to +${cleanPhone} (${opp.title})...`);
+          const waResult = await whatsappClient.sendTextMessage(cleanPhone, body);
+          if (waResult.success) {
+            sentViaWhatsApp = true;
+            outreachStatus = "SENT_AUTOMATICALLY";
+            finalChannel = "WHATSAPP";
+            finalRecipientContact = `+${cleanPhone}`;
+            logger.info(`[BusinessOutreach] ✔ Successfully sent WhatsApp message to +${cleanPhone} (MsgId: ${waResult.messageId})`);
+          } else {
+            logger.warn(`[BusinessOutreach] WhatsApp dispatch failed: ${waResult.error}. Moving to Email...`);
+          }
+        } catch (waErr: any) {
+          logger.warn(`[BusinessOutreach] WhatsApp dispatch error: ${waErr.message}. Moving to Email...`);
+        }
+      }
+    }
+
+    // STEP 2: Attempt Email Dispatch Second (Strict User Mandate: then Email)
+    if (targetEmail && targetEmail.includes("@") && emailClient.isConfigured()) {
       try {
-        logger.info(`[BusinessOutreach] Auto-sending prototype pitch email to business: ${targetEmail} (${opp.title})...`);
-        const sendResult = await emailClient.sendEmail({
+        logger.info(`[BusinessOutreach] 📧 Step 2: Dispatching proposal via Email to ${targetEmail} (${opp.title})...`);
+        const emailResult = await emailClient.sendEmail({
           to: targetEmail,
           subject,
           text: body,
         });
 
-        if (sendResult.success) {
+        if (emailResult.success) {
+          sentViaEmail = true;
           outreachStatus = "SENT_AUTOMATICALLY";
-          logger.info(`[BusinessOutreach] Successfully dispatched email to ${targetEmail} (MessageId: ${sendResult.messageId})`);
-
-          // Notify Parsa on WhatsApp that an email pitch was auto-sent
-          const adminAlert = `🚀 *ایمیل پیشنهاد پیش‌نمایش به کسب‌وکار ارسال شد!*
-━━━━━━━━━━━━━━━━━━━━
-🏢 *نام کسب‌وکار:* ${opp.title}
-📍 *موقعیت:* ${opp.city || "—"}، ${opp.countryName || "جهانی"}
-📧 *ایمیل مخاطب:* ${targetEmail}
-📋 *موضوع:* ${subject}
-
-🌐 *وضعیت قبلی وب‌سایت:* ${hasWebsite ? `دارای وب‌سایت (${websiteUrl})` : "فاقد وب‌سایت"}
-━━━━━━━━━━━━━━━━━━━━`;
-          const adminPhone = (USER_PROFILE.whatsapp || "989001406844").replace(/[^0-9]/g, "");
-          whatsappClient.sendTextMessage(adminPhone, adminAlert).catch(() => {});
+          if (!sentViaWhatsApp) {
+            finalChannel = "EMAIL";
+            finalRecipientContact = targetEmail;
+          }
+          logger.info(`[BusinessOutreach] ✔ Successfully sent Email to ${targetEmail} (MsgId: ${emailResult.messageId})`);
         } else {
-          logger.warn(`[BusinessOutreach] Failed to auto-send email to ${targetEmail}: ${sendResult.error}`);
+          logger.warn(`[BusinessOutreach] Email dispatch failed: ${emailResult.error}`);
         }
-      } catch (sendErr: any) {
-        logger.error(`[BusinessOutreach] Exception auto-sending email: ${sendErr.message}`);
+      } catch (mailErr: any) {
+        logger.error(`[BusinessOutreach] Email dispatch exception: ${mailErr.message}`);
       }
     }
 
-    // If channel is WhatsApp or has phone, dispatch directly via WhatsApp and notify admin
-    if (channel === "WHATSAPP" && targetPhone) {
-      const cleanPhone = normalizePhoneNumber(targetPhone, opp.countryCode);
-      const encodedPitch = encodeURIComponent(body);
-      const waLink = `https://wa.me/${cleanPhone}?text=${encodedPitch}`;
-
-      // User Mandate: "اگر شماره داشت حتما از طریق واتساپ پیام بده"
-      // Attempt automated direct WhatsApp send if WhatsApp client is connected
-      if (cleanPhone.length >= 8) {
-        try {
-          const isConnected = await whatsappClient.waitForConnection(3000);
-          if (isConnected) {
-            logger.info(`[BusinessOutreach] Auto-dispatching pitch via WhatsApp to business: +${cleanPhone} (${opp.title})...`);
-            const waSendResult = await whatsappClient.sendTextMessage(cleanPhone, body);
-            if (waSendResult.success) {
-              outreachStatus = "SENT_AUTOMATICALLY";
-              logger.info(`[BusinessOutreach] ✔ Successfully sent WhatsApp message to +${cleanPhone} (MessageId: ${waSendResult.messageId})`);
-            } else {
-              logger.warn(`[BusinessOutreach] WhatsApp direct send failed: ${waSendResult.error}`);
-            }
-          } else {
-            logger.info(`[BusinessOutreach] WhatsApp client waiting for connection; draft ready for 1-click dispatch.`);
-          }
-        } catch (waErr: any) {
-          logger.warn(`[BusinessOutreach] Error dispatching WhatsApp to business: ${waErr.message}`);
-        }
-      }
-
-      const waAlert = `💼 *${outreachStatus === "SENT_AUTOMATICALLY" ? "🚀 پیام واتساپ به کسب‌وکار ارسال شد!" : "فرصت کسب‌وکار جدید - آماده ارسال پیام:"}*
-━━━━━━━━━━━━━━━━━━━━
-🏢 *کسب‌وکار:* ${opp.title}
-📍 *موقعیت:* ${opp.city || "—"}، ${opp.countryName || "جهانی"}
-📞 *شماره تماس:* +${cleanPhone}
-🌐 *وضعیت:* ${hasWebsite ? "وب‌سایت ضعیف (نیازمند ارتقا)" : "فاقد وب‌سایت"}
-
-💬 *متن پیشنهاد (${lang.name}):*
-"${body.slice(0, 320)}..."
-
-📲 *ارسال با ۱ کلیک به کارفرما در واتساپ:*
-${waLink}
-━━━━━━━━━━━━━━━━━━━━`;
-      const adminPhone = (USER_PROFILE.whatsapp || "989001406844").replace(/[^0-9]/g, "");
-      whatsappClient.sendTextMessage(adminPhone, waAlert).catch(() => {});
+    if (!finalRecipientContact) {
+      finalRecipientContact = targetPhone || targetEmail || null;
     }
 
     // Persist to database in prisma.outreachDraft
     const draftStatus = outreachStatus === "SENT_AUTOMATICALLY" ? "SENT_MANUALLY" : "DRAFT";
+    const sentDate = outreachStatus === "SENT_AUTOMATICALLY" ? new Date() : null;
+
     const existingDraft = await prisma.outreachDraft.findFirst({
       where: { opportunityId: opp.id },
       orderBy: { createdAt: "desc" },
@@ -927,11 +911,12 @@ ${waLink}
       const updated = await prisma.outreachDraft.update({
         where: { id: existingDraft.id },
         data: {
-          channel,
+          channel: finalChannel,
           language: lang.code,
           subject,
           body,
           status: draftStatus as any,
+          manuallySentAt: sentDate || existingDraft.manuallySentAt,
           generatedBy: "BUSINESS_OUTREACH_ENGINE",
         },
       });
@@ -940,15 +925,33 @@ ${waLink}
       const created = await prisma.outreachDraft.create({
         data: {
           opportunity: { connect: { id: opp.id } },
-          channel,
+          channel: finalChannel,
           language: lang.code,
           subject,
           body,
           status: draftStatus as any,
+          manuallySentAt: sentDate,
           generatedBy: "BUSINESS_OUTREACH_ENGINE",
         },
       });
       draftId = created.id;
+    }
+
+    // Record Activity if sent automatically
+    if (outreachStatus === "SENT_AUTOMATICALLY") {
+      const channelsUsed = [sentViaWhatsApp ? "واتساپ" : "", sentViaEmail ? "ایمیل" : ""].filter(Boolean).join(" و ");
+      await prisma.activity.create({
+        data: {
+          opportunityId: opp.id,
+          type: "OUTREACH_LOGGED",
+          description: `پیشنهاد تیم اروم‌سیما از طریق ${channelsUsed} به ${finalRecipientContact} ارسال شد.`,
+          metadata: {
+            channels: { whatsapp: sentViaWhatsApp, email: sentViaEmail },
+            recipient: finalRecipientContact,
+            sentAt: new Date().toISOString(),
+          },
+        },
+      }).catch(() => {});
     }
 
     // Update opportunity status
@@ -961,10 +964,10 @@ ${waLink}
     return {
       draftId,
       opportunityId: opp.id,
-      channel,
+      channel: finalChannel,
       languageCode: lang.code,
       languageName: lang.name,
-      recipientContact,
+      recipientContact: finalRecipientContact,
       subject,
       body,
       outreachStatus,
@@ -1375,6 +1378,17 @@ From the UrumSima Team
           status: { in: ["SENT_MANUALLY", "REPLIED"] as any },
         },
       },
+      // User Mandate: "اگر یک مورد کسب و کار خیلی خوب پیدا شد به اون هم ارسال بشه"
+      // Only select top-tier / high-potential businesses with direct contacts
+      AND: [
+        {
+          OR: [
+            { scoreOverall: { gte: 75 } },
+            { businessLead: { businessPotentialScore: { gte: 75 } } },
+            { businessLead: { opportunityScore: { gte: 75 } } },
+          ],
+        },
+      ],
       OR: [
         { businessLead: { phone: { not: null } } },
         { businessLead: { whatsappPhone: { not: null } } },

@@ -139,7 +139,11 @@ export async function GET(request: Request) {
         }),
         prisma.outreachDraft.findMany({
           where: { ...where, status: "SENT_MANUALLY" },
-          orderBy: [{ manuallySentAt: "desc" }, { createdAt: "desc" }],
+          orderBy: [
+            { manuallySentAt: { sort: "desc", nulls: "last" } },
+            { updatedAt: "desc" },
+            { createdAt: "desc" },
+          ],
           take: limit,
           include: includeRelations,
         }),
@@ -148,7 +152,11 @@ export async function GET(request: Request) {
     } else {
       drafts = await prisma.outreachDraft.findMany({
         where,
-        orderBy: [{ manuallySentAt: "desc" }, { createdAt: "desc" }],
+        orderBy: [
+          { manuallySentAt: { sort: "desc", nulls: "last" } },
+          { updatedAt: "desc" },
+          { createdAt: "desc" },
+        ],
         take: limit,
         include: includeRelations,
       });
