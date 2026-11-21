@@ -4,6 +4,7 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "../project-discovery/notifications/whatsapp-client";
+import { detectAutomatedResponse } from "./auto-reply-detector";
 
 /**
  * Detect automated mail delivery failures (NDR / bounce), postmaster notices, and system bots
@@ -248,6 +249,37 @@ export class ImapReplyListener {
               lastSeenUid = Math.max(lastSeenUid, msg.uid);
               await this.saveLastSeenUid(lastSeenUid);
               continue; // Do NOT forward to user, do NOT count as a reply!
+            }
+
+            // 3. Completely suppress automated auto-responders, out-of-office notices, reception receipts, and empty junk
+            const headersObj: Record<string, any> = {};
+            if (parsed.headers) {
+              if (parsed.headers instanceof Map) {
+                for (const [k, v] of parsed.headers.entries()) {
+                  headersObj[k.toLowerCase()] = v;
+                }
+              } else if (typeof parsed.headers === "object") {
+                for (const [k, v] of Object.entries(parsed.headers)) {
+                  headersObj[k.toLowerCase()] = v;
+                }
+              }
+            }
+
+            const autoCheck = detectAutomatedResponse({
+              from: fromAddr,
+              fromName,
+              subject,
+              body: textContent,
+              headers: headersObj,
+            });
+
+            if (autoCheck.isAutomated) {
+              logger.info(
+                `[ImapReplyListener] 🤖 Suppressed automated response from "${fromName}" <${fromAddr}>: "${subject}" (Reason: ${autoCheck.reason})`
+              );
+              lastSeenUid = Math.max(lastSeenUid, msg.uid);
+              await this.saveLastSeenUid(lastSeenUid);
+              continue; // Do NOT forward to user, do NOT count as an employer reply!
             }
 
             logger.info(`[ImapReplyListener] 📩 New incoming email detected from "${fromName}" <${fromAddr}>: "${subject}"`);

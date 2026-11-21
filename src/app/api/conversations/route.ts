@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
 import { resolveSourceMeta } from "@/lib/source-meta";
+import { detectAutomatedResponse } from "@/modules/outreach/auto-reply-detector";
 
 export const dynamic = "force-dynamic";
 
@@ -215,8 +216,8 @@ export async function GET(request: Request) {
       // Extract client replies
       const replies: ConversationReply[] = [];
 
-      // A. Replies from responseNotes
-      if (draft.responseNotes && draft.responseNotes.trim().length > 0) {
+      // A. Replies from responseNotes (only if genuine client reply and not automated bot)
+      if (draft.responseNotes && draft.responseNotes.trim().length > 0 && draft.status === "REPLIED") {
         let cleanText = draft.responseNotes.trim();
         const colonNewlineIndex = cleanText.indexOf(":\n");
         if (colonNewlineIndex !== -1 && colonNewlineIndex < 60) {
@@ -228,29 +229,50 @@ export async function GET(request: Request) {
           }
         }
 
-        replies.push({
-          id: `note-${draft.id}`,
-          text: cleanText,
+        const autoCheck = detectAutomatedResponse({
           from: recipient,
-          fromName: recipientName || "کارفرما",
-          receivedAt: draft.updatedAt.toISOString(),
-          channel,
+          body: cleanText,
         });
+
+        if (!autoCheck.isAutomated) {
+          replies.push({
+            id: `note-${draft.id}`,
+            text: cleanText,
+            from: recipient,
+            fromName: recipientName || "کارفرما",
+            receivedAt: draft.updatedAt.toISOString(),
+            channel,
+          });
+        }
       }
 
       // B. Replies from Activities
       const allActivities = [...(opp?.activities || []), ...(lead?.activities || [])];
       for (const act of allActivities) {
+        // Skip automated/suppressed bot replies
+        if (
+          act.type === "OUTREACH_AUTO_REPLY_SUPPRESSED" ||
+          act.description.includes("خودکار") ||
+          act.description.includes("فیلتر شده") ||
+          act.description.includes("منشی غیرفعال")
+        ) {
+          continue;
+        }
+
         const meta = (act.metadata || {}) as any;
         const isReply =
           act.type === "OUTREACH_REPLY_RECEIVED" ||
           Boolean(meta?.replyText) ||
-          act.description.includes("پاسخ");
+          (act.description.includes("پاسخ جدید از کارفرما") && !act.description.includes("خودکار"));
 
         if (isReply) {
           const text = meta?.replyText || meta?.preview || act.description;
-          // Avoid duplicate note reply if text is identical
-          if (!replies.some((r) => r.text.includes(text.slice(0, 40)))) {
+          const autoCheck = detectAutomatedResponse({
+            from: meta?.from || meta?.fromPhone || recipient,
+            body: text,
+          });
+
+          if (!autoCheck.isAutomated && !replies.some((r) => r.text.includes(text.slice(0, 40)))) {
             replies.push({
               id: act.id,
               text,

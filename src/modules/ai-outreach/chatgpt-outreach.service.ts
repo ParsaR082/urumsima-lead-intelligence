@@ -5,6 +5,7 @@ import { USER_PROFILE } from "@/config/user-profile";
 import { stripWebsiteUrls, businessOutreachEngine, BusinessTargetLanguage } from "./business-outreach-engine";
 import { detectBusinessNiche } from "./niche-personalization";
 import { businessDeepInspector, DeepBusinessInspectionResult } from "./business-deep-inspector";
+import { detectAutomatedResponse } from "../outreach/auto-reply-detector";
 
 export interface GeneratedOutreach {
   draftId: string;
@@ -565,6 +566,19 @@ ${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${
   async handleIncomingReply(fromPhone: string, replyText: string): Promise<boolean> {
     const cleanFrom = fromPhone.replace(/[^0-9]/g, "");
     if (!cleanFrom || cleanFrom.length < 5) return false;
+
+    // Filter out automated WhatsApp business greetings, out-of-office, or empty junk
+    const autoCheck = detectAutomatedResponse({
+      from: cleanFrom,
+      body: replyText,
+    });
+
+    if (autoCheck.isAutomated) {
+      logger.info(
+        `[ChatGptOutreach] 🤖 Suppressed automated WhatsApp message from +${cleanFrom}: "${replyText}" (Reason: ${autoCheck.reason})`
+      );
+      return false;
+    }
 
     logger.info(`[ChatGptOutreach] 📩 Incoming client message detected from +${cleanFrom}: "${replyText}"`);
 
