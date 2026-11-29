@@ -2,6 +2,7 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
 import { USER_PROFILE } from "@/config/user-profile";
+import { getOutreachSettings } from "@/config/outreach-settings";
 import { stripWebsiteUrls, businessOutreachEngine, BusinessTargetLanguage } from "./business-outreach-engine";
 import { detectBusinessNiche } from "./niche-personalization";
 import { businessDeepInspector, DeepBusinessInspectionResult } from "./business-deep-inspector";
@@ -136,9 +137,25 @@ export class ChatGptOutreachService {
     const companyName = langObj.company || (isFa ? "شرکت مهندسی نرم‌افزار اروم‌سیما (UrumSima)" : "UrumSima Technologies");
     const teamName = langObj.team || (isFa ? "تیم اروم‌سیما" : "The Engineering Team at UrumSima Technologies");
 
+    const outreachSettings = getOutreachSettings();
+    const rootPitchTemplate = isFa ? outreachSettings.rootTemplateFa : outreachSettings.rootTemplateEn;
+    const activeWhatsapp = outreachSettings.whatsappNumber || USER_PROFILE.whatsapp;
+    const activeTelegramUrl = outreachSettings.telegramUrl || "https://t.me/Urumsimaa";
+    const activeTelegramHandle = outreachSettings.telegramHandle || "@Urumsimaa";
+
     const systemPrompt = `You are writing on behalf of ${teamName} (${companyName}).
 You are writing a direct, warm, professional first outreach message to a real business at "${businessName}" located in ${location}.
 The message MUST be written 100% fluently and exclusively in the target language: ${langObj.name} (language code: ${langObj.code}).
+
+CORE MANDATORY ROOT PITCH (100% REQUIRED PRINCIPLE):
+Your entire message must be structured around and reflect this core pitch:
+"${rootPitchTemplate}"
+
+Key Mandate:
+- Before any payment, our team prepares the initial design/preview.
+- Payment is only collected once the client approves the work.
+- We deliver high-quality website, app, logo, or whatever content/digital presence they need.
+- Communication channels: Direct Telegram: ${activeTelegramUrl} (${activeTelegramHandle}) and WhatsApp: ${activeWhatsapp}.
 
 CRITICAL TONE & PERSPECTIVE RULES (100% MANDATORY - STRICT TEAM VOICE):
 1. YOU MUST WRITE EXCLUSIVELY FROM THE FIRST-PERSON PLURAL PERSPECTIVE ("WE", "OUR TEAM"):
@@ -187,8 +204,9 @@ CRITICAL MANDATE - NO WEBSITE URLS:
 
 Professional Signature:
 ${isFa ? "با احترام و آرزوی موفقیت،\nاز طرف تیم اروم‌سیما" : "Best regards,\nFrom UrumSima Team"}
-${isFa ? "📧 ایمیل:" : "Email:"} ${USER_PROFILE.email}
-${isFa ? "💬 واتساپ:" : "WhatsApp:"} ${USER_PROFILE.whatsapp}
+${isFa ? "💬 واتساپ:" : "WhatsApp:"} ${activeWhatsapp}
+${isFa ? "✈️ تلگرام مستقیم:" : "Telegram:"} ${activeTelegramUrl} (${activeTelegramHandle})
+${isFa ? "📧 ایمیل:" : "Email:"} ${outreachSettings.email || USER_PROFILE.email}
 ${options?.customInstructions ? `Additional user instructions: ${options.customInstructions}` : ""}`;
 
     const userPrompt = `Target Business Context:
@@ -533,7 +551,7 @@ ${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${
     });
 
     // 4. Send Confirmation Alert to Admin
-    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
+    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989339455473";
     const adminConfirmationText = `✅ *پیام اولیه با موفقیت برای کارفرما ارسال شد!*
 ━━━━━━━━━━━━━━━━━━━━
 🏢 *کسب‌وکار:* ${opp.title}
@@ -599,7 +617,7 @@ ${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${
       orderBy: { lastSeenAt: "desc" },
     });
 
-    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
+    const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989339455473";
 
     // If matching opportunity found:
     if (opp) {

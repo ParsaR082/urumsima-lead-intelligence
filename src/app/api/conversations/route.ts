@@ -22,6 +22,7 @@ export interface ConversationItem {
   channel: "WHATSAPP" | "EMAIL";
   status: "REPLIED" | "SENT_MANUALLY" | "DRAFT" | string;
   hasReply: boolean;
+  isSeen: boolean;
   sentAt: string;
   subject?: string | null;
   body: string;
@@ -285,7 +286,9 @@ export async function GET(request: Request) {
         }
       }
 
+      const notes = draft.responseNotes || "";
       const hasReply = status === "REPLIED" || replies.length > 0;
+      const isSeen = hasReply || notes.includes("[SEEN]") || notes.includes("[READ]");
 
       return {
         id: draft.id,
@@ -295,6 +298,7 @@ export async function GET(request: Request) {
         channel,
         status,
         hasReply,
+        isSeen,
         sentAt: (draft.manuallySentAt || draft.updatedAt || draft.createdAt).toISOString(),
         subject: draft.subject,
         body: draft.body,
@@ -328,6 +332,70 @@ export async function GET(request: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || "Failed to fetch conversations" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { draftId, action } = body;
+
+    if (!draftId) {
+      return NextResponse.json(
+        { success: false, error: "شناسه پیام الزامی است." },
+        { status: 400 }
+      );
+    }
+
+    const draft = await prisma.outreachDraft.findUnique({
+      where: { id: draftId },
+    });
+
+    if (!draft) {
+      return NextResponse.json(
+        { success: false, error: "پیام مورد نظر یافت نشد." },
+        { status: 404 }
+      );
+    }
+
+    const currentNotes = draft.responseNotes || "";
+
+    if (action === "toggle_seen" || action === "mark_seen") {
+      const isCurrentlySeen = currentNotes.includes("[SEEN]") || draft.status === "REPLIED";
+      let updatedNotes = currentNotes;
+      if (isCurrentlySeen && action === "toggle_seen") {
+        updatedNotes = currentNotes.replace(/\[SEEN\]/g, "").trim();
+      } else if (!currentNotes.includes("[SEEN]")) {
+        updatedNotes = currentNotes ? `${currentNotes} [SEEN]` : "[SEEN]";
+      }
+
+      const updated = await prisma.outreachDraft.update({
+        where: { id: draftId },
+        data: {
+          responseNotes: updatedNotes,
+        },
+      });
+
+      const isSeenNow = updatedNotes.includes("[SEEN]") || updated.status === "REPLIED";
+
+      return NextResponse.json({
+        success: true,
+        isSeen: isSeenNow,
+        message: isSeenNow
+          ? "پیام به عنوان دیده‌شده توسط مشتری علامت‌گذاری شد (دو تیک)."
+          : "وضعیت دیده‌شدن برداشته شد (تک تیک).",
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: "عملیات درخواست‌شده نامعتبر است." },
+      { status: 400 }
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message || "خطا در بروزرسانی وضعیت پیام" },
       { status: 500 }
     );
   }

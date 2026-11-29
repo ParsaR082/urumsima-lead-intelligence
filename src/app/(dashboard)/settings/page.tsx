@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import OutreachTemplateCard from "@/components/settings/outreach-template-card";
 import {
   Settings,
   Database,
@@ -73,6 +74,9 @@ export default function SettingsPage() {
           مدیریت یکپارچه‌سازی‌ها، بررسی سلامت سرورهای محلی و صف‌های پردازش پس‌زمینه
         </p>
       </div>
+
+      {/* Root Outreach Template Configuration */}
+      <OutreachTemplateCard />
 
       {/* Services Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

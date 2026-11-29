@@ -86,7 +86,7 @@ describe("WhatsApp Notification Adapter (Local Multi-Device / Baileys QR)", () =
     expect(sendSpy).toHaveBeenCalledTimes(1);
     const [toPhone, textBody] = sendSpy.mock.calls[0];
     expect(toPhone).toBe("989123456789");
-    expect(textBody).toContain("فرصت پروژه جدید کشف شد");
+    expect(textBody).toContain("فرصت طلایی با ارتباط مستقیم کارفرما");
     expect(textBody).toContain("طراحی وبسایت فروشگاهی");
     expect(textBody).toContain("اطلاعات تماس مستقیم");
     expect(textBody).toContain("client@shop.de");

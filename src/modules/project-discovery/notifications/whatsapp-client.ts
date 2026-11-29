@@ -126,7 +126,7 @@ export class WhatsAppClientManager {
 
             if (!text || text.trim().length === 0) continue;
 
-            const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
+            const adminPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989339455473";
 
             // If the message is from the admin: check for commands (e.g. "تایید cmw...")
             if (senderPhone === adminPhone) {
@@ -147,6 +147,42 @@ export class WhatsAppClientManager {
           }
         } catch (msgErr: any) {
           logger.warn(`[WhatsAppClient] messages.upsert handler error: ${msgErr.message}`);
+        }
+      });
+
+      // Handle message delivery & read receipts (blue double-ticks)
+      this.sock.ev.on("message-receipt.update", async (receiptUpdates) => {
+        try {
+          for (const item of receiptUpdates) {
+            if (item.receipt?.readTimestamp || item.receipt?.userJid) {
+              const remoteJid = item.key?.remoteJid || "";
+              const phone = remoteJid.split("@")[0].replace(/[^0-9]/g, "");
+              if (phone) {
+                const { markConversationAsSeenByPhone } = await import("@/modules/outreach/conversation-service");
+                await markConversationAsSeenByPhone(phone);
+              }
+            }
+          }
+        } catch (err: any) {
+          logger.debug(`[WhatsAppClient] message-receipt.update error: ${err.message}`);
+        }
+      });
+
+      this.sock.ev.on("messages.update", async (msgUpdates) => {
+        try {
+          for (const update of msgUpdates) {
+            // Status 3 is READ (blue double-tick in Baileys), 4 is PLAYED
+            if (update.update?.status === 3 || update.update?.status === 4) {
+              const remoteJid = update.key?.remoteJid || "";
+              const phone = remoteJid.split("@")[0].replace(/[^0-9]/g, "");
+              if (phone) {
+                const { markConversationAsSeenByPhone } = await import("@/modules/outreach/conversation-service");
+                await markConversationAsSeenByPhone(phone);
+              }
+            }
+          }
+        } catch (err: any) {
+          logger.debug(`[WhatsAppClient] messages.update error: ${err.message}`);
         }
       });
 

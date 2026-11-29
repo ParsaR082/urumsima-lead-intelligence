@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (sendWhatsApp) {
-      const recipientPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989001406844";
+      const recipientPhone = process.env.WHATSAPP_RECIPIENT_PHONE || "989339455473";
       const caption = `📊 *خروجی آگهی‌های موتور ب (پروژه‌ها و آگهی‌های کارفرما)*
 ━━━━━━━━━━━━━━━━━━━━
 📌 نوع خروجی: *${type === "direct" ? "فقط دارای ارتباط مستقیم" : "تمامی آگهی‌ها"}*

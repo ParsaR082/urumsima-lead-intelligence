@@ -3,6 +3,7 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
+import { getOutreachSettings } from "@/config/outreach-settings";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "../notifications/whatsapp-client";
 import { stripWebsiteUrls, businessOutreachEngine, normalizePhoneNumber } from "@/modules/ai-outreach/business-outreach-engine";
@@ -183,15 +184,32 @@ export class ProjectProposalEngine {
     const companyName = lang.code === "fa" ? "شرکت اروم‌سیما" : "UrumSima Technologies";
     const teamTitle = lang.code === "fa" ? "تیم اروم‌سیما" : "UrumSima Team";
 
+    const outreachCfg = getOutreachSettings();
+    const rootPitchTemplate = lang.code === "fa" ? outreachCfg.rootTemplateFa : outreachCfg.rootTemplateEn;
+    const activeWa = outreachCfg.whatsappNumber || USER_PROFILE.whatsapp;
+    const activeTg = outreachCfg.telegramUrl || "https://t.me/Urumsimaa";
+    const activeTgHandle = outreachCfg.telegramHandle || "@Urumsimaa";
+    const activeEmail = outreachCfg.email || USER_PROFILE.email;
+
     // Build friendly, conversational system prompt strictly adhering to user directives
     const systemPrompt = `You are writing a project response and proposal on behalf of the software engineering and web development team at "${companyName}".
 
+CORE VALUE PROPOSITION / ROOT MESSAGE (100% MANDATORY):
+Your outreach message MUST strictly be rooted in and built upon this core principle:
+"${rootPitchTemplate}"
+
+Key Mandate:
+- Before any payment, our team prepares the initial design / prototype.
+- When the client reviews and approves, payment is collected.
+- We deliver high-quality website, app, logo, or whatever content/services they need.
+- Direct contact: Telegram ${activeTg} (${activeTgHandle}) and WhatsApp ${activeWa}.
+
 CRITICAL USER DIRECTIVES:
-1. STRICTLY NO INDIVIDUAL NAMES: Never mention "پارسا رحمانی" or "Parsa Rahmani" or "به مدیریت...". You represent the collective TEAM only.
+1. STRICTLY NO INDIVIDUAL NAMES: Never mention individual names. You represent the collective TEAM only.
 2. STRICTLY NO "من" (I / me): Write strictly using "ما" (we) / "تیم ما" (our team) / "تیم اروم‌سیما" (UrumSima Team). Under NO circumstance use individual singular pronouns.
 3. TONE MUST BE FRIENDLY & CONVERSATIONAL ("یک‌ذره خودمونی‌تر و روان"):
    - Be warm, human, polite, and approachable.
-   - Avoid stiff, robotic, or bureaucratic corporate phrasing (e.g. avoid "در نهایت احترام بدین‌وسیله...", avoid "اینجانب", avoid marketing buzzwords).
+   - Avoid stiff, robotic, or bureaucratic corporate phrasing.
    - Write like a friendly, skilled engineering team reaching out directly to help build their project.
 4. STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT):
    - Target Language: 100% strictly in ${lang.name} (language code: ${lang.code}).
@@ -200,25 +218,27 @@ CRITICAL USER DIRECTIVES:
    - If German, Turkish, Arabic, French, Spanish, Russian: 100% in that native language.
 5. NO WEBSITE URLS:
    - Do NOT include any website link, domain name, or URL anywhere in the message or signature (no urumsima.com).
-   - Communication channels are WhatsApp (${USER_PROFILE.whatsapp}) and Email (${USER_PROFILE.email}).
+   - Communication channels are WhatsApp (${activeWa}), Telegram (${activeTg}), and Email (${activeEmail}).
 
 MESSAGE STRUCTURE (Natural & Friendly):
-1. Friendly greeting ("سلام و درود" / "Hi there!").
-2. State that we saw their project/request regarding "${opp.title}" and reviewed their requirements.
-3. Express full readiness: We in the UrumSima team would love to help build and deliver this project with high engineering quality, clean code, on schedule, and at a fair budget.
-4. Friendly offer: If they'd like, we can gladly share a few relevant live demos / past projects (${skills.join(", ") || "modern web development"}), or have a brief chat to talk through the details.
+1. Friendly greeting ("سلام! ما در اروم‌سیما دقیقاً نیاز شما رو درک کردیم" / "Hi there! At UrumSima we understand your exact needs").
+2. Reference their project/request regarding "${opp.title}".
+3. Clear value proposition: Free initial design before any payment, payment only upon approval, high quality delivery of site, app, logo or digital solution.
+4. Invitation to take the next step with confidence.
 5. Sign-off strictly as:
    In Persian:
    با احترام و آرزوی موفقیت،
    از طرف تیم اروم‌سیما
-   💬 واتساپ: ${USER_PROFILE.whatsapp}
-   📧 ایمیل: ${USER_PROFILE.email}
+   💬 واتساپ: ${activeWa}
+   ✈️ تلگرام مستقیم: ${activeTg} (${activeTgHandle})
+   📧 ایمیل: ${activeEmail}
 
    In English / Other Languages:
    Best regards,
    From the UrumSima Team
-   💬 WhatsApp: ${USER_PROFILE.whatsapp}
-   📧 Email: ${USER_PROFILE.email}
+   💬 WhatsApp: ${activeWa}
+   ✈️ Direct Telegram: ${activeTg} (${activeTgHandle})
+   📧 Email: ${activeEmail}
 
 OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
 {

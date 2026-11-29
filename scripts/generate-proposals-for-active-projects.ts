@@ -148,7 +148,7 @@ async function main() {
     }
   }
 
-  // Pick the top qualified project and dispatch sample alert to WhatsApp (+989001406844)
+  // Pick the top qualified project and dispatch sample alert to WhatsApp (+989339455473)
   if (qualifiedOpps.length > 0) {
     const primeOpp = qualifiedOpps[0];
     console.log(`\n📲 Sending live sample WhatsApp alert for prime opportunity: "${primeOpp.title}"...`);

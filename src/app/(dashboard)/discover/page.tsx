@@ -232,11 +232,11 @@ export default function DiscoverBusinessPage() {
       const res = await fetch("/api/business/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientPhone: "989001406844" }),
+        body: JSON.stringify({ recipientPhone: "989339455473" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "خطا در ارسال گزارش به واتساپ");
-      setMessage(`فایل اکسل/CSV با موفقیت به شماره ۹۸۹۰۰۱۴۰+ ارسال شد (${data.result?.recordCount || 0} کسب‌وکار).`);
+      setMessage(`فایل اکسل/CSV با موفقیت به شماره ۹۸۹۳۳۹۴۵۵۴۷۳+ ارسال شد (${data.result?.recordCount || 0} کسب‌وکار).`);
       setTimeout(() => setMessage(null), 5000);
     } catch (err: any) {
       alert(err.message);
@@ -450,7 +450,7 @@ export default function DiscoverBusinessPage() {
           <div className="flex items-center gap-2 text-slate-300">
             <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong>گزارش روزانه ۱۸:۰۰:</strong> فایل کامل CSV هر روز ساعت ۶ عصر به شماره <strong>+989001406844</strong> ارسال می‌شود.
+              <strong>گزارش روزانه ۱۸:۰۰:</strong> فایل کامل CSV هر روز ساعت ۶ عصر به شماره <strong>+989339455473</strong> ارسال می‌شود.
             </span>
           </div>
 

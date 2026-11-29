@@ -102,6 +102,24 @@ export default function MessagesMessengerPage() {
     setTimeout(() => setCopiedKey(null), 2000);
   }
 
+  async function handleToggleSeen(draftId: string) {
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draftId, action: "toggle_seen" }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === draftId ? { ...c, isSeen: data.isSeen } : c))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to toggle seen status:", err);
+    }
+  }
+
   function formatDate(isoString: string): string {
     try {
       const date = new Date(isoString);
@@ -181,6 +199,16 @@ export default function MessagesMessengerPage() {
                 <div className="text-sm font-bold text-sky-800">{stats.email.toLocaleString("fa-IR")}</div>
               </div>
             </div>
+
+            {/* Link to Root Template Settings */}
+            <Link
+              href="/settings#outreach-template"
+              className="px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors flex items-center gap-1.5 text-xs font-semibold"
+              title="مشاهده و تغییر متن ریشه پیام‌ها و پروپوزال‌های اروم‌سیما"
+            >
+              <Sparkles className="w-4 h-4 text-purple-600" />
+              <span>تنظیم متن ریشه</span>
+            </Link>
 
             {/* Refresh Button */}
             <button
@@ -354,9 +382,14 @@ export default function MessagesMessengerPage() {
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                             پاسخ دریافت شد
                           </span>
+                        ) : item.isSeen ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200" title="پیام توسط مشتری دیده شده است (دو تیک آبی)">
+                            <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
+                            دیده‌شده
+                          </span>
                         ) : item.status === "SENT_MANUALLY" ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
-                            <CheckCheck className="w-3 h-3 text-blue-600" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md" title="پیام با موفقیت ارسال شد اما هنوز دیده نشده است (تک تیک)">
+                            <Check className="w-3.5 h-3.5 text-slate-400" />
                             ارسال شده
                           </span>
                         ) : (
@@ -450,6 +483,29 @@ export default function MessagesMessengerPage() {
                       <ArrowUpRight className="w-3 h-3" />
                     </Link>
                   )}
+
+                  {/* Toggle Seen Status Button */}
+                  <button
+                    onClick={() => handleToggleSeen(activeConversation.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border shadow-2xs ${
+                      activeConversation.isSeen
+                        ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                        : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
+                    }`}
+                    title="تغییر وضعیت دیده شدن توسط مشتری (یک تیک / دو تیک)"
+                  >
+                    {activeConversation.isSeen ? (
+                      <>
+                        <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
+                        <span>دیده‌شده (دو تیک)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-slate-400" />
+                        <span>علامت‌گذاری به عنوان دیده‌شده</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -554,9 +610,19 @@ export default function MessagesMessengerPage() {
                     </div>
 
                     {/* Footer: Timestamp & Delivery checkmarks */}
-                    <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] text-slate-400">
-                      <span>{formatDate(activeConversation.sentAt)}</span>
-                      <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
+                    <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px]">
+                      <span className="text-slate-400">{formatDate(activeConversation.sentAt)}</span>
+                      {activeConversation.isSeen ? (
+                        <span className="inline-flex items-center gap-1 text-blue-600 font-semibold" title="مشتری پیام را دیده است (دو تیک آبی)">
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>دیده‌شده</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-slate-400 font-medium" title="پیام با موفقیت ارسال شد اما هنوز توسط مشتری دیده نشده است (تک تیک)">
+                          <Check className="w-3.5 h-3.5" />
+                          <span>ارسال شده</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

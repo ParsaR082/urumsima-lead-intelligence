@@ -93,7 +93,7 @@ export class ImapReplyListener {
   private isChecking = false;
   private myEmail = (process.env.SMTP_USER || "prahmani082@gmail.com").toLowerCase();
   private alertEmail = process.env.NOTIFICATION_EMAIL || "prahmani082@gmail.com";
-  private alertPhone = process.env.USER_PHONE || "+989001406844";
+  private alertPhone = process.env.USER_PHONE || "+989339455473";
 
   private getClient(): ImapFlow {
     if (!this.client) {
@@ -384,7 +384,7 @@ ${
               logger.error(`[ImapReplyListener] Failed to send email alert: ${alertErr.message}`);
             }
 
-            // 2. Send IMMEDIATE WHATSAPP ALERT to Parsa (+989001406844)
+            // 2. Send IMMEDIATE WHATSAPP ALERT to Parsa (+989339455473)
             const waAlertMessage = `🚨 *پاسخ جدید کارفرما دریافت شد!*
 
 👤 *فرستنده:* ${fromName} (${fromAddr})
