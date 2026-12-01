@@ -329,9 +329,17 @@ aiWorker.on("ready", () => logger.info("AI analysis worker is listening for jobs
 globalOpportunityMonitoringEngine.initialize().then(() => {
   globalOpportunityMonitoringEngine.startContinuousMonitoring(60);
   if (process.env.WHATSAPP_ENABLED === "true") {
-    whatsappClient.init().catch((waErr: any) => {
-      logger.warn(`[Worker] WhatsApp client background init: ${waErr.message}`);
-    });
+    const startWorkerWhatsAppWhenPaired = () => {
+      if (whatsappClient.hasCredentials()) {
+        whatsappClient.init().catch((waErr: any) => {
+          logger.warn(`[Worker] WhatsApp client background init: ${waErr.message}`);
+        });
+      } else {
+        // Wait until user scans the QR code in the web UI so app & worker don't collide on pairing
+        setTimeout(startWorkerWhatsAppWhenPaired, 10000);
+      }
+    };
+    startWorkerWhatsAppWhenPaired();
   }
 
   // Start IMAP incoming client reply listener (monitors replies & alerts via email + whatsapp)

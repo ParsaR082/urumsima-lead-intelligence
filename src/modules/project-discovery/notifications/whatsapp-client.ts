@@ -2,6 +2,7 @@
 import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState as getMultiFileAuthState,
+  fetchLatestWaWebVersion,
   WASocket,
   proto,
 } from "@whiskeysockets/baileys";
@@ -96,7 +97,18 @@ export class WhatsAppClientManager {
     try {
       const { state, saveCreds } = await getMultiFileAuthState(this.sessionDir);
 
+      let waVersion: [number, number, number] = [2, 3000, 1056665813];
+      try {
+        const latest = await fetchLatestWaWebVersion();
+        if (latest?.version && Array.isArray(latest.version) && latest.version.length === 3) {
+          waVersion = latest.version;
+        }
+      } catch (verErr: any) {
+        logger.warn(`[WhatsAppClient] fetchLatestWaWebVersion fallback: ${verErr.message}`);
+      }
+
       this.sock = makeWASocket({
+        version: waVersion,
         auth: state,
         logger: pino({ level: "silent" }) as any,
         printQRInTerminal: false,
@@ -225,8 +237,11 @@ export class WhatsAppClientManager {
 
         if (connection === "close") {
           this.state.isConnected = false;
+          this.sock = null;
           const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
-          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+          const isConflict = statusCode === 440;
+          const shouldReconnect =
+            statusCode !== DisconnectReason.loggedOut && !(isConflict && this.hasCredentials());
 
           this.state.lastError = (lastDisconnect?.error as any)?.message || `Closed with code ${statusCode}`;
           logger.warn(`[WhatsAppClient] Connection closed (code: ${statusCode}). Reconnect: ${shouldReconnect}`);
@@ -343,6 +358,13 @@ export class WhatsAppClientManager {
    */
   public clearSession(): void {
     try {
+      if (this.sock) {
+        try {
+          this.sock.end(undefined);
+        } catch {}
+        this.sock = null;
+      }
+      this.isInitializing = false;
       if (fs.existsSync(this.sessionDir)) {
         fs.rmSync(this.sessionDir, { recursive: true, force: true });
         fs.mkdirSync(this.sessionDir, { recursive: true });
@@ -352,6 +374,7 @@ export class WhatsAppClientManager {
       this.state.userPhone = null;
       this.state.qrDataUrl = null;
       this.state.qrRaw = null;
+      this.state.lastError = null;
       logger.info("[WhatsAppClient] Session cleared.");
     } catch (err: any) {
       logger.warn(`[WhatsAppClient] Failed to clear session: ${err.message}`);

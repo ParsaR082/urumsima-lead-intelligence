@@ -77,12 +77,14 @@ export default function GlobalProjectDiscoveryDashboard() {
     userPhone: string | null;
     qrDataUrl: string | null;
     lastConnectedAt: string | null;
+    lastError?: string | null;
   }>({
     isConnected: false,
     status: "DISCONNECTED",
     userPhone: null,
     qrDataUrl: null,
     lastConnectedAt: null,
+    lastError: null,
   });
   const [waLoading, setWaLoading] = useState(false);
 
@@ -172,6 +174,7 @@ export default function GlobalProjectDiscoveryDashboard() {
           userPhone: data.userPhone,
           qrDataUrl: data.qrDataUrl,
           lastConnectedAt: data.lastConnectedAt,
+          lastError: data.lastError || null,
         });
       }
     } catch {}
@@ -1160,9 +1163,14 @@ export default function GlobalProjectDiscoveryDashboard() {
                     />
                   </div>
                 ) : (
-                  <div className="h-60 flex flex-col items-center justify-center text-slate-400 bg-slate-950/40 rounded-2xl border border-slate-800">
+                  <div className="h-60 flex flex-col items-center justify-center text-slate-400 bg-slate-950/40 rounded-2xl border border-slate-800 px-4 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-purple-400 mb-2" />
                     <span className="text-xs">در حال بارگذاری بارکد اتصال...</span>
+                    {waState.lastError && (
+                      <span className="text-[11px] text-amber-400 mt-2 font-mono dir-ltr">
+                        {waState.lastError}
+                      </span>
+                    )}
                   </div>
                 )}
 
