@@ -1,4 +1,5 @@
 import prisma from "@/lib/db/prisma";
+import { getOutreachSettings } from "@/config/outreach-settings";
 
 export interface GenerateDraftOptions {
   leadId?: string;
@@ -108,14 +109,15 @@ UrumSima Technical Team
 info@urumsima.com`;
     }
   } else {
+    const outreachCfg = getOutreachSettings();
     // Business Lead Outreach Template
     if (lang === "fa") {
-      subject = `ایده‌هایی برای توسعه و بهینه‌سازی حضور آنلاین ${opp.title}`;
-      body = `با سلام و احترام خدمت مدیریت محترم ${opp.title}،
+      subject = `پیشنهاد اختصاصی برای ${opp.title} - تیم اروم‌سیما`;
+      body = `با سلام و احترام خدمت تیم محترم ${opp.title}،
 
-من از تیم مهندسی وب و راهکارهای دیجیتال «اروم‌سیما (UrumSima)» با شما ارتباط برقرار می‌کنم. 
+${outreachCfg.rootTemplateFa}
 
-طی بررسی‌های صورت گرفته بر روی فعالیت‌های تجاری شما در ${opp.city}، متوجه ظرفیت‌های ارزشمند کسب‌وکار شما شدیم. ${
+${
         bLead?.officialWebsiteUrl
           ? `وب‌سایت فعلی شما (${bLead.officialWebsiteUrl}) پتانسیل فوق‌العاده‌ای برای ارتقا دارد. در یک ارزیابی اولیه، مواردی از جمله ${
               latestAudit?.technicalScore && latestAudit.technicalScore < 70
@@ -125,11 +127,12 @@ info@urumsima.com`;
           : "در حال حاضر وب‌سایت مستقلی برای کسب‌وکار شما ثبت نشده است؛ داشتن یک وب‌سایت مدرن و واکنش‌گرا می‌تواند به عنوان یک شعبه ۲۴ ساعته، محصولات و خدمات شما را به طیف وسیع‌تری از مشتریان معرفی کند."
       }
 
-خوشحال می‌شویم در یک گفتگوی کوتاه چند دقیقه‌ای، راهکارهای اختصاصی و نمونه‌کارهای مرتبط اروم‌سیما را با شما به اشتراک بگذاریم.
+💬 واتساپ: ${outreachCfg.whatsappNumber}
+✈️ تلگرام مستقیم: ${outreachCfg.telegramUrl} (${outreachCfg.telegramHandle})
+📧 ایمیل: ${outreachCfg.email}
 
 با احترام فراوان،
-تیم توسعه کسب‌وکار اروم‌سیما (UrumSima)
-info@urumsima.com`;
+تیم اروم‌سیما (UrumSima)`;
     } else if (lang === "de") {
       subject = `Potenzial zur Optimierung des Webauftritts von ${opp.title}`;
       body = `Sehr geehrte Damen und Herren bei ${opp.title},

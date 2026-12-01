@@ -39,7 +39,7 @@ export default function OutreachTemplateCard() {
   async function fetchSettings() {
     setLoading(true);
     try {
-      const res = await fetch("/api/settings/outreach-template");
+      const res = await fetch("/api/settings/outreach-template", { cache: "no-store" });
       const data = await res.json();
       if (data.success && data.settings) {
         setSettings(data.settings);

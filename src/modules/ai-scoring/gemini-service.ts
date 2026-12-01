@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
+import { getOutreachSettings } from "@/config/outreach-settings";
 
 export const LeadAnalysisSchema = z.object({
   businessSummary: z.string(),
@@ -165,6 +166,12 @@ ${
 }
 
 Required Outreach Draft Language: ${targetLang} (Persian if fa, English if en, German if de).
+MANDATORY ROOT OUTREACH TEMPLATE:
+Base and adapt the outreachDraft.body directly on this user-configured root pitch (translated/written fluently in ${targetLang}):
+"""
+${targetLang === "fa" ? getOutreachSettings().rootTemplateFa : getOutreachSettings().rootTemplateEn}
+"""
+Include contact channels: WhatsApp ${getOutreachSettings().whatsappNumber}, Telegram ${getOutreachSettings().telegramUrl} (${getOutreachSettings().telegramHandle}), Email ${getOutreachSettings().email}. Do NOT include any website URLs.
 
 Return a single JSON object matching this exact TypeScript structure:
 {
@@ -190,7 +197,7 @@ Return a single JSON object matching this exact TypeScript structure:
   "outreachDraft": {
     "language": "${targetLang}",
     "subject": "Professional email subject line (if applicable)",
-    "body": "Consultative, well-structured message mentioning specific observed pain points and UrumSima's value proposition"
+    "body": "Consultative message adapted directly from this root pitch: ${targetLang === "fa" ? getOutreachSettings().rootTemplateFa.replace(/"/g, "'") : getOutreachSettings().rootTemplateEn.replace(/"/g, "'")} — tailored to ${lead.name} with WhatsApp (${getOutreachSettings().whatsappNumber}) and Telegram (${getOutreachSettings().telegramUrl}) signature."
   }
 }
 `.trim();
@@ -464,7 +471,7 @@ Return a single JSON object matching this exact TypeScript structure:
   "outreachDraft": {
     "language": "${targetLang}",
     "subject": "Proposal for: ${opp.title}",
-    "body": "Persuasive, highly professional proposal draft outlining architectural approach, deliverables, timeline estimate, and quality guarantees"
+    "body": "Persuasive proposal draft adapted directly from this root pitch: ${targetLang === "fa" ? getOutreachSettings().rootTemplateFa.replace(/"/g, "'") : getOutreachSettings().rootTemplateEn.replace(/"/g, "'")} — tailored to ${opp.title} with WhatsApp (${getOutreachSettings().whatsappNumber}) and Telegram (${getOutreachSettings().telegramUrl}) signature."
   }
 }
 `.trim();
@@ -497,6 +504,12 @@ ${
 }
 
 Required Outreach Draft Language: ${targetLang} (Persian if fa, English if en, German if de).
+MANDATORY ROOT OUTREACH TEMPLATE:
+Base and adapt the outreachDraft.body directly on this user-configured root pitch (translated/written fluently in ${targetLang}):
+"""
+${targetLang === "fa" ? getOutreachSettings().rootTemplateFa : getOutreachSettings().rootTemplateEn}
+"""
+Include contact channels: WhatsApp ${getOutreachSettings().whatsappNumber}, Telegram ${getOutreachSettings().telegramUrl} (${getOutreachSettings().telegramHandle}), Email ${getOutreachSettings().email}. Do NOT include any website URLs.
 
 Return a single JSON object matching this exact TypeScript structure:
 {
@@ -522,7 +535,7 @@ Return a single JSON object matching this exact TypeScript structure:
   "outreachDraft": {
     "language": "${targetLang}",
     "subject": "Professional email subject line (if applicable)",
-    "body": "Consultative, well-structured message mentioning specific observed pain points and UrumSima's value proposition"
+    "body": "Consultative message adapted directly from this root pitch: ${targetLang === "fa" ? getOutreachSettings().rootTemplateFa.replace(/"/g, "'") : getOutreachSettings().rootTemplateEn.replace(/"/g, "'")} — tailored to ${opp.title} with WhatsApp (${getOutreachSettings().whatsappNumber}) and Telegram (${getOutreachSettings().telegramUrl}) signature."
   }
 }
 `.trim();

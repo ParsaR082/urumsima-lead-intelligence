@@ -593,9 +593,24 @@ export class BusinessOutreachEngine {
       ? deepInspection.criticalDigitalNeeds.map((n) => `  * ${n}`).join("\n")
       : "  * Needs a modern, dedicated 24/7 web presence to capture high-intent customers.";
 
+    const outreachCfg = getOutreachSettings();
+    const isFa = lang.code === "fa";
+    const rootPitchTemplate = isFa ? outreachCfg.rootTemplateFa : outreachCfg.rootTemplateEn;
+    const activeWa = outreachCfg.whatsappNumber || USER_PROFILE.whatsapp;
+    const activeTg = outreachCfg.telegramUrl || "https://t.me/Urumsimaa";
+    const activeTgHandle = outreachCfg.telegramHandle || "@Urumsimaa";
+    const activeEmail = outreachCfg.email || USER_PROFILE.email;
+
     // System prompt enforcing collective voice, native language, and deep personalization
     const systemPrompt = `You are writing on behalf of ${lang.team} at ${lang.company} (led by ${lang.lead}, ${lang.leadTitle}).
 You are writing a direct, warm, high-converting first outreach message to the business owner or management of "${opp.title}" in ${location}.
+
+CRITICAL MANDATE 0: USER-CONFIGURED ROOT MESSAGE TEMPLATE (100% MANDATORY FOUNDATION):
+You MUST base, structure, and adapt your entire message directly on the following root message configured by the user (translated/written fluently in ${lang.name}):
+"""
+${rootPitchTemplate}
+"""
+- Preserve the exact core offer, tone, promises, and call-to-action from this root message, and customize it specifically for "${opp.title}" (${observedProductsText}) in ${location}.
 
 CRITICAL MANDATE 1: 100% COLLECTIVE VOICE & TEAM PERSPECTIVE (MANDATORY):
 - You MUST write strictly in the FIRST-PERSON PLURAL: "WE" and "OUR TEAM" ("ما", "تیم ما", "تیم فنی ما", "wir", "unser Team", "nosotros", "nuestro equipo", "nous", "notre équipe", "мы", "наша команда", "نحن", "فريقنا", "biz", "ekibimiz").
@@ -640,18 +655,18 @@ ${criticalNeedsText}
 
 CRITICAL MANDATE 4 - NO WEBSITE URLS:
 - DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
-- Contact channels must strictly be limited to Email and WhatsApp.
+- Contact channels must strictly be limited to WhatsApp, direct Telegram (${activeTg}), and Email.
 
 PROFESSIONAL TEAM SIGNATURE (strictly in ${lang.name}):
 ${lang.team} - ${lang.company}
-${lang.lead} (${lang.leadTitle})
-Email: ${USER_PROFILE.email}
-WhatsApp: ${USER_PROFILE.whatsapp}
+Email: ${activeEmail}
+WhatsApp: ${activeWa}
+Telegram: ${activeTg} (${activeTgHandle})
 
 OUTPUT FORMAT: Return STRICT JSON:
 {
   "subject": "Clear, compelling subject line strictly in ${lang.name}",
-  "body": "The complete, polished pitch message written from our team"
+  "body": "The complete, polished pitch message adapted from the user's root message and written from our team"
 }`;
 
     const userPrompt = `Target Business Context:
@@ -676,10 +691,11 @@ ${(deepInspection?.admirationPoints || []).map((a) => `  * ${a}`).join("\n") || 
 
 MANDATORY RULES:
 1. Write 100% strictly in ${lang.name} (code: ${lang.code}).
-2. Speak as WE / OUR TEAM ("ما / تیم ما"). Never use "I / me / من".
-3. Speak specifically and admiringly about their real products/services (${observedProductsText}).
-${deepInspection?.hasInstagram ? `4. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and seeing their great work.` : ""}
-5. Offer the free live prototype tailored to solve their specific bottleneck and showcase those offerings!`;
+2. Base your message directly on the User-Configured Root Message above, adapting it specifically for ${opp.title}.
+3. Speak as WE / OUR TEAM ("ما / تیم ما"). Never use "I / me / من".
+4. Speak specifically and admiringly about their real products/services (${observedProductsText}).
+${deepInspection?.hasInstagram ? `5. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and seeing their great work.` : ""}
+6. End with the exact WhatsApp (${activeWa}), Telegram (${activeTg}), and Email (${activeEmail}) signature.`;
 
     let parsedResult: { subject: string; body: string } | null = null;
 
@@ -1028,11 +1044,9 @@ ${
     : `تیم ما وب‌سایت فعلی شما را بررسی کرد؛ ارتقای رابط کاربری، افزایش چشمگیر سرعت موبایل و ساختار مدرن می‌تواند بازدیدکنندگان را به مشتریان قطعی و وفادار تبدیل کند.`
 }${needsMentionFa}
 
-پیشنهاد اختصاصی و بدون ریسک تیم ما:
-قبل از هرگونه پرداخت، طراحی اولیه را برای شما آماده می‌کنیم. وقتی شما بررسی کردید و کاملاً تأیید فرمودید، هزینه دریافت می‌شود. 
-سایت، اپلیکیشن، لوگو یا هر محتوایی که لازم دارید را با کیفیت بالا و استانداردهای روز تحویل می‌دهیم.
+پیشنهاد اختصاصی تیم ما برای ${opp.title}:
+${outreachCfg.rootTemplateFa}
 
-همین حالا به ما سر بزنید و با خیال راحت قدم بعدی را بردارید:
 💬 واتساپ: ${activeWa}
 ✈️ تلگرام مستقیم: ${activeTg} (${activeTgHandle})
 📧 ایمیل: ${outreachCfg.email || USER_PROFILE.email}
