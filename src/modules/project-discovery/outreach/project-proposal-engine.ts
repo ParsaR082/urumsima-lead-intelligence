@@ -3,7 +3,11 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { getGeminiModel, isGeminiConfigured } from "@/modules/ai-scoring/gemini-service";
 import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
-import { getOutreachSettings } from "@/config/outreach-settings";
+import {
+  getOutreachSettings,
+  buildExactRootMessageFa,
+  buildExactTranslationPrompts,
+} from "@/config/outreach-settings";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "../notifications/whatsapp-client";
 import { stripWebsiteUrls, businessOutreachEngine, normalizePhoneNumber } from "@/modules/ai-outreach/business-outreach-engine";
@@ -181,84 +185,24 @@ export class ProjectProposalEngine {
     // Initial preference: WhatsApp if phone exists, otherwise Email
     const preferredChannel = targetPhone ? "WHATSAPP" : (targetEmail ? "EMAIL" : "PROPOSAL");
 
-    const companyName = lang.code === "fa" ? "شرکت اروم‌سیما" : "UrumSima Technologies";
-    const teamTitle = lang.code === "fa" ? "تیم اروم‌سیما" : "UrumSima Team";
-
-    const outreachCfg = getOutreachSettings();
-    const rootPitchTemplate = lang.code === "fa" ? outreachCfg.rootTemplateFa : outreachCfg.rootTemplateEn;
-    const activeWa = outreachCfg.whatsappNumber || USER_PROFILE.whatsapp;
-    const activeTg = outreachCfg.telegramUrl || "https://t.me/Urumsimaa";
-    const activeTgHandle = outreachCfg.telegramHandle || "@Urumsimaa";
-    const activeEmail = outreachCfg.email || USER_PROFILE.email;
-
-    // Build friendly, conversational system prompt strictly adhering to user directives
-    const systemPrompt = `You are writing a project response and proposal on behalf of the software engineering and web development team at "${companyName}".
-
-CORE VALUE PROPOSITION / ROOT MESSAGE (100% MANDATORY):
-Your outreach message MUST strictly be rooted in and built upon this core principle:
-"${rootPitchTemplate}"
-
-Key Mandate:
-- Before any payment, our team prepares the initial design / prototype.
-- When the client reviews and approves, payment is collected.
-- We deliver high-quality website, app, logo, or whatever content/services they need.
-- Direct contact: Telegram ${activeTg} (${activeTgHandle}) and WhatsApp ${activeWa}.
-
-CRITICAL USER DIRECTIVES:
-1. STRICTLY NO INDIVIDUAL NAMES: Never mention individual names. You represent the collective TEAM only.
-2. STRICTLY NO "من" (I / me): Write strictly using "ما" (we) / "تیم ما" (our team) / "تیم اروم‌سیما" (UrumSima Team). Under NO circumstance use individual singular pronouns.
-3. TONE MUST BE FRIENDLY & CONVERSATIONAL ("یک‌ذره خودمونی‌تر و روان"):
-   - Be warm, human, polite, and approachable.
-   - Avoid stiff, robotic, or bureaucratic corporate phrasing.
-   - Write like a friendly, skilled engineering team reaching out directly to help build their project.
-4. STRICT MONOLINGUAL MANDATE (ZERO FOREIGN SCRIPT):
-   - Target Language: 100% strictly in ${lang.name} (language code: ${lang.code}).
-   - If Persian: 100% fluent Persian without English sentences.
-   - If English: 100% natural, fluent English without any Persian or Arabic characters.
-   - If German, Turkish, Arabic, French, Spanish, Russian: 100% in that native language.
-5. NO WEBSITE URLS:
-   - Do NOT include any website link, domain name, or URL anywhere in the message or signature (no urumsima.com).
-   - Communication channels are WhatsApp (${activeWa}), Telegram (${activeTg}), and Email (${activeEmail}).
-
-MESSAGE STRUCTURE (Natural & Friendly):
-1. Friendly greeting ("سلام! ما در اروم‌سیما دقیقاً نیاز شما رو درک کردیم" / "Hi there! At UrumSima we understand your exact needs").
-2. Reference their project/request regarding "${opp.title}".
-3. Clear value proposition: Free initial design before any payment, payment only upon approval, high quality delivery of site, app, logo or digital solution.
-4. Invitation to take the next step with confidence.
-5. Sign-off strictly as:
-   In Persian:
-   با احترام و آرزوی موفقیت،
-   از طرف تیم اروم‌سیما
-   💬 واتساپ: ${activeWa}
-   ✈️ تلگرام مستقیم: ${activeTg} (${activeTgHandle})
-   📧 ایمیل: ${activeEmail}
-
-   In English / Other Languages:
-   Best regards,
-   From the UrumSima Team
-   💬 WhatsApp: ${activeWa}
-   ✈️ Direct Telegram: ${activeTg} (${activeTgHandle})
-   📧 Email: ${activeEmail}
-
-OUTPUT FORMAT: Return STRICT JSON adhering to this schema:
-{
-  "subject": "Natural, compelling subject line strictly in ${lang.name}",
-  "body": "The complete, friendly proposal text ready to send"
-}`;
-
-    const userPrompt = `Project Details:
-- Title: ${opp.title}
-- Source: ${prj?.sourcePlatform || "Public listing"}
-- Client/Location: ${prj?.clientDisplayName || "Client"} (${opp.city || ""} ${opp.countryName || ""})
-- Budget: ${prj?.budgetMin ? `${prj.budgetMin} to ${prj.budgetMax || ""} ${prj.currency}` : "Not specified"}
-- Required Technologies: ${skills.join(", ") || "Web & software development"}
-- Description: ${(prj?.fullDescription || opp.summary || "").slice(0, 2000)}
-- Target Language: ${lang.name}`;
+    const recipientDisplayName = prj?.clientDisplayName || opp.title;
+    const { systemPrompt, userPrompt } = buildExactTranslationPrompts(
+      recipientDisplayName,
+      lang.name,
+      lang.code
+    );
 
     let parsedResult: { subject: string; body: string } | null = null;
 
-    // 1. Primary: Gemini AI
-    if (isGeminiConfigured()) {
+    if (lang.code === "fa") {
+      parsedResult = {
+        subject: `پیشنهاد همکاری برای ${opp.title} - تیم اروم‌سیما`,
+        body: buildExactRootMessageFa(recipientDisplayName),
+      };
+    }
+
+    // 1. Primary: Gemini AI (only for non-Persian translation of exact root message)
+    if (!parsedResult && isGeminiConfigured()) {
       try {
         const ai = new GoogleGenAI();
         const model = getGeminiModel();

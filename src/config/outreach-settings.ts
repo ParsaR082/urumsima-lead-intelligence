@@ -77,3 +77,90 @@ export function saveOutreachSettings(partial: Partial<OutreachSettings>): Outrea
 export function resetOutreachSettings(): OutreachSettings {
   return saveOutreachSettings(DEFAULT_OUTREACH_SETTINGS);
 }
+
+/**
+ * Formats the exact Persian root message with a personalized greeting using the recipient's name
+ * and appends the configured contact channels. No extra AI fluff is added.
+ */
+export function buildExactRootMessageFa(recipientName?: string | null): string {
+  const settings = getOutreachSettings();
+  const cleanName = (recipientName || "").trim();
+  const greeting = cleanName ? `سلام ${cleanName} عزیز!` : "سلام!";
+
+  let baseBody = (settings.rootTemplateFa || DEFAULT_OUTREACH_SETTINGS.rootTemplateFa).trim();
+  if (/^سلام[!،,\s]*/.test(baseBody)) {
+    baseBody = baseBody.replace(/^سلام[!،,\s]*/, `${greeting} `);
+  } else {
+    baseBody = `${greeting}\n\n${baseBody}`;
+  }
+
+  return `${baseBody}
+
+💬 واتساپ: ${settings.whatsappNumber}
+✈️ تلگرام: ${settings.telegramUrl} (${settings.telegramHandle})
+📧 ایمیل: ${settings.email}`;
+}
+
+/**
+ * Formats an exact fallback message for non-Persian languages using rootTemplateEn
+ */
+export function buildExactRootMessageEnFallback(recipientName?: string | null): string {
+  const settings = getOutreachSettings();
+  const cleanName = (recipientName || "").trim();
+  const greeting = cleanName ? `Hello ${cleanName}!` : "Hello!";
+
+  let baseBody = (settings.rootTemplateEn || DEFAULT_OUTREACH_SETTINGS.rootTemplateEn).trim();
+  if (/^(?:Hello|Hi)[!,\s]*/i.test(baseBody)) {
+    baseBody = baseBody.replace(/^(?:Hello|Hi)[!,\s]*/, `${greeting} `);
+  } else {
+    baseBody = `${greeting}\n\n${baseBody}`;
+  }
+
+  return `${baseBody}
+
+💬 WhatsApp: ${settings.whatsappNumber}
+✈️ Telegram: ${settings.telegramUrl} (${settings.telegramHandle})
+📧 Email: ${settings.email}`;
+}
+
+/**
+ * Builds strict translation-only prompts so the LLM outputs ONLY the exact root text
+ * translated into the target language with the recipient's name in the opening greeting.
+ */
+export function buildExactTranslationPrompts(
+  recipientName: string,
+  targetLangName: string,
+  targetLangCode: string
+): { systemPrompt: string; userPrompt: string } {
+  const settings = getOutreachSettings();
+  const cleanName = (recipientName || "").trim() || "Friend";
+
+  const systemPrompt = `You are a precise, faithful translator for UrumSima Team.
+Your ONLY job is to translate the exact root message below into fluent, natural ${targetLangName} (language code: ${targetLangCode}).
+
+STRICT RULES (100% MANDATORY):
+1. Translate the root message faithfully and accurately into ${targetLangName}. Keep the exact same meaning, structure, and length.
+2. ONLY personalize the very first greeting with the recipient's name: "${cleanName}" (for example: "Hello ${cleanName}!", "Hallo ${cleanName}!", "Merhaba ${cleanName}!", "مرحباً ${cleanName}!", etc. in ${targetLangName}).
+3. DO NOT add any extra paragraphs, DO NOT mention Instagram, websites, audits, or anything that is not in the root message.
+4. End strictly with these exact contact details (translated labels in ${targetLangName}):
+💬 WhatsApp: ${settings.whatsappNumber}
+✈️ Telegram: ${settings.telegramUrl} (${settings.telegramHandle})
+📧 Email: ${settings.email}
+5. Do NOT include any other URLs or domains.
+
+OUTPUT FORMAT: Return STRICT JSON:
+{
+  "subject": "Short subject line in ${targetLangName} for ${cleanName}",
+  "body": "The exact translated message with the personalized greeting and contact details"
+}`;
+
+  const userPrompt = `Recipient Name: ${cleanName}
+Target Language: ${targetLangName} (${targetLangCode})
+
+Exact Root Message to translate:
+"""
+${settings.rootTemplateFa}
+"""`;
+
+  return { systemPrompt, userPrompt };
+}

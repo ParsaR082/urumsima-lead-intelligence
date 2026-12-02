@@ -1,7 +1,12 @@
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { USER_PROFILE } from "@/config/user-profile";
-import { getOutreachSettings } from "@/config/outreach-settings";
+import {
+  getOutreachSettings,
+  buildExactRootMessageFa,
+  buildExactRootMessageEnFallback,
+  buildExactTranslationPrompts,
+} from "@/config/outreach-settings";
 import { emailClient } from "@/lib/email/email-client";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
 import { GoogleGenAI } from "@google/genai";
@@ -593,114 +598,21 @@ export class BusinessOutreachEngine {
       ? deepInspection.criticalDigitalNeeds.map((n) => `  * ${n}`).join("\n")
       : "  * Needs a modern, dedicated 24/7 web presence to capture high-intent customers.";
 
-    const outreachCfg = getOutreachSettings();
     const isFa = lang.code === "fa";
-    const rootPitchTemplate = isFa ? outreachCfg.rootTemplateFa : outreachCfg.rootTemplateEn;
-    const activeWa = outreachCfg.whatsappNumber || USER_PROFILE.whatsapp;
-    const activeTg = outreachCfg.telegramUrl || "https://t.me/Urumsimaa";
-    const activeTgHandle = outreachCfg.telegramHandle || "@Urumsimaa";
-    const activeEmail = outreachCfg.email || USER_PROFILE.email;
-
-    // System prompt enforcing collective voice, native language, and deep personalization
-    const systemPrompt = `You are writing on behalf of ${lang.team} at ${lang.company} (led by ${lang.lead}, ${lang.leadTitle}).
-You are writing a direct, warm, high-converting first outreach message to the business owner or management of "${opp.title}" in ${location}.
-
-CRITICAL MANDATE 0: USER-CONFIGURED ROOT MESSAGE TEMPLATE (100% MANDATORY FOUNDATION):
-You MUST base, structure, and adapt your entire message directly on the following root message configured by the user (translated/written fluently in ${lang.name}):
-"""
-${rootPitchTemplate}
-"""
-- Preserve the exact core offer, tone, promises, and call-to-action from this root message, and customize it specifically for "${opp.title}" (${observedProductsText}) in ${location}.
-
-CRITICAL MANDATE 1: 100% COLLECTIVE VOICE & TEAM PERSPECTIVE (MANDATORY):
-- You MUST write strictly in the FIRST-PERSON PLURAL: "WE" and "OUR TEAM" ("ما", "تیم ما", "تیم فنی ما", "wir", "unser Team", "nosotros", "nuestro equipo", "nous", "notre équipe", "мы", "наша команда", "نحن", "فريقنا", "biz", "ekibimiz").
-- ABSOLUTE BAN ON FIRST-PERSON SINGULAR: NEVER use "I", "me", "my", "mine", "من", "اینجانب", "دیدم", "می‌توانم", "آماده کنم".
-- Frame every thought as the team:
-  * "We at ${lang.company}..." ("ما در تیم مهندسی شرکت اروم‌سیما...")
-  * "Our team analyzed your business in ${location}..." ("تیم ما با بررسی فعالیت‌های مجموعه شما...")
-  * "Our team was deeply impressed by your ${nicheInfo.productFocus}..." ("تیم ما کیفیت کار و محصولات شما را بسیار تحسین می‌کند...")
-  * "Our team can design and build an initial live interactive prototype completely for FREE..." ("تیم ما می‌تواند یک پیش‌نمایش و نمونه اولیه زنده را به صورت کاملاً رایگان برای شما طراحی کند...")
-  * "Would you be open to our team preparing a free initial concept preview for ${opp.title}?" ("آیا مایل هستید تیم ما یک نمونه اولیه رایگان و اختصاصی برای مجموعه شما آماده کند؟")
-
-CRITICAL MANDATE 2: STRICT NATIVE MONOLINGUAL OUTPUT (NO ENGLISH DEFAULTING):
-- Write 100% EXCLUSIVELY in ${lang.name} (code: ${lang.code}).
-- Under NO circumstances should you output in English if the target language is NOT English!
-- Do NOT mix characters or words from any other language (e.g. absolutely NO Chinese or Latin characters in Persian/Arabic, and NO English words when writing in Persian, German, Romanian, Greek, etc.). Write completely in pure, natural, fluent native phrasing.
-- If target is Romanian: 100% pure Romanian language.
-- If target is Greek: 100% pure Greek language.
-- If target is Hungarian: 100% pure Hungarian language.
-- If target is Czech: 100% pure Czech language.
-- If target is Polish: 100% pure Polish language.
-- If target is German: 100% pure German language.
-- If target is Spanish: 100% pure Spanish language.
-- If target is French: 100% pure French language.
-- If target is Italian: 100% pure Italian language.
-- If target is Arabic: 100% pure Arabic script.
-- If target is Persian: 100% pure Persian script.
-- If target is Russian: 100% pure Russian script.
-- If target is Turkish: 100% pure Turkish language.
-
-CRITICAL MANDATE 3: DEEP BUSINESS & INSTAGRAM DIAGNOSTIC GROUNDING (MANDATORY):
-- Every message MUST be unique, thoughtful, and deeply grounded in our inspection of "${opp.title}".
-- Speak specifically about their real products/services: ${observedProductsText}.
-${
-  deepInspection?.hasInstagram
-    ? `- Mention that our team reviewed their Instagram profile (@${deepInspection.instagramHandle || "page"}) and was genuinely impressed by their items, post presentation, and craftsmanship.`
-    : ""
-}
-- Address their diagnosed operational need / bottleneck:
-${criticalNeedsText}
-- If they currently take orders through Instagram Direct or WhatsApp, highlight how manual order taking and inquiries create bottlenecks, and how an interactive dedicated web catalog / shop will automate their ordering process while preserving their high-touch customer care.
-- Connect the FREE interactive prototype offer directly to showcasing those specific products and solving that bottleneck.
-
-CRITICAL MANDATE 4 - NO WEBSITE URLS:
-- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
-- Contact channels must strictly be limited to WhatsApp, direct Telegram (${activeTg}), and Email.
-
-PROFESSIONAL TEAM SIGNATURE (strictly in ${lang.name}):
-${lang.team} - ${lang.company}
-Email: ${activeEmail}
-WhatsApp: ${activeWa}
-Telegram: ${activeTg} (${activeTgHandle})
-
-OUTPUT FORMAT: Return STRICT JSON:
-{
-  "subject": "Clear, compelling subject line strictly in ${lang.name}",
-  "body": "The complete, polished pitch message adapted from the user's root message and written from our team"
-}`;
-
-    const userPrompt = `Target Business Context:
-- Name: ${opp.title}
-- Detected Archetype / Niche: ${nicheInfo.niche}
-- Core Product / Service Focus: ${observedProductsText}
-- Industry / Sector: ${category}
-- Specific Labels / Keywords: ${categoryLabels.join(", ") || category}
-- Location: ${location}
-- Summary / Details: ${opp.summary || ""}
-- Instagram Footprint: ${deepInspection?.hasInstagram ? `${deepInspection.instagramUrl} (@${deepInspection.instagramHandle})` : "Not detected"}
-- Instagram Bio / Content: ${deepInspection?.instagramBio || "None"}
-- Current Sales Model: ${deepInspection?.salesModelObserved || "Direct orders"}
-- Diagnosed Critical Digital Needs:
-${criticalNeedsText}
-- Authentic Admiration Points:
-${(deepInspection?.admirationPoints || []).map((a) => `  * ${a}`).join("\n") || `  * High quality of ${observedProductsText}`}
-- Tailored Prototype Solution: ${deepInspection?.tailoredPrototypeProposal || nicheInfo.prototype.fa}
-- Website Condition: ${websiteCondition} (${websiteUrl || "No website found"})
-- Target Channel: ${channel}
-- Target Language: ${lang.name} (code: ${lang.code})
-
-MANDATORY RULES:
-1. Write 100% strictly in ${lang.name} (code: ${lang.code}).
-2. Base your message directly on the User-Configured Root Message above, adapting it specifically for ${opp.title}.
-3. Speak as WE / OUR TEAM ("ما / تیم ما"). Never use "I / me / من".
-4. Speak specifically and admiringly about their real products/services (${observedProductsText}).
-${deepInspection?.hasInstagram ? `5. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and seeing their great work.` : ""}
-6. End with the exact WhatsApp (${activeWa}), Telegram (${activeTg}), and Email (${activeEmail}) signature.`;
+    const { systemPrompt, userPrompt } = buildExactTranslationPrompts(opp.title, lang.name, lang.code);
 
     let parsedResult: { subject: string; body: string } | null = null;
 
-    // 1. Primary: Groq AI (Llama 3.3 70B Versatile - Ultra Fast, Free, High Context)
-    if (process.env.GROQ_API_KEY) {
+    if (isFa) {
+      // Exact Persian root text from settings with recipient name in the greeting
+      parsedResult = {
+        subject: `پیشنهاد همکاری با ${opp.title} - تیم اروم‌سیما`,
+        body: buildExactRootMessageFa(opp.title),
+      };
+    }
+
+    // 1. Primary: Groq AI (only for non-Persian translation of exact root message)
+    if (!parsedResult && process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
@@ -1032,28 +944,10 @@ ${deepInspection?.hasInstagram ? `5. Mention reviewing their Instagram page (@${
     const activeTgHandle = outreachCfg.telegramHandle || "@Urumsimaa";
 
     if (lang.code === "fa") {
-      const subject = `پیشنهاد طراحی اولیه برای ${opp.title} - شرکت اروم‌سیما`;
-      const body = `سلام! ما در اروم‌سیما دقیقاً نیاز مجموعه ${opp.title} را درک کردیم.
-
-طی بررسی‌های اخیر تیم ما روی فعالیت‌های برتر در شهر ${city}، با محصولات و خدمات ارزشمند شما آشنا شدیم.
-${getPraise("fa")}${instaMentionFa}
-
-${
-  websiteCondition === "HAS_NO_WEBSITE"
-    ? `بررسی‌های تیم ما نشان داد که در حال حاضر وب‌سایت رسمی و مستقلی برای مجموعه شما ثبت نشده است. داشتن یک وب‌سایت مدرن و پرسرعت می‌تواند به عنوان یک شعبه آنلاین ۲۴ ساعته عمل کرده و فروش و اعتبار شما را چند برابر کند.`
-    : `تیم ما وب‌سایت فعلی شما را بررسی کرد؛ ارتقای رابط کاربری، افزایش چشمگیر سرعت موبایل و ساختار مدرن می‌تواند بازدیدکنندگان را به مشتریان قطعی و وفادار تبدیل کند.`
-}${needsMentionFa}
-
-پیشنهاد اختصاصی تیم ما برای ${opp.title}:
-${outreachCfg.rootTemplateFa}
-
-💬 واتساپ: ${activeWa}
-✈️ تلگرام مستقیم: ${activeTg} (${activeTgHandle})
-📧 ایمیل: ${outreachCfg.email || USER_PROFILE.email}
-
-با احترام و آرزوی موفقیت،
-از طرف تیم اروم‌سیما`;
-      return { subject, body };
+      return {
+        subject: `پیشنهاد همکاری با ${opp.title} - تیم اروم‌سیما`,
+        body: buildExactRootMessageFa(opp.title),
+      };
     }
 
     // 2. German (Deutsch) - 100% Team Perspective ("wir", "unser Team")

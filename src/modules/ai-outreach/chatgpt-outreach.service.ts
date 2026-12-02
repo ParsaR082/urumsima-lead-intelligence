@@ -2,7 +2,11 @@ import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
 import { whatsappClient } from "@/modules/project-discovery/notifications/whatsapp-client";
 import { USER_PROFILE } from "@/config/user-profile";
-import { getOutreachSettings } from "@/config/outreach-settings";
+import {
+  getOutreachSettings,
+  buildExactRootMessageFa,
+  buildExactTranslationPrompts,
+} from "@/config/outreach-settings";
 import { stripWebsiteUrls, businessOutreachEngine, BusinessTargetLanguage } from "./business-outreach-engine";
 import { detectBusinessNiche } from "./niche-personalization";
 import { businessDeepInspector, DeepBusinessInspectionResult } from "./business-deep-inspector";
@@ -134,104 +138,14 @@ export class ChatGptOutreachService {
       : "Custom Web Application, High-Converting UI/UX, SEO";
 
     const isFa = langObj.code === "fa";
-    const companyName = langObj.company || (isFa ? "شرکت مهندسی نرم‌افزار اروم‌سیما (UrumSima)" : "UrumSima Technologies");
-    const teamName = langObj.team || (isFa ? "تیم اروم‌سیما" : "The Engineering Team at UrumSima Technologies");
+    const recipientDisplayName =
+      prj?.clientDisplayName || b?.tradingName || b?.legalName || businessName;
 
-    const outreachSettings = getOutreachSettings();
-    const rootPitchTemplate = isFa ? outreachSettings.rootTemplateFa : outreachSettings.rootTemplateEn;
-    const activeWhatsapp = outreachSettings.whatsappNumber || USER_PROFILE.whatsapp;
-    const activeTelegramUrl = outreachSettings.telegramUrl || "https://t.me/Urumsimaa";
-    const activeTelegramHandle = outreachSettings.telegramHandle || "@Urumsimaa";
-
-    const systemPrompt = `You are writing on behalf of ${teamName} (${companyName}).
-You are writing a direct, warm, professional first outreach message to a real business at "${businessName}" located in ${location}.
-The message MUST be written 100% fluently and exclusively in the target language: ${langObj.name} (language code: ${langObj.code}).
-
-CORE MANDATORY ROOT PITCH (100% REQUIRED PRINCIPLE):
-Your entire message must be structured around and reflect this core pitch:
-"${rootPitchTemplate}"
-
-Key Mandate:
-- Before any payment, our team prepares the initial design/preview.
-- Payment is only collected once the client approves the work.
-- We deliver high-quality website, app, logo, or whatever content/digital presence they need.
-- Communication channels: Direct Telegram: ${activeTelegramUrl} (${activeTelegramHandle}) and WhatsApp: ${activeWhatsapp}.
-
-CRITICAL TONE & PERSPECTIVE RULES (100% MANDATORY - STRICT TEAM VOICE):
-1. YOU MUST WRITE EXCLUSIVELY FROM THE FIRST-PERSON PLURAL PERSPECTIVE ("WE", "OUR TEAM"):
-   - In Persian: Always use "ما", "تیم ما", "تیم مهندسی ما", and 1st-person plural verb conjugations (بررسی کردیم، مشاهده کردیم، می‌توانیم، طراحی می‌کنیم، در اختیارتان قرار می‌دهیم).
-   - In English: Always use "we", "our team", "we reviewed", "our engineering team can build", "we would be delighted".
-   - In German: Always use "wir", "unser Team", "wir haben geprüft", "unser Team kann erstellen".
-   - In Spanish: Always use "nosotros", "nuestro equipo", "hemos analizado", "nuestro equipo puede diseñar".
-   - In French: Always use "nous", "notre équipe", "nous avons examiné", "notre équipe peut concevoir".
-   - In Italian: Always use "noi", "il nostro team", "abbiamo esaminato", "il nostro team può realizzare".
-   - In Portuguese: Always use "nós", "nossa equipe", "analisamos", "nossa equipe pode desenvolver".
-   - In Turkish: Always use "biz", "ekibimiz", "inceledik", "yazılım ekibimiz hazırlayabilir".
-   - In Russian: Always use "мы", "наша команда", "мы изучили", "наша команда может разработать".
-   - In Arabic: Always use "نحن", "فريقنا", "فريق التطوير الهندسي لدينا", "درسنا", "يسعدنا أن نقدم".
-   - In Romanian: Always use "noi", "echipa noastră", "am analizat", "echipa noastră poate realiza".
-   - In Greek: Always use "εμείς", "η ομάδα μας", "αναλύσαμε", "η ομάδα μας μπορεί να σχεδιάσει".
-2. ABSOLUTELY FORBIDDEN TO USE FIRST-PERSON SINGULAR ("I", "ME", "MY"):
-   - NEVER use "من", "اینجانب", "دیدم", "می‌توانم", "آماده کنم", "I", "me", "my", "myself", "ich", "je", "yo", "eu", "io", "я".
-   - The message must sound like a cohesive, professional software team reaching out together.
-
-CRITICAL PRODUCT & SERVICE PERSONALIZATION MANDATE (MANDATORY):
-- You MUST explicitly talk about and praise the SPECIFIC products and services offered by this business: ${observedProductsText}!
-${
-  deepInspection?.hasInstagram
-    ? `- Explicitly state that our team inspected their Instagram profile (@${deepInspection.instagramHandle || "page"}) and was deeply impressed by their collection, product aesthetics, and craftsmanship.`
-    : ""
-}
-- Diagnose their exact operational bottleneck / digital need:
-${criticalNeedsText}
-- If they currently take orders through Instagram Direct or WhatsApp, highlight how manual order taking and inquiries create bottlenecks, and how an interactive dedicated web catalog / shop will automate their ordering process while preserving their high-touch customer care.
-- Connect the FREE interactive prototype offer directly to showcasing those specific products and solving that bottleneck.
-
-CRITICAL VALUE PROPOSITION & PROTOTYPE OFFER:
-1. Tailored Context:
-   ${
-     hasWebsite
-       ? `- The business already has a website (${websiteUrl}). State that our team reviewed it and spotted practical opportunities to significantly boost mobile speed, interactive UX, and customer conversions.`
-       : `- The business currently does NOT have a dedicated corporate website. Emphasize how a modern, lightning-fast website designed by our team will act as a 24/7 digital showcase for their ${observedProductsText} to attract clients in ${location} and elevate their brand prestige.`
-   }
-2. Free Prototype Offer from the Team:
-   - Explicitly offer: "Our team can design and build an initial live interactive preview prototype of your new website completely for FREE with zero obligation, tailored specifically to highlight your ${observedProductsText}. If you like our work, we can discuss taking it live together."
-3. Human, Courteous, and Warm:
-   - No robotic templates, no spammy buzzwords. Authentic and respectful peer-to-peer business communication.
-
-CRITICAL MANDATE - NO WEBSITE URLS:
-- DO NOT INCLUDE ANY WEBSITE URL, LINK, OR DOMAIN ADDRESS ANYWHERE IN THE MESSAGE OR SIGNATURE (do NOT write urumsima.com or any website URL).
-
-Professional Signature:
-${isFa ? "با احترام و آرزوی موفقیت،\nاز طرف تیم اروم‌سیما" : "Best regards,\nFrom UrumSima Team"}
-${isFa ? "💬 واتساپ:" : "WhatsApp:"} ${activeWhatsapp}
-${isFa ? "✈️ تلگرام مستقیم:" : "Telegram:"} ${activeTelegramUrl} (${activeTelegramHandle})
-${isFa ? "📧 ایمیل:" : "Email:"} ${outreachSettings.email || USER_PROFILE.email}
-${options?.customInstructions ? `Additional user instructions: ${options.customInstructions}` : ""}`;
-
-    const userPrompt = `Target Business Context:
-Business Name: ${businessName}
-Niche Archetype: ${nicheInfo.niche} (${observedProductsText})
-Sector: ${category}
-Location: ${location}
-Target Channel: ${channel}
-Language: ${langObj.name}
-Instagram Footprint: ${deepInspection?.hasInstagram ? `${deepInspection.instagramUrl} (@${deepInspection.instagramHandle})` : "Not detected"}
-Instagram Bio / Content: ${deepInspection?.instagramBio || "None"}
-Current Sales Model: ${deepInspection?.salesModelObserved || "Direct orders"}
-Diagnosed Critical Needs:
-${criticalNeedsText}
-Authentic Admiration Points:
-${(deepInspection?.admirationPoints || []).map((a) => `* ${a}`).join("\n") || `* High quality of ${observedProductsText}`}
-Tailored Prototype Concept: ${deepInspection?.tailoredPrototypeProposal || nicheInfo.prototype.fa}
-
-MANDATORY RULES:
-1. Speak specifically about their real products/services (${observedProductsText})! Praise their quality and craftsmanship authentically.
-${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${deepInspection.instagramHandle}) and admiring their work.` : ""}
-3. Use ONLY "ما / تیم ما / We / Our team". Never use "من / I".
-4. Address their operational bottleneck and offer the free live prototype tailored to those specific offerings built by our team.
-5. Do NOT include any website URLs or links anywhere.
-6. End with the team signature specified in the system instructions.`;
+    const { systemPrompt, userPrompt } = buildExactTranslationPrompts(
+      recipientDisplayName,
+      langObj.name,
+      langObj.code
+    );
 
     logger.info(
       `[ChatGptOutreach] Generating outreach for "${businessName}" in ${langObj.name} (${langObj.code})...`
@@ -240,8 +154,13 @@ ${deepInspection?.hasInstagram ? `2. Mention reviewing their Instagram page (@${
     let generatedBody = "";
     let usedModel = "";
 
-    // 1. Primary: OpenRouter (fast, reliable, handles all global languages natively)
-    if (process.env.OPENROUTER_API_KEY) {
+    if (isFa) {
+      generatedBody = buildExactRootMessageFa(recipientDisplayName);
+      usedModel = "EXACT_ROOT_TEMPLATE";
+    }
+
+    // 1. Primary: OpenRouter (only for non-Persian translation of exact root message)
+    if (!generatedBody && process.env.OPENROUTER_API_KEY) {
       try {
         const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",

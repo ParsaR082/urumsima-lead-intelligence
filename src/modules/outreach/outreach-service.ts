@@ -1,5 +1,9 @@
 import prisma from "@/lib/db/prisma";
-import { getOutreachSettings } from "@/config/outreach-settings";
+import {
+  getOutreachSettings,
+  buildExactRootMessageFa,
+  buildExactRootMessageEnFallback,
+} from "@/config/outreach-settings";
 
 export interface GenerateDraftOptions {
   leadId?: string;
@@ -109,30 +113,10 @@ UrumSima Technical Team
 info@urumsima.com`;
     }
   } else {
-    const outreachCfg = getOutreachSettings();
     // Business Lead Outreach Template
     if (lang === "fa") {
-      subject = `پیشنهاد اختصاصی برای ${opp.title} - تیم اروم‌سیما`;
-      body = `با سلام و احترام خدمت تیم محترم ${opp.title}،
-
-${outreachCfg.rootTemplateFa}
-
-${
-        bLead?.officialWebsiteUrl
-          ? `وب‌سایت فعلی شما (${bLead.officialWebsiteUrl}) پتانسیل فوق‌العاده‌ای برای ارتقا دارد. در یک ارزیابی اولیه، مواردی از جمله ${
-              latestAudit?.technicalScore && latestAudit.technicalScore < 70
-                ? "سرعت بارگذاری و ساختار ریسپانسیو موبایل"
-                : "بهینه‌سازی تجربه کاربری و سئو"
-            } مشاهده شد که با رفع آن‌ها می‌توان نرخ تبدیل بازدیدکنندگان به مشتریان واقعی را به طور چشمگیری افزایش داد.`
-          : "در حال حاضر وب‌سایت مستقلی برای کسب‌وکار شما ثبت نشده است؛ داشتن یک وب‌سایت مدرن و واکنش‌گرا می‌تواند به عنوان یک شعبه ۲۴ ساعته، محصولات و خدمات شما را به طیف وسیع‌تری از مشتریان معرفی کند."
-      }
-
-💬 واتساپ: ${outreachCfg.whatsappNumber}
-✈️ تلگرام مستقیم: ${outreachCfg.telegramUrl} (${outreachCfg.telegramHandle})
-📧 ایمیل: ${outreachCfg.email}
-
-با احترام فراوان،
-تیم اروم‌سیما (UrumSima)`;
+      subject = `پیشنهاد همکاری با ${opp.title} - تیم اروم‌سیما`;
+      body = buildExactRootMessageFa(opp.title);
     } else if (lang === "de") {
       subject = `Potenzial zur Optimierung des Webauftritts von ${opp.title}`;
       body = `Sehr geehrte Damen und Herren bei ${opp.title},

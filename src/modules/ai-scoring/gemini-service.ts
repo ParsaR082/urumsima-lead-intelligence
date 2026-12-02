@@ -3,7 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import prisma from "@/lib/db/prisma";
 import logger from "@/lib/logger";
-import { getOutreachSettings } from "@/config/outreach-settings";
+import { getOutreachSettings, buildExactRootMessageFa } from "@/config/outreach-settings";
 
 export const LeadAnalysisSchema = z.object({
   businessSummary: z.string(),
@@ -286,13 +286,16 @@ Return a single JSON object matching this exact TypeScript structure:
 
   // Automatically save outreach draft if provided
   if (parsedResult.outreachDraft) {
+    const draftLang = parsedResult.outreachDraft.language || targetLang;
+    const finalBody =
+      draftLang === "fa" ? buildExactRootMessageFa(lead.name) : parsedResult.outreachDraft.body;
     await prisma.outreachDraft.create({
       data: {
         leadId,
         channel: "EMAIL",
-        language: parsedResult.outreachDraft.language || targetLang,
-        subject: parsedResult.outreachDraft.subject || "پیشنهاد بهبود و نوسازی وب‌سایت کسب‌وکار شما",
-        body: parsedResult.outreachDraft.body,
+        language: draftLang,
+        subject: parsedResult.outreachDraft.subject || `پیشنهاد همکاری با ${lead.name} - تیم اروم‌سیما`,
+        body: finalBody,
         status: "DRAFT",
         generatedBy: "GEMINI",
       },
@@ -624,13 +627,16 @@ Return a single JSON object matching this exact TypeScript structure:
 
   // Automatically save outreach or proposal draft
   if (parsedResult.outreachDraft) {
+    const draftLang = parsedResult.outreachDraft.language || targetLang;
+    const finalBody =
+      draftLang === "fa" ? buildExactRootMessageFa(opp.title) : parsedResult.outreachDraft.body;
     await prisma.outreachDraft.create({
       data: {
         opportunityId,
         channel: isProject ? "PROPOSAL" : "EMAIL",
-        language: parsedResult.outreachDraft.language || targetLang,
-        subject: parsedResult.outreachDraft.subject || (isProject ? `پیشنهاد فنی برای ${opp.title}` : "پیشنهاد بهبود و نوسازی وب‌سایت"),
-        body: parsedResult.outreachDraft.body,
+        language: draftLang,
+        subject: parsedResult.outreachDraft.subject || `پیشنهاد همکاری با ${opp.title} - تیم اروم‌سیما`,
+        body: finalBody,
         status: "DRAFT",
         generatedBy: "GEMINI",
       },
