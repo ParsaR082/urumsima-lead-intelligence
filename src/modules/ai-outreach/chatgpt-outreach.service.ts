@@ -392,12 +392,8 @@ export class ChatGptOutreachService {
 
     const b = opp.businessLead;
 
-    // Resolve target message: either customMessage, existing draft, or generate on the fly
+    // Resolve target message: either customMessage, or generate fresh from current settings
     let messageToSend = options?.customMessage;
-    if (!messageToSend && opp.outreachDrafts?.[0]?.body) {
-      messageToSend = opp.outreachDrafts[0].body;
-    }
-
     if (!messageToSend) {
       const generated = await this.generateOutreach(opportunityId);
       messageToSend = generated.body;

@@ -6,6 +6,7 @@ import { USER_PROFILE, UserPortfolioItem } from "@/config/user-profile";
 import {
   getOutreachSettings,
   buildExactRootMessageFa,
+  buildExactRootMessageEnFallback,
   buildExactTranslationPrompts,
 } from "@/config/outreach-settings";
 import { emailClient } from "@/lib/email/email-client";
@@ -448,93 +449,22 @@ export class ProjectProposalEngine {
   private generateDeterministicProposal(
     opp: any,
     langCode: string,
-    skills: string[],
-    portfolio: UserPortfolioItem[]
+    _skills: string[],
+    _portfolio: UserPortfolioItem[]
   ): { subject: string; body: string } {
-    const tech = skills.join(", ") || "توسعه مدرن وب، فرانت‌اند و بک‌اند";
+    const recipientName = opp?.projectListing?.clientDisplayName || opp.title;
 
     if (langCode === "fa") {
-      const subject = `پیشنهاد همکاری: ${opp.title} - تیم اروم‌سیما`;
-      const body = `سلام و درود،
-
-ما آگهی و نیازمندی‌های پروژه شما درباره «${opp.title}» رو دیدیم و بررسی کردیم.
-ما توی تیم اروم‌سیما آمادگی کامل داریم که این پروژه رو با بالاترین کیفیت مهندسی نرم‌افزار، زمان‌بندی دقیق و هزینه مناسب براتون انجام بدیم.
-
-اگر مایل باشید، خیلی خوشحال می‌شیم چند نمونه‌کار زنده و دموهای فنی مرتبط (${tech}) رو خدمتتون ارسال کنیم یا در قالب یک گفتگوی کوتاه، درباره مراحل کار با هم صحبت کنیم.
-
-با احترام و آرزوی موفقیت،
-از طرف تیم اروم‌سیما
-💬 واتساپ: ${USER_PROFILE.whatsapp}
-📧 ایمیل: ${USER_PROFILE.email}`;
-      return { subject, body };
+      return {
+        subject: `پیشنهاد همکاری: ${opp.title} - تیم اروم‌سیما`,
+        body: buildExactRootMessageFa(recipientName),
+      };
     }
 
-    if (langCode === "tr") {
-      const techTr = skills.join(", ") || "Modern Web Geliştirme ve Yazılım Mimarisi";
-      const subject = `İş Birliği Teklifi: ${opp.title} - UrumSima Ekibi`;
-      const body = `Merhabalar,
-
-"${opp.title}" başlıklı projenizi inceledik.
-UrumSima ekibi olarak bu projeyi yüksek kalite standartları, temiz kod mimarisi ve bütçenize uygun olarak zamanında hayata geçirmekten memnuniyet duyarız.
-
-İlgilenirseniz, projenizle ilgili referanslarımızı (${techTr}) ve canlı demolarımızı paylaşabilir veya kısa bir görüşme planlayabiliriz.
-
-Saygılarımızla,
-UrumSima Ekibi Adına
-💬 WhatsApp: ${USER_PROFILE.whatsapp}
-📧 E-posta: ${USER_PROFILE.email}`;
-      return { subject, body };
-    }
-
-    if (langCode === "ar") {
-      const techAr = skills.join(", ") || "تطوير الويب الحديث والبرمجيات المتكاملة";
-      const subject = `عرض تعاون لتنفيذ مشروع: ${opp.title} - فريق أوروم سيما`;
-      const body = `مرحباً بك،
-
-لقد اطلعنا على تفاصيل مشروعكم "${opp.title}" وقمنا بدراسة متطلباته بعناية.
-نحن في فريق أوروم سيما (UrumSima) على أتم الاستعداد لتنفيذ المشروع بأعلى معايير الجودة البرمجية، وفي الوقت المحدد ووفق الميزانية المناسبة لكم.
-
-إذا كنتم ترغبون، يسعدنا جداً مشاركة نماذج أعمال حية ومشاريع سابقة مشابهة (${techAr})، أو إجراء محادثة سريعة لمناقشة التفاصيل.
-
-مع خالص التحية والتقدير،
-من طرف فريق أوروم سيما
-💬 واتساب: ${USER_PROFILE.whatsapp}
-📧 بريد إلكتروني: ${USER_PROFILE.email}`;
-      return { subject, body };
-    }
-
-    if (langCode === "de") {
-      const techDe = skills.join(", ") || "Moderne Webentwicklung und Software-Architektur";
-      const subject = `Projektzusammenarbeit: ${opp.title} - UrumSima Team`;
-      const body = `Hallo,
-
-wir haben Ihre Projektausschreibung für "${opp.title}" gesehen und die Anforderungen geprüft.
-Unser Team bei UrumSima unterstützt Sie sehr gerne dabei, dieses Vorhaben mit hoher architektonischer Qualität, sauberem Code und termingerecht innerhalb Ihres Budgets umzusetzen.
-
-Falls Sie interessiert sind, senden wir Ihnen gerne passende Live-Demos und Referenzen (${techDe}) zu oder stimmen die Details kurz gemeinsam ab.
-
-Beste Grüße,
-Ihr UrumSima-Team
-💬 WhatsApp / Tel: ${USER_PROFILE.whatsapp}
-📧 E-Mail: ${USER_PROFILE.email}`;
-      return { subject, body };
-    }
-
-    // English Default
-    const techEn = skills.join(", ") || "Modern Full-Stack Web & Software Architecture";
-    const subject = `Project Collaboration: ${opp.title} - UrumSima Team`;
-    const body = `Hi there,
-
-We came across your project regarding "${opp.title}" and reviewed what you need.
-Our team at UrumSima would love to help you build and deliver this end-to-end with high quality, clean code, and right on schedule within your budget.
-
-If you're interested, we'd be happy to share a few relevant live demos and past projects (${techEn}), or have a brief chat to go over the details.
-
-Best regards,
-From the UrumSima Team
-💬 WhatsApp: ${USER_PROFILE.whatsapp}
-✉️ Email: ${USER_PROFILE.email}`;
-    return { subject, body };
+    return {
+      subject: `Project Collaboration: ${opp.title} - UrumSima Team`,
+      body: buildExactRootMessageEnFallback(recipientName),
+    };
   }
 
   /**
