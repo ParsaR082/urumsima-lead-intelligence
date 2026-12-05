@@ -14,6 +14,13 @@ export interface ConversationReply {
   channel: "WHATSAPP" | "EMAIL";
 }
 
+export interface ConversationCountryOption {
+  code: string;
+  name: string;
+  flag: string;
+  count: number;
+}
+
 export interface ConversationItem {
   id: string;
   opportunityId?: string | null;
@@ -29,17 +36,110 @@ export interface ConversationItem {
   recipient: string;
   recipientName?: string | null;
   location: string;
+  countryCode: string;
+  countryName: string;
+  countryFlag: string;
   canonicalUrl?: string | null;
   sourceMeta: ReturnType<typeof resolveSourceMeta>;
   replies: ConversationReply[];
+}
+
+const ISO3_TO_ISO2: Record<string, string> = {
+  IRN: "IR", DEU: "DE", TUR: "TR", ARE: "AE", SAU: "SA", USA: "US", GBR: "GB",
+  FRA: "FR", ITA: "IT", ESP: "ES", NLD: "NL", AUT: "AT", CHE: "CH", CAN: "CA",
+  AUS: "AU", RUS: "RU", IRQ: "IQ", QAT: "QA", OMN: "OM", KWT: "KW", BHR: "BH",
+  ROU: "RO", GRC: "GR", HUN: "HU", POL: "PL", CZE: "CZ", SWE: "SE", NOR: "NO",
+  DNK: "DK", BEL: "BE", PRT: "PT", BRA: "BR", MEX: "MX", IND: "IN", CHN: "CN",
+};
+
+const COUNTRY_META: Record<string, { name: string; flag: string }> = {
+  IR: { name: "ایران", flag: "🇮🇷" },
+  DE: { name: "آلمان", flag: "🇩🇪" },
+  TR: { name: "ترکیه", flag: "🇹🇷" },
+  AE: { name: "امارات", flag: "🇦🇪" },
+  SA: { name: "عربستان", flag: "🇸🇦" },
+  US: { name: "آمریکا", flag: "🇺🇸" },
+  GB: { name: "انگلستان", flag: "🇬🇧" },
+  FR: { name: "فرانسه", flag: "🇫🇷" },
+  IT: { name: "ایتالیا", flag: "🇮🇹" },
+  ES: { name: "اسپانیا", flag: "🇪🇸" },
+  NL: { name: "هلند", flag: "🇳🇱" },
+  AT: { name: "اتریش", flag: "🇦🇹" },
+  CH: { name: "سوئیس", flag: "🇨🇭" },
+  CA: { name: "کانادا", flag: "🇨🇦" },
+  AU: { name: "استرالیا", flag: "🇦🇺" },
+  RU: { name: "روسیه", flag: "🇷🇺" },
+  IQ: { name: "عراق", flag: "🇮🇶" },
+  QA: { name: "قطر", flag: "🇶🇦" },
+  OM: { name: "عمان", flag: "🇴🇲" },
+  KW: { name: "کویت", flag: "🇰🇼" },
+  BH: { name: "بحرین", flag: "🇧🇭" },
+  RO: { name: "رومانی", flag: "🇷🇴" },
+  GR: { name: "یونان", flag: "🇬🇷" },
+  HU: { name: "مجارستان", flag: "🇭🇺" },
+  PL: { name: "لهستان", flag: "🇵🇱" },
+  CZ: { name: "چک", flag: "🇨🇿" },
+  SE: { name: "سوئد", flag: "🇸🇪" },
+  NO: { name: "نروژ", flag: "🇳🇴" },
+  DK: { name: "دانمارک", flag: "🇩🇰" },
+  BE: { name: "بلژیک", flag: "🇧🇪" },
+  PT: { name: "پرتغال", flag: "🇵🇹" },
+  BR: { name: "برزیل", flag: "🇧🇷" },
+  MX: { name: "مکزیک", flag: "🇲🇽" },
+  GLOBAL: { name: "بین‌المللی", flag: "🌍" },
+};
+
+function resolveCountryInfo(
+  rawCode?: string | null,
+  rawName?: string | null,
+  recipient?: string | null
+): { code: string; name: string; flag: string } {
+  let code = (rawCode || "").trim().toUpperCase();
+  if (ISO3_TO_ISO2[code]) {
+    code = ISO3_TO_ISO2[code];
+  }
+
+  const nameLower = (rawName || "").trim().toLowerCase();
+  if ((!code || code === "GLOBAL") && (nameLower.includes("iran") || nameLower.includes("ایران"))) {
+    code = "IR";
+  } else if ((!code || code === "GLOBAL") && (nameLower.includes("germany") || nameLower.includes("deutschland") || nameLower.includes("آلمان"))) {
+    code = "DE";
+  } else if ((!code || code === "GLOBAL") && (nameLower.includes("turkey") || nameLower.includes("türkiye") || nameLower.includes("ترکیه"))) {
+    code = "TR";
+  }
+
+  if ((!code || code === "GLOBAL") && recipient) {
+    const digits = recipient.replace(/[^0-9]/g, "");
+    if (digits.startsWith("989") || (digits.startsWith("09") && digits.length === 11)) {
+      code = "IR";
+    } else if (digits.startsWith("49")) {
+      code = "DE";
+    } else if (digits.startsWith("905")) {
+      code = "TR";
+    }
+  }
+
+  if (!code) code = "GLOBAL";
+
+  const known = COUNTRY_META[code];
+  if (known) {
+    return { code, name: known.name, flag: known.flag };
+  }
+
+  return {
+    code,
+    name: rawName?.trim() || code,
+    flag: "🌍",
+  };
 }
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const tab = searchParams.get("tab") || "all"; // "all" | "replied" | "whatsapp" | "email" | "draft"
+    const countryFilter = searchParams.get("country")?.trim().toUpperCase() || "ALL";
     const search = searchParams.get("q")?.trim().toLowerCase();
-    const limit = Math.min(300, Math.max(1, parseInt(searchParams.get("limit") || "150", 10)));
+    const limit = Math.min(500, Math.max(1, parseInt(searchParams.get("limit") || "300", 10)));
 
     // 1. Calculate overall global statistics across the DB
     const [totalDrafts, totalSent, totalReplied, totalWhatsApp, totalEmail] = await Promise.all([
@@ -286,6 +386,12 @@ export async function GET(request: Request) {
         }
       }
 
+      const countryInfo = resolveCountryInfo(
+        opp?.countryCode || lead?.countryCode,
+        opp?.countryName || lead?.countryName,
+        recipient
+      );
+
       const notes = draft.responseNotes || "";
       const hasReply = status === "REPLIED" || replies.length > 0;
       const isSeen = hasReply || notes.includes("[SEEN]") || notes.includes("[READ]");
@@ -305,14 +411,39 @@ export async function GET(request: Request) {
         recipient,
         recipientName,
         location,
+        countryCode: countryInfo.code,
+        countryName: countryInfo.name,
+        countryFlag: countryInfo.flag,
         canonicalUrl,
         sourceMeta,
         replies,
       };
     });
 
+    // Build dynamic list of countries that actually have messages in the current view
+    const countryMap = new Map<string, ConversationCountryOption>();
+    for (const c of conversations) {
+      const existing = countryMap.get(c.countryCode);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        countryMap.set(c.countryCode, {
+          code: c.countryCode,
+          name: c.countryName,
+          flag: c.countryFlag,
+          count: 1,
+        });
+      }
+    }
+    const countries = Array.from(countryMap.values()).sort((a, b) => b.count - a.count);
+
+    const filteredByCountry =
+      countryFilter && countryFilter !== "ALL"
+        ? conversations.filter((c) => c.countryCode === countryFilter)
+        : conversations;
+
     // Sort strictly so that the latest sent message is guaranteed to be at the very top
-    conversations.sort((a, b) => {
+    filteredByCountry.sort((a, b) => {
       const timeA = new Date(a.sentAt).getTime();
       const timeB = new Date(b.sentAt).getTime();
       return timeB - timeA;
@@ -327,7 +458,8 @@ export async function GET(request: Request) {
         whatsapp: totalWhatsApp,
         email: totalEmail,
       },
-      conversations,
+      countries,
+      conversations: filteredByCountry,
     });
   } catch (err: any) {
     return NextResponse.json(

@@ -21,10 +21,12 @@ import {
   ShieldCheck,
   Filter,
 } from "lucide-react";
-import { ConversationItem } from "@/app/api/conversations/route";
+import { ConversationItem, ConversationCountryOption } from "@/app/api/conversations/route";
 
 export default function MessagesMessengerPage() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [availableCountries, setAvailableCountries] = useState<ConversationCountryOption[]>([]);
+  const [selectedCountry, setSelectedCountry] = useState<string>("ALL");
   const [stats, setStats] = useState({
     total: 0,
     sent: 0,
@@ -48,6 +50,12 @@ export default function MessagesMessengerPage() {
       const data = await res.json();
       if (data.success) {
         setConversations(data.conversations || []);
+        if (Array.isArray(data.countries)) {
+          setAvailableCountries(data.countries);
+          if (selectedCountry !== "ALL" && !data.countries.some((c: ConversationCountryOption) => c.code === selectedCountry)) {
+            setSelectedCountry("ALL");
+          }
+        }
         if (data.stats) setStats(data.stats);
         setLastRefreshedAt(new Date());
 
@@ -76,25 +84,31 @@ export default function MessagesMessengerPage() {
     return () => clearInterval(interval);
   }, [autoRefresh, activeTab]);
 
-  // Filter conversations by search query
+  // Filter conversations by country and search query
   const filteredConversations = useMemo(() => {
-    if (!searchQuery.trim()) return conversations;
+    let list = conversations;
+    if (selectedCountry !== "ALL") {
+      list = list.filter((c) => c.countryCode === selectedCountry);
+    }
+    if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase();
-    return conversations.filter(
+    return list.filter(
       (c) =>
         c.title.toLowerCase().includes(q) ||
         c.recipient.toLowerCase().includes(q) ||
         c.sourceMeta.name.toLowerCase().includes(q) ||
+        c.location.toLowerCase().includes(q) ||
+        c.countryName.toLowerCase().includes(q) ||
         c.body.toLowerCase().includes(q) ||
         (c.subject && c.subject.toLowerCase().includes(q)) ||
         c.replies.some((r) => r.text.toLowerCase().includes(q))
     );
-  }, [conversations, searchQuery]);
+  }, [conversations, selectedCountry, searchQuery]);
 
   const activeConversation = useMemo(() => {
     if (!selectedId) return filteredConversations[0] || null;
-    return conversations.find((c) => c.id === selectedId) || filteredConversations[0] || null;
-  }, [selectedId, conversations, filteredConversations]);
+    return filteredConversations.find((c) => c.id === selectedId) || filteredConversations[0] || null;
+  }, [selectedId, filteredConversations]);
 
   function copyToClipboard(text: string, key: string) {
     navigator.clipboard.writeText(text);
@@ -242,6 +256,37 @@ export default function MessagesMessengerPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-3 pr-9 py-2 bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
+            </div>
+
+            {/* Dynamic Country Filter */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Globe className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <select
+                  value={selectedCountry}
+                  onChange={(e) => setSelectedCountry(e.target.value)}
+                  className="w-full pl-3 pr-8 py-1.5 bg-white rounded-xl border border-slate-200 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                  aria-label="فیلتر بر اساس کشور"
+                >
+                  <option value="ALL">
+                    همه کشورها ({conversations.length.toLocaleString("fa-IR")})
+                  </option>
+                  {availableCountries.map((country) => (
+                    <option key={country.code} value={country.code}>
+                      {country.flag} {country.name} ({country.count.toLocaleString("fa-IR")})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {selectedCountry !== "ALL" && (
+                <button
+                  onClick={() => setSelectedCountry("ALL")}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition-colors whitespace-nowrap"
+                  title="نمایش همه کشورها"
+                >
+                  پاک کردن فیلتر
+                </button>
+              )}
             </div>
 
             {/* Filter Tabs */}
