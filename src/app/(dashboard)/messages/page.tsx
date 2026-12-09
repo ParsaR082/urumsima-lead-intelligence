@@ -84,6 +84,11 @@ export default function MessagesMessengerPage() {
     return () => clearInterval(interval);
   }, [autoRefresh, activeTab]);
 
+  const iranCount = useMemo(
+    () => availableCountries.find((c) => c.code === "IR")?.count || 0,
+    [availableCountries]
+  );
+
   // Filter conversations by country and search query
   const filteredConversations = useMemo(() => {
     let list = conversations;
@@ -258,8 +263,21 @@ export default function MessagesMessengerPage() {
               />
             </div>
 
-            {/* Dynamic Country Filter */}
+            {/* Dedicated Iran Quick Button + Dynamic Country Filter */}
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedCountry((prev) => (prev === "IR" ? "ALL" : "IR"))}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap border ${
+                  selectedCountry === "IR"
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                    : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                }`}
+                title="نمایش فقط پیام‌های ارسال‌شده به کسب‌وکارها و آگهی‌های ایرانی"
+              >
+                <span>🇮🇷</span>
+                <span>فقط ایرانی‌ها ({iranCount.toLocaleString("fa-IR")})</span>
+              </button>
+
               <div className="relative flex-1">
                 <Globe className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <select
@@ -284,7 +302,7 @@ export default function MessagesMessengerPage() {
                   className="px-2.5 py-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition-colors whitespace-nowrap"
                   title="نمایش همه کشورها"
                 >
-                  پاک کردن فیلتر
+                  همه
                 </button>
               )}
             </div>

@@ -89,32 +89,77 @@ const COUNTRY_META: Record<string, { name: string; flag: string }> = {
   GLOBAL: { name: "بین‌المللی", flag: "🌍" },
 };
 
-function resolveCountryInfo(
-  rawCode?: string | null,
-  rawName?: string | null,
-  recipient?: string | null
-): { code: string; name: string; flag: string } {
-  let code = (rawCode || "").trim().toUpperCase();
+const IRAN_CITY_PATTERNS = [
+  "تهران", "مشهد", "اصفهان", "شیراز", "تبریز", "ارومیه", "کرج", "اهواز", "قم", "رشت",
+  "کرمان", "یزد", "همدان", "بندرعباس", "ساری", "اردبیل", "قزوین", "زنجان", "سنندج", "گرگان",
+  "tehran", "mashhad", "isfahan", "shiraz", "tabriz", "urmia", "karaj", "ahvaz", "qom", "rasht",
+];
+
+function resolveCountryInfo(params: {
+  rawCode?: string | null;
+  rawName?: string | null;
+  recipient?: string | null;
+  language?: string | null;
+  sourcePlatform?: string | null;
+  canonicalUrl?: string | null;
+  title?: string | null;
+  location?: string | null;
+  body?: string | null;
+}): { code: string; name: string; flag: string } {
+  let code = (params.rawCode || "").trim().toUpperCase();
   if (ISO3_TO_ISO2[code]) {
     code = ISO3_TO_ISO2[code];
   }
 
-  const nameLower = (rawName || "").trim().toLowerCase();
-  if ((!code || code === "GLOBAL") && (nameLower.includes("iran") || nameLower.includes("ایران"))) {
-    code = "IR";
-  } else if ((!code || code === "GLOBAL") && (nameLower.includes("germany") || nameLower.includes("deutschland") || nameLower.includes("آلمان"))) {
-    code = "DE";
-  } else if ((!code || code === "GLOBAL") && (nameLower.includes("turkey") || nameLower.includes("türkiye") || nameLower.includes("ترکیه"))) {
-    code = "TR";
+  const isMissingOrGlobal = !code || code === "GLOBAL" || code === "UNKNOWN" || code === "N/A";
+  const nameLower = `${params.rawName || ""} ${params.location || ""}`.trim().toLowerCase();
+  const sourceLower = `${params.sourcePlatform || ""} ${params.canonicalUrl || ""}`.toLowerCase();
+  const recipientStr = (params.recipient || "").trim();
+
+  if (isMissingOrGlobal) {
+    if (
+      nameLower.includes("iran") ||
+      nameLower.includes("ایران") ||
+      IRAN_CITY_PATTERNS.some((city) => nameLower.includes(city))
+    ) {
+      code = "IR";
+    } else if (
+      sourceLower.includes("divar") ||
+      sourceLower.includes("ponisha") ||
+      sourceLower.includes("karlancer") ||
+      sourceLower.includes("sheypoor") ||
+      /\.ir(?:\/|$|\?)/i.test(sourceLower)
+    ) {
+      code = "IR";
+    } else if (recipientStr) {
+      const digits = recipientStr.replace(/[^0-9]/g, "");
+      if (
+        digits.startsWith("989") ||
+        digits.startsWith("98") && digits.length >= 11 ||
+        (digits.startsWith("09") && digits.length === 11) ||
+        /\.ir$/i.test(recipientStr)
+      ) {
+        code = "IR";
+      } else if (digits.startsWith("49")) {
+        code = "DE";
+      } else if (digits.startsWith("905")) {
+        code = "TR";
+      }
+    }
   }
 
-  if ((!code || code === "GLOBAL") && recipient) {
-    const digits = recipient.replace(/[^0-9]/g, "");
-    if (digits.startsWith("989") || (digits.startsWith("09") && digits.length === 11)) {
+  // Fallback check for Persian language / script when country is still missing/GLOBAL
+  if (!code || code === "GLOBAL" || code === "UNKNOWN" || code === "N/A") {
+    const langLower = (params.language || "").trim().toLowerCase();
+    const combinedText = `${params.title || ""} ${params.location || ""} ${params.body || ""}`;
+    const hasPersianSpecificChars = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC]/.test(combinedText);
+    const hasPersianWords = /(?:سلام|اروم\s*سیما|اروم‌سیما|تیم\s*ما|واتساپ|تلگرام|ایران)/.test(combinedText);
+
+    if (langLower === "fa" || hasPersianSpecificChars || hasPersianWords) {
       code = "IR";
-    } else if (digits.startsWith("49")) {
+    } else if (nameLower.includes("germany") || nameLower.includes("deutschland") || nameLower.includes("آلمان")) {
       code = "DE";
-    } else if (digits.startsWith("905")) {
+    } else if (nameLower.includes("turkey") || nameLower.includes("türkiye") || nameLower.includes("ترکیه")) {
       code = "TR";
     }
   }
@@ -128,7 +173,7 @@ function resolveCountryInfo(
 
   return {
     code,
-    name: rawName?.trim() || code,
+    name: params.rawName?.trim() || code,
     flag: "🌍",
   };
 }
@@ -386,11 +431,17 @@ export async function GET(request: Request) {
         }
       }
 
-      const countryInfo = resolveCountryInfo(
-        opp?.countryCode || lead?.countryCode,
-        opp?.countryName || lead?.countryName,
-        recipient
-      );
+      const countryInfo = resolveCountryInfo({
+        rawCode: opp?.countryCode || lead?.countryCode,
+        rawName: opp?.countryName || lead?.countryName,
+        recipient,
+        language: draft.language,
+        sourcePlatform: opp?.projectListing?.sourcePlatform || sourceMeta.name,
+        canonicalUrl,
+        title,
+        location,
+        body: draft.body,
+      });
 
       const notes = draft.responseNotes || "";
       const hasReply = status === "REPLIED" || replies.length > 0;
